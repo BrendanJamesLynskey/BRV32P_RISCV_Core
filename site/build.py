@@ -8,7 +8,7 @@
                            tests/isa/build/*.pipe (run tests/isa/run_isa.sh first)
   site/build.py --check    build into memory and exit 1 if site/ differs (CI), sub-pages included
 
-Reads: doc/cpi_breakdown.md, doc/branch_prediction.md, doc/cache_sweeps.md and
+Reads: doc/industry_benchmarks.md (the Performance page), doc/cpi_breakdown.md, doc/branch_prediction.md, doc/cache_sweeps.md and
 README.md (the Fmax history), and doc/*.md for the extension figures. site/src/
 holds the pages: _layout.html is the shared head, header, nav, theme script and footer; index.html and every other
 <name>.html there build to site/<name>.html. {{fact:key}} becomes a link to the doc the number came from; on a
@@ -125,7 +125,7 @@ DOCNAME = lambda p: p.split("/")[-1]
 
 def fact(key):
     disp, doc, needle = FACTS[key]
-    if needle not in read(doc):
+    if _norm(needle) not in _norm(read(doc)):
         sys.exit(f"build.py: fact '{key}': {needle!r} is not in {doc}")
     return f'<a class="fact" href="{REPO_URL}/blob/main/{doc}" title="source: {doc}">{disp}</a>'
 
@@ -424,6 +424,275 @@ def docs_html():
     return '<ul class="docs">' + "".join(cards) + "</ul>"
 
 
+# ---- the Performance page: everything on it comes from doc/industry_benchmarks.md
+BENCH = "doc/industry_benchmarks.md"
+FACTS.update({
+    "p_cm": ("2.73", BENCH, "| Performance, `-O2` | 733,268,848 | 14.7 s | **2.73** |"),
+    "p_cm3": ("3.12", BENCH, "| Performance, `-O3 -funroll-loops` | 641,608,655 | 12.8 s | **3.12** |"),
+    "p_em": ("0.807", BENCH, "**0.807 per MHz** (geometric SD 1.52), 40.3 at the 50 MHz clock"),
+    "p_em50": ("40.3", BENCH, "**0.807 per MHz** (geometric SD 1.52), 40.3 at the 50 MHz clock"),
+    "p_clk": ("50 MHz", BENCH, "Nexys A7 at 50 MHz, 2,000 iterations"),
+    "p_eq": ("19 of 19", BENCH, "**19 of 19 are equal**, cycle for cycle"),
+    "p_pred": ("733,220,613", BENCH, "printed **733,220,613**. Equal."),
+    "p_default": ("48,235", BENCH, "printed 733,268,848: 48,235 cycles more (0.0066%"),
+    "p_defpct": ("0.0066%", BENCH, "48,235 cycles more (0.0066%"),
+    "p_slack": ("+1.313 ns", BENCH, "setup slack +1.313 ns at 50 MHz, a tool estimate, one run"),
+    "p_iter": ("2,000", BENCH, "the board runs 2,000 iterations (about 14.7 s at 50 MHz)"),
+    "p_ll": ("20,335", BENCH, "1. **Load-use: 32% (20,335 per iteration).**"),
+    "p_llp": ("32%", BENCH, "1. **Load-use: 32% (20,335 per iteration).**"),
+    "p_ctl": ("34%", BENCH, "2. **Control flow: 34% (21,248 per iteration).**"),
+    "p_ctlfrom": ("19,505 to 3,197", BENCH, "their cost fell from 19,505 to 3,197 cycles per iteration"),
+    "p_mu": ("15%", BENCH, "3. **Multiply-use: 15% at `-O2` (9,396 per iteration, one per multiply).**"),
+    "p_mu3": ("72", BENCH, "schedules them apart and the cost falls to 72."),
+    "p_ceil": ("3.19", BENCH, "With no lost cycles at all CoreMark would be 3.19/MHz at `-O2`"),
+    "p_lu": ("2.81", BENCH, "Removing it would give 2.81 CoreMark/MHz"),
+    "p_ec": ("1.61", BENCH, "107.4 million cycles run 66.9 million instructions (CPI 1.61, against 1.25 for CoreMark)"),
+    "p_ecm": ("1.25", BENCH, "107.4 million cycles run 66.9 million instructions (CPI 1.61, against 1.25 for CoreMark)"),
+    "p_dside": ("31%", BENCH, "1. **The D-side: 31%.**"),
+    "p_aes": ("94%", BENCH, "`nettle-aes` loses 94% of its lost cycles there"),
+    "p_iside": ("22%", BENCH, "2. **The I-cache: 22%, almost all of it in two programs.**"),
+    "p_nsi": ("58%", BENCH, "spends 58% of its cycles waiting on instruction fetch (70% with 2 KB)"),
+    "p_nsi2": ("70%", BENCH, "spends 58% of its cycles waiting on instruction fetch (70% with 2 KB)"),
+    "p_ectl": ("23%", BENCH, "3. **Control flow: 23% (13.3% jumps, calls and returns; 10.0% mispredicted branches).**"),
+    "p_div": ("12%", BENCH, "4. **The divider: 12%.**"),
+    "p_ebound1": ("0.80", BENCH, "with every I-cache stall removed from these runs the score would be 0.80 per MHz, and with the D-cache stalls removed as well 0.91"),
+    "p_ebound2": ("0.91", BENCH, "with every I-cache stall removed from these runs the score would be 0.80 per MHz, and with the D-cache stalls removed as well 0.91"),
+    "p_icache55": ("55%", BENCH, "found the instruction cache to be 55% of Embench's lost cycles"),
+    "p_icslack": ("+0.5 ns", BENCH, "the largest size whose board builds keep +0.5 ns of setup slack at 50 MHz"),
+    "p_iccost": ("935 LUTs, 589 flip-flops and one block-RAM tile", BENCH, "The FPGA cost is 935 LUTs, 589 flip-flops and one block-RAM tile (Vivado tool estimates)"),
+    "p_crcost": ("116 LUTs and 412 flip-flops", BENCH, "The FPGA cost is 116 LUTs and 412 flip-flops"),
+    "p_bcost": ("about 400 LUTs", BENCH, "The FPGA cost is about 400 LUTs"),
+    "p_zcost": ("310 LUTs", BENCH, "it costs 310 LUTs out of context (a tool estimate)"),
+    "p_zslack2": ("+1.397 ns", BENCH, "After the counter-timing changes the soak\nbuild has +1.397 ns"),
+    "p_zslack": ("+0.263 ns", BENCH, "the soak board build has +0.263 ns of setup slack, below the +0.5 ns of REQ-FPGA-5 (one run"),
+    "p_ztext": ("3.3%", BENCH, "(CoreMark `.text` -3.3% at `-O2`)"),
+    "p_btb": ("+0.9%", BENCH, "(measured with the 2 KB I-cache: +0.9% CoreMark)"),
+    "p_16": ("0.783", BENCH, "A 16 KB I-cache takes `nsichneu` to 25% and the score to 0.783, but was not taken for the board's timing margin"),
+    "p_d4": ("0.777", BENCH, "A 4 KB data cache was measured with the 8 KB I-cache (0.777 per MHz"),
+    "p_softf": ("0.29", BENCH, "The float-heavy benchmarks (`cubic` 0.29, `minver` 0.51, `nbody` 0.61, `st` 0.74)"),
+    "p_ref16": ("16 MHz", BENCH, "disabled, at 16 MHz from flash with no wait states"),
+    "p_vex": ("2.30 to 2.57", BENCH, "publishes 2.30 to 2.57"),
+    "p_lock": ("31,347,389", BENCH, "**31,347,389 instructions match at `-O2`, 28,088,490 at `-O3 -funroll-loops`**"),
+    "p_lock3": ("28,088,490", BENCH, "**31,347,389 instructions match at `-O2`, 28,088,490 at `-O3 -funroll-loops`**"),
+    "p_cpi": ("1.202", BENCH, "| CPI | 1.202 |"),
+    "p_simcm": ("2.74 and 3.13", BENCH, "a little below the simulation's 2.74 and 3.13"),
+    "p_em809": ("0.809", BENCH, "The simulation's B build scores 0.809 with the same formula"),
+    "p_layout": ("-1.8% to +4.8%", BENCH, "per benchmark from -1.8% to +4.8% against the simulation build's cycles"),
+    "p_38": ("38", BENCH, "from 0x0 it has 38 more conditional-branch mispredictions"),
+    "p_475": ("475", BENCH, "and 475 more cycles"),
+    "p_btbcost": ("1,175 LUTs and 3,773 flip-flops", BENCH, "at 1,175 LUTs and 3,773 flip-flops"),
+    "p_btb64": ("64-entry", BENCH, "jumps now share the 64-entry BTB"),
+    "p_ras": ("4-entry", BENCH, "a 4-entry return-address stack"),
+    "p_zreq": ("+0.5 ns", BENCH, "below the +0.5 ns of REQ-FPGA-5"),
+    "p_cm10": ("10 seconds", BENCH, "The run rules ask for at least 10 seconds."),
+})
+
+
+def _norm(s):
+    return re.sub(r"\s+", " ", s)
+
+
+def md_inline(s):
+    """A table cell or list item in the docs as HTML: code, bold, and links reduced to their text; bare URLs linked."""
+    s = html_escape(s, quote=False)
+    s = re.sub(r"\[([^\]]+)\]\(([^)]*)\)", r"\1", s)
+    s = re.sub(r"`([^`]+)`", r"<code>\1</code>", s)
+    s = re.sub(r"\*\*([^*]+)\*\*", r"\1", s)
+    s = re.sub(r"(https://[^\s,<)]+)", r'<a href="\1">\1</a>', s)
+    return s
+
+
+def plain(s):
+    return re.sub(r"[`*]", "", re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", s)).strip()
+
+
+def first_num(s):
+    m = re.search(r"-?[\d][\d,]*\.?\d*", plain(s))
+    return m.group(0).rstrip(".") if m else ""
+
+
+def doc_table(hdr, rows, label):
+    """A doc table as an accessible table in a scrolling region; numeric columns align right."""
+    isnum = lambda c: bool(re.match(r"^[+\-−]?\s*\d", plain(c)))
+    right = [sum(isnum(r[i]) for r in rows) > len(rows) / 2 for i in range(len(hdr))]
+    right[0] = False
+    h = [f'<div class="tw" tabindex="0" role="region" aria-label="{html_escape(label)}, scrolls sideways"><table class="pt"><caption class="sr">{html_escape(label)}</caption><thead><tr>']
+    h += [f'<th scope=col{" class=r" if right[i] else ""}>{md_inline(c) or "&nbsp;"}</th>' for i, c in enumerate(hdr)]
+    h.append("</tr></thead><tbody>")
+    for r in rows:
+        h.append("<tr>" + "".join((f"<th scope=row>{md_inline(c)}</th>" if i == 0 else f'<td{" class=r" if right[i] else ""}>{md_inline(c)}</td>') for i, c in enumerate(r)) + "</tr>")
+    h.append("</tbody></table></div>")
+    return "".join(h)
+
+
+def svg_bars(aria, groups, series, vmax, ref=None, ref_label="", W=480, LW=104):
+    """Horizontal grouped bar chart as inline SVG. groups: [(label, [(value, shown text), ...])], one entry per series.
+    The axis starts at zero. Colours are the page's CSS tokens, so the chart follows light and dark."""
+    BH, GAP, PAD = 11, 2, 9
+    top = 20 if ref is not None else 4
+    n = len(series)
+    gh = n * BH + (n - 1) * GAP + PAD
+    H = top + len(groups) * gh + 4
+    bw = W - LW - 46
+    x = lambda v: LW + bw * v / vmax
+    o = [f'<svg class="pc-svg" viewBox="0 0 {W} {H:.0f}" role="img" aria-label="{html_escape(aria)}"><title>{html_escape(aria)}</title>']
+    if ref is not None:
+        o.append(f'<line x1="{x(ref):.1f}" x2="{x(ref):.1f}" y1="{top - 4}" y2="{H - 4}" stroke="var(--mut)" stroke-dasharray="4 3"/>'
+                 f'<text x="{x(ref) + 4:.1f}" y="11" class="svgm" font-size="11">{html_escape(ref_label)}</text>')
+    o.append(f'<line x1="{LW}" x2="{LW}" y1="{top - 2}" y2="{H - 4}" stroke="var(--line)"/>')
+    for gi, (label, vals) in enumerate(groups):
+        y0 = top + gi * gh
+        o.append(f'<text x="{LW - 6}" y="{y0 + (n * BH + (n - 1) * GAP) / 2 + 4:.1f}" text-anchor="end" class="svgt" font-size="12">{html_escape(label)}</text>')
+        for si, (v, shown) in enumerate(vals):
+            y = y0 + si * (BH + GAP)
+            o.append(f'<rect x="{LW}" y="{y}" width="{max(bw * v / vmax, 1):.1f}" height="{BH}" fill="{series[si][1]}"/>'
+                     f'<text x="{x(v) + 4:.1f}" y="{y + BH - 2}" class="svgm" font-size="11">{html_escape(shown)}</text>')
+    o.append("</svg>")
+    return "".join(o)
+
+
+def chart_legend(series):
+    return '<div class="legend">' + "".join(f'<span><i style="background:{c}"></i>{html_escape(n)}</span>' for n, c in series) + "</div>"
+
+
+STACK = ["var(--c-c)", "var(--c-warn)", "var(--c-a)", "var(--c-b)", "var(--c-d)", "var(--c-ok)", "var(--c-e)"]
+
+
+def svg_stacked(aria, rows):
+    """The stacked chart twice: wide for desktop, narrow for phones (CSS shows one), so labels stay readable."""
+    return _svg_stacked(aria, rows, 760, 58, "pc-svg full only-wide") + _svg_stacked(aria, rows, 400, 40, "pc-svg full only-narrow", 10)
+
+
+def _svg_stacked(aria, rows, W, LW, cls, minlab=8):
+    """Stacked horizontal bars of shares (each row sums to about 100%); a share of 8% or more is labelled on its segment."""
+    BH, GAP = 36, 16
+    H = len(rows) * (BH + GAP) + 4
+    bw = W - LW - 6
+    o = [f'<svg class="{cls}" viewBox="0 0 {W} {H}" role="img" aria-label="{html_escape(aria)}"><title>{html_escape(aria)}</title>']
+    for ri, (label, shares) in enumerate(rows):
+        y = 4 + ri * (BH + GAP)
+        o.append(f'<text x="{LW - 6}" y="{y + BH / 2 + 4}" text-anchor="end" class="svgt" font-size="12">{html_escape(label)}</text>')
+        tot = sum(v for v, _ in shares)
+        x = LW
+        for ci, (v, shown) in enumerate(shares):
+            w = bw * v / tot
+            if w <= 0:
+                continue
+            o.append(f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="{BH}" fill="{STACK[ci]}" stroke="var(--bg)" stroke-width="1"/>')
+            if v >= minlab:
+                o.append(f'<text x="{x + w / 2:.1f}" y="{y + BH / 2 + 4}" text-anchor="middle" font-size="12" font-weight="600" fill="{"#fff" if ci == 0 else "#141414"}">{html_escape(shown)}</text>')
+            x += w
+    o.append("</svg>")
+    return "".join(o)
+
+
+def perf_doc():
+    ts = tables(read(BENCH))
+    def find(head, first, nth=0):
+        hits = [(h, hdr, rows) for h, hdr, rows in ts if h == head and plain(hdr[0]) == first]
+        assert len(hits) > nth, f"{BENCH}: table '{head}' starting '{first}' not found"
+        return hits[nth][1], hits[nth][2]
+    def row(rows, prefix):
+        for r in rows:
+            if plain(r[0]).startswith(prefix):
+                return r
+        sys.exit(f"build.py: {BENCH}: no row starting '{prefix}'")
+    return find, row
+
+
+def perf_html():
+    """Every chart and table on the Performance page, parsed from doc/industry_benchmarks.md; {{perf:name}} placeholders."""
+    find, row = perf_doc()
+    out = {}
+    # ---- CoreMark lost cycles
+    hdr, rows = find("CoreMark: where the cycles go", "Per iteration")
+    names = ["Load-use", "Conditional-branch mispredicts", "Multiply-use", "Straddle", "Jumps, calls and returns mispredicted", "D-cache misses", "I-cache misses"]
+    causes = []
+    for n in names:
+        causes.append(row(rows, n))
+    pct = lambda s: float(plain(s).rstrip("%"))
+    rows2 = [("-O2", [(pct(c[2]), plain(c[2])) for c in causes]), ("-O3", [(pct(c[4]), plain(c[4])) for c in causes])]
+    short = ["Load-use", "Conditional-branch mispredicts", "Multiply-use", "Straddle (32-bit instruction across a fetch word)", "Jumps, calls and returns mispredicted", "D-cache misses and write-buffer waits", "I-cache misses"]
+    out["{{perf:chart-cm-lost}}"] = (chart_legend([(n, STACK[i]) for i, n in enumerate(short)])
+        + svg_stacked("CoreMark lost cycles by cause, share of the lost cycles, at -O2 and at -O3 with loop unrolling (RTL simulation)", rows2))
+    lt = ['<div class="tw" tabindex="0" role="region" aria-label="CoreMark lost cycles by cause, scrolls sideways"><table class="pt"><caption class="sr">Share of CoreMark lost cycles by cause</caption><thead><tr><th scope=col>Cause</th><th scope=col class=r>-O2 share</th><th scope=col class=r>-O2 cycles per iteration</th><th scope=col class=r>-O3 share</th><th scope=col class=r>-O3 cycles per iteration</th></tr></thead><tbody>']
+    for i, c in enumerate(causes):
+        lt.append(f'<tr><th scope=row><i class="sw" style="background:{STACK[i]}"></i>{md_inline(c[0])}</th><td class=r>{md_inline(c[2])}</td><td class=r>{md_inline(c[1])}</td><td class=r>{md_inline(c[4])}</td><td class=r>{md_inline(c[3])}</td></tr>')
+    lt.append("</tbody></table></div>")
+    out["{{perf:cm-lost-table}}"] = "".join(lt)
+    out["{{perf:cm-lost-full}}"] = doc_table(hdr, rows, "CoreMark per iteration, simulation")
+    # ---- Embench lost cycles by cause
+    hdr, rows = find("What limits it", "Cause")
+    vals = [(pct(r[2]), plain(r[2])) for r in rows]
+    labels = [plain(r[0]).replace(" (3 each)", "").replace(" (3 bubbles each)", "").replace(" (the 32-step divider)", "").replace(" and write-buffer waits", "") for r in rows]
+    out["{{perf:chart-embench-lost}}"] = svg_bars("Embench IoT lost cycles by cause, share of all lost cycles over the 19 programs, before call and return prediction (RTL simulation)",
+        [(l, [v]) for l, v in zip(labels, vals)], [("share", "var(--c-c)")], 40, LW=192)
+    out["{{perf:embench-lost-table}}"] = doc_table(hdr, rows, "Embench lost cycles by cause, simulation")
+    # ---- Embench per benchmark chart and tables
+    hd, rows = find("Embench IoT: per benchmark", "Benchmark")
+    hb, rb = find("Before and after the B extension", "Benchmark")
+    hz, rz = find("Before and after Zcb and Zicond", "Benchmark")
+    bmap = {r[0]: r for r in rb}
+    zmap = {r[0]: r for r in rz}
+    sp = hd.index("Speed ratio")
+    series = [("RV32IMAC build", "var(--c-c)"), ("With the B extension", "var(--c-a)")]
+    groups = [(r[0], [(float(r[sp]), r[sp]), (float(bmap[r[0]][6]), bmap[r[0]][6])]) for r in rows]
+    for r in rows:
+        assert bmap[r[0]][5] == r[sp], f"{r[0]}: the B table's 'before' speed differs from the per-benchmark table"
+        assert zmap[r[0]][4] == bmap[r[0]][6], f"{r[0]}: the Zcb table's 'before' speed differs from the B table's"
+    out["{{perf:chart-embench}}"] = chart_legend(series) + svg_bars("Embench IoT speed ratio per benchmark against the Cortex-M4 reference, RV32IMAC build and B build, RTL simulation. 1.0 is the reference.", groups, series, 1.5, ref=1.0, ref_label="1.0 = Cortex-M4 reference")
+    cols = [0, 1, sp, 6, 7, 8, 9, 10, 11]
+    out["{{perf:embench-table}}"] = doc_table([plain(hd[i]) for i in cols], [[r[i] for i in cols] for r in rows], "Embench IoT per benchmark, simulation, default RV32IMAC build")
+    out["{{perf:embench-cpi}}"] = doc_table(*find("Embench IoT: per benchmark", "benchmark"), "Embench CPI by cause, simulation, before call and return prediction")
+    out["{{perf:b-bench}}"] = doc_table(hb, rb, "Embench per benchmark, before and with the B extension, simulation")
+    out["{{perf:z-bench}}"] = doc_table(hz, rz, "Embench per benchmark, B build and with Zcb and Zicond, simulation")
+    # ---- the four steps
+    ic = find("Before and after the 8 KB I-cache", "")
+    cr = find("Before and after call and return prediction", "")
+    bb = find("Before and after the B extension", "")
+    zc = find("Before and after Zcb and Zicond", "")
+    def pick(t):
+        return [(first_num(row(t[1], p)[1]), first_num(row(t[1], p)[2])) for p in ("Embench IoT speed", "CoreMark/MHz, -O2", "CoreMark/MHz, -O3")]
+    sp_ic, sp_cr, sp_b, sp_z = pick(ic), pick(cr), pick(bb), pick(zc)
+    for k in range(3):
+        assert sp_ic[k][1] == sp_cr[k][0] and sp_cr[k][1] == sp_b[k][0] and sp_b[k][1] == sp_z[k][0], "the steps do not chain: one step's after is not the next step's before"
+    info = [("Instruction cache from 2 KB to 8 KB", sp_ic, "p_iccost"),
+            ("Call and return prediction", sp_cr, "p_crcost"),
+            ("B extension (Zba, Zbb, Zbs), programs rebuilt to use it", sp_b, "p_bcost"),
+            ("Zcb and Zicond added to the B build", sp_z, "p_zcost")]
+    t = ['<div class="tw" tabindex="0" role="region" aria-label="Each change, before and after, scrolls sideways"><table class="pt wide"><caption class="sr">Each change, with the figure before and after it. All RTL simulation</caption><thead><tr><th scope=col>Change</th><th scope=col class=r>Embench IoT per MHz</th><th scope=col class=r>CoreMark/MHz, <code>-O2</code></th><th scope=col class=r>CoreMark/MHz, <code>-O3 -funroll-loops</code></th><th scope=col>FPGA cost (tool estimate)</th></tr></thead><tbody>']
+    for name, v, cost in info:
+        t.append(f'<tr><th scope=row>{name}</th>' + "".join(f"<td class=r>{a} to <b>{b}</b></td>" for a, b in v) + f"<td>{fact(cost)}</td></tr>")
+    t.append("</tbody></table></div>")
+    out["{{perf:steps-table}}"] = "".join(t)
+    stepv = [("2 KB I-cache", sp_ic[1][0], sp_ic[2][0]), ("8 KB I-cache", sp_ic[1][1], sp_ic[2][1]), ("+ call/return prediction", sp_cr[1][1], sp_cr[2][1]),
+             ("+ B extension", sp_b[1][1], sp_b[2][1]), ("+ Zcb and Zicond", sp_z[1][1], sp_z[2][1])]
+    ser = [("-O2", "var(--c-c)"), ("-O3 -funroll-loops", "var(--c-a)")]
+    out["{{perf:chart-steps}}"] = chart_legend(ser) + svg_bars("CoreMark per MHz after each change, at -O2 and at -O3 with loop unrolling, RTL simulation, axis from zero",
+        [(n, [(float(a), a), (float(b), b)]) for n, a, b in stepv], ser, 3.5, LW=150)
+    out["{{perf:ic-table}}"] = doc_table(ic[0], ic[1], "Before and after the 8 KB instruction cache, simulation")
+    out["{{perf:cr-table}}"] = doc_table(cr[0], cr[1], "Before and after call and return prediction, simulation")
+    out["{{perf:b-table}}"] = doc_table(bb[0], bb[1], "Before and after the B extension, simulation")
+    out["{{perf:z-table}}"] = doc_table(zc[0], zc[1], "Before and after Zcb and Zicond, simulation")
+    # ---- on the board
+    hdr, rows = find("CoreMark on the board", "Run (B extension, -march=rv32imac_zicsr_zba_zbb_zbs)")
+    out["{{perf:board-cm}}"] = doc_table(["Run (B extension)"] + hdr[1:], rows, "CoreMark on the board")
+    hdr, rows = find("Embench on the board", "Benchmark")
+    assert all(r[1] == r[2] for r in rows) and len(rows) == 19, "Embench board and simulation cycles must be equal on every row"
+    out["{{perf:board-em}}"] = doc_table(hdr, rows, "Embench on the board against the simulation of the same program")
+    hdr, rows = find("Simulation and the board", "Start, RTL")
+    out["{{perf:alias}}"] = doc_table(hdr, rows, "The reset-address experiment, simulation")
+    # ---- comparison and method
+    hdr, rows = find("Comparison with other cores", "Core")
+    out["{{perf:compare}}"] = doc_table(hdr, rows, "CoreMark/MHz of BRV32P and of other cores, as published")
+    hdr, rows = find("Method and conditions", "Item")
+    out["{{perf:method}}"] = doc_table(hdr, rows, "Method and conditions")
+    sec = read(BENCH).split("\n## What was not done\n", 1)[1]
+    items = [re.sub(r"\s+", " ", m.strip()) for m in re.split(r"\n(?=- )", sec.strip()) if m.startswith("- ")]
+    out["{{perf:notdone}}"] = "<ul>" + "".join(f"<li>{md_inline(i[2:])}</li>" for i in items) + "</ul>"
+    return out
+
+
 def commit():
     try:
         return subprocess.check_output(["git", "-C", ROOT, "log", "-1", "--format=%h %cs"], text=True).strip()
@@ -543,6 +812,9 @@ def render(name):
     for k, fn in lazy.items():
         if k in html:
             html = html.replace(k, fn())
+    if "{{perf:" in html:
+        for k, v in perf_html().items():
+            html = html.replace(k, v)
     if "{{specgroups}}" in html or "{{specsummary}}" in html:
         for k, v in spec_html().items():
             html = html.replace(k, v)
