@@ -65,7 +65,8 @@ module gpio #(
           3'd0: data_out <= wdata[WIDTH-1:0];
           3'd2: dir      <= wdata[WIDTH-1:0];
           3'd3: irq_en   <= wdata[WIDTH-1:0];
-          3'd4: irq_stat <= irq_stat & ~wdata[WIDTH-1:0]; // W1C
+          // W1C; an edge in the same clock is kept (set wins), so an interrupt on another pin is not lost
+          3'd4: irq_stat <= (irq_stat & ~wdata[WIDTH-1:0]) | (rising_edge & irq_en);
           default: ;
         endcase
       end

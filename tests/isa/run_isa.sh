@@ -55,15 +55,15 @@ SUITES=(rv32ui rv32um rv32uc rv32ua rv32ui-c rv32um-c rv32ua-c rv32uzba rv32uzbb
 # Tests that use the SoC's own peripherals, which Spike does not model
 # (directed/amo_resv_trap: the core clears the LR/SC reservation on a trap, Spike keeps it;
 # directed/ras_events: reads the core's own event counters; directed/csr_counters_exact: values of the core's own counters)
-NO_LOCKSTEP=" directed/zkr_seed directed/zkr_dead directed/hpm directed/timer_irq directed/dsp_irq directed/periph_uncached directed/amo_periph directed/amo_resv_trap directed/ras_events directed/csr_counters_exact "
+NO_LOCKSTEP=" directed/zkr_seed directed/zkr_dead directed/hpm directed/timer_irq directed/gpio_irq directed/dsp_irq directed/periph_uncached directed/amo_periph directed/amo_resv_trap directed/ras_events directed/csr_counters_exact "
 
 # Simulation timeout (cycles) per test; the testbench default is 200000.
 # directed/dsp_irq takes a timer interrupt every ~40 cycles, and its handler
 # plus the trap and MRET bubbles use most of each period, so it needs about
 # 225000 cycles with the static predictor (BP_KIND 0): slow, not livelocked.
 declare -A TIMEOUT=( [directed/dsp_irq]=1000000 [directed/amo_resv_trap]=1000000 [directed/zkr_seed]=1000000 [directed/zkr_dead]=2000000 )
-# Extra simulator arguments for one test (the noise model's fault injection: a source that dies)
-declare -A EXTRA=( [directed/zkr_dead]=+zkr_stuck_at=1500 )
+# Extra simulator arguments for one test (the noise model's fault injection: a source that dies; the GPIO loopback)
+declare -A EXTRA=( [directed/zkr_dead]=+zkr_stuck_at=1500 [directed/gpio_irq]=+gpio_loop )
 
 # Upstream tests that do not apply to this core, skipped in a full run (name a
 # test explicitly to run it anyway). In each case Spike, configured like the

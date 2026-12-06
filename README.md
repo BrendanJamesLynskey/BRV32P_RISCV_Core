@@ -149,7 +149,7 @@ BRV32P_RISCV_Core/
 │   │   ├── elf2hex.py                # ELF image → $readmemh hex
 │   │   └── env/                      # Bare-metal test environment (riscv_test.h, link.ld)
 │   ├── directed/                     # Own tests: FENCE.I, misaligned traps, interrupts, uncached peripherals; zb.S, zcb.S and zicond.S (every B-extension, Zcb and Zicond instruction, written by gen_zb.py and gen_zcb.py from the Python model of the specification)
-│   ├── units/                        # cocotb unit benches (ALU, B extension, divider, decoder, RV32C, hazard unit, CSR file, branch predictor), reference models, mutants (test_zb.py: Zba, Zbb, Zbs)
+│   ├── units/                        # cocotb unit benches (ALU, B extension, divider, decoder, RV32C, hazard unit, CSR file, branch predictor, GPIO), reference models, mutants (test_zb.py: Zba, Zbb, Zbs)
 │   ├── formal/                       # riscv-formal wrapper and checks, run_subset.sh; insns_a (A-extension specs), insns_b.txt (the 29 B-extension instructions)
 │   ├── random/                       # Constrained-random streams in lockstep with Spike (gen_random.py: plain, AMO, calls and ZB=1 for the bitmanip block)
 │   ├── power/                        # Power from simulated activity: ML-KEM polynomial-product workload, SAIF from xsim
@@ -647,6 +647,12 @@ For both fixes the mtval of an illegal instruction is still 0 in this core; Spik
 | Bug | Symptom | Root cause |
 |---|---|---|
 | Every CSR instruction wrote the CSR back, including a plain `csrr` | A read of `mcycle` lost one cycle, a read of `minstret` lost the instruction retiring that cycle, and a `csrr` of a counter's low half in the cycle it wrapped carried into the high half without wrapping the low half (the high half then read one too high). `tests/directed/csr_counters_exact.S` pins the exact reads | `csr_en` did not tell a read from a write: CSRRS/CSRRC with rs1 = x0 and CSRRSI/CSRRCI with a zero immediate, which the privileged specification says must not write, took the write path. Spike lockstep masks counter reads, so no comparison saw it. The decoder now gives those forms a no-write op and `csr.v` writes only on a write op |
+
+**Found while closing the GPIO interrupt gap** (REQ-INT-4, 6 Dec 2026: reading `rtl/periph/gpio.v` for the new unit bench)
+
+| Bug | Symptom | Root cause |
+|---|---|---|
+| A GPIO status clear dropped a new edge | An interrupt on one pin was lost if its edge arrived in the clock in which software cleared another pin's status bit | The write-1-to-clear branch assigned `irq_stat & ~wdata`, overriding the same clock's `irq_stat | edge`; it now keeps the edge (set wins). The unit bench `tests/units/test_gpio.py` fails on the old RTL (status 4 where the model has 6) and its mutant `clear_drops_edge` is killed |
 
 The test harness had bugs of its own, also fixed:
 - image paths over 128 characters were truncated, and the run continued on an all-NOP memory;

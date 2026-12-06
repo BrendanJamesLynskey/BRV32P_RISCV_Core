@@ -9,7 +9,7 @@ environment is written in SystemVerilog UVM in stage V4, so the two can be read 
 
 ```bash
 python3 -m venv v && v/bin/pip install cocotb==2.0.1 pyuvm==5.0.0 "hypothesis>=6.100,<7" pytest   # once
-v/bin/python tests/units/run_units.py              # eight unit benches, about three minutes
+v/bin/python tests/units/run_units.py              # nine unit benches, about three minutes
 v/bin/python tests/units/run_units.py alu rvc      # some of them
 v/bin/python tests/pyuvm/run_dcache.py             # the D-cache environment, 4-set cache (frequent evictions)
 v/bin/python tests/pyuvm/run_dcache.py --sets 64   # the shipped size
@@ -56,7 +56,7 @@ path and was not made for a test's sake.
 
 ### What the benches found
 
-No bench found a wrong result in the RTL: the eight units match their models on every vector, and the V1 and V2 bugs
+The GPIO bench, added on 6 Dec 2026, found one: clearing a pin's interrupt status in the same clock as another pin's edge lost the edge (fixed; its mutant `clear_drops_edge` is the old RTL). Before it, no bench found a wrong result in the RTL: the eight units matched their models on every vector, and the V1 and V2 bugs
 (the `mret` and CSR write ordering, the AXI VALID rule) are fixed. Two differences from the specification were
 found; both are now **fixed** (PR #58, bugs 4 and 5 in the top-level README), and the benches check the fixed
 behaviour:

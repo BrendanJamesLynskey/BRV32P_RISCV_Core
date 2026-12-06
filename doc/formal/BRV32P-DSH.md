@@ -558,7 +558,7 @@ and fixed"); notable ones are in the Errata section below.
 | E1 | `WFI` raises illegal instruction; the privileged specification requires it in M-mode (a no-op is allowed). The FreeRTOS idle task spins instead | Open | Decode `WFI` as a no-op (`doc/rtos.md`) |
 | E2 | `mtval` is 0 for an illegal instruction (Spike reports the encoding); lockstep does not compare CSRs | Open | Write the encoding to `mtval` |
 | E3 | The UART receive interrupt has no enable bit (it is `rx_valid` itself) | Open | Add an enable (`doc/rtos.md`) |
-| E4 | GPIO interrupt untested (REQ-INT-4) | Pending | A directed test |
+| E4 | GPIO interrupt tested through the core and nested with the timer (REQ-INT-4) | Met | — |
 | E5 | Timing margin at 50 MHz was below +0.5 ns in two board builds (+0.220 ns and +0.349 ns); now every board build has at least +0.5 ns (5 Dec 2026, main f6206cd, Vivado tool estimates, one run each): board top +1.238 ns, soak +1.397 ns, STFT +1.885 ns, STFT with the test harness +1.620 ns, dashboard with the test harness +1.937 ns, ML-KEM +1.238 ns (the board top's netlist with another program) and secure boot +0.907 ns (REQ-FPGA-5) | Met | Step 1a of `doc/fmax_study.md` (the redirect part), aimed at keeping the margin |
 | E6 | No CI gate on benchmark cycles (REQ-PERF-4); CoreMark and Embench run on the board with cycles equal to simulation (REQ-PERF-1 Met) | Pending | A CI job against a committed baseline |
 | E7 | STFT demo: 74–75% CPU on the board against the 60% budget (`doc/stft_demo.md`, R5) | Not met | A real-input FFT, one interleaved twiddle table (`doc/stft_demo.md`) |
