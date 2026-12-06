@@ -150,7 +150,7 @@ cycle-identical by construction and checked on every test.
 **69.1 MHz**, against 65.6 MHz (WNS −5.24 ns) for the build before: +3.5 MHz, outside the ±1.5 MHz noise measured
 earlier. 15,763 LUTs (+60) and 10,933 flip-flops (−3). The worst path now starts at the write-back select (`ctrl_wb`,
 which picks the value forwarded from WB) and still ends at the counters' pending bits: 14.5 ns, 22 logic levels, 72% of
-it routing. The board builds at 50 MHz were not re-run for this change.
+it routing. The board top at 50 MHz has +1.086 ns of setup slack with this change (one run, a tool estimate; +1.238 ns before), above REQ-FPGA-5's +0.5 ns; the other board builds were not re-run.
 
 **Verification.** The ISA suite and the directed tests in lockstep with Spike, with the pipeline check: 186 of 186 (3 not
 applicable); 40 random streams plain and 40 with the A extension in lockstep: 80 of 80; the assertion never fired. Lint is
