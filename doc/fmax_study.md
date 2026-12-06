@@ -164,7 +164,7 @@ assertion stops the simulation if the two ever differ. Result (one run, a tool e
 the WB copies of the load and CSR results are now used only by the reference and are removed). The worst path now starts at
 the registered forwarding select itself (`fwd_rs2`) and ends at the counters' pending bits: 14.0 ns, 20 logic levels.
 Verification as above: 186 of 186, and 120 of 120 random streams (plain, with the A extension and with the B extension); the
-assertion never fired.
+assertion never fired. The board top at 50 MHz has +1.669 ns of setup slack with this change (one run, a tool estimate).
 
 **Next on this path:** the operand multiplexer and branch resolve in EX (the branch target and target match in decode, as
 the plan says), and the event path into the counters.
