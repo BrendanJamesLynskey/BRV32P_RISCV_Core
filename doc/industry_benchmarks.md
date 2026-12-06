@@ -462,8 +462,31 @@ simulation. That was checked on the `-O2` performance program:
   started at 0x0, the 10-iteration build of the same code): the timed region retires the same 3,037,493 instructions
   and resolves the same 582,665 branches at either address, but from 0x0 it has 38 more conditional-branch
   mispredictions and 38 more jumps redirected in EX, and 475 more cycles. So the program's path is the same and the
-  branch prediction differs; the predictor indexes on low PC bits and compares full-address tags, so which of its
-  inputs depends on the high address bits is still open.
+  branch prediction differs.
+
+The cause is the program running at both addresses. It is linked at 0x8000_0000, and GCC's default code model
+(medlow) writes absolute addresses for function pointers and switch tables, while calls and branches are
+PC-relative. Started at 0x0, the code runs at 0x0 until CoreMark's list sort calls its compare function through a
+pointer (`jalr s8` in `core_list_mergesort`): from there `cmp_complex`, `cmp_idx`, `calc_func`, the state machine
+and the matrix code run at 0x8000_xxxx, and each return comes back to 0x0. The CRC functions are called from both
+sides, so 144 instruction addresses run at both aliases (a retire trace of the 10-iteration run). The BTB tags and
+the I-cache tags hold the full address, so the two copies of the same branch take separate BTB entries and the same
+line can be fetched twice. Tested in simulation by removing bit 31 from those tags in a scratch copy of the RTL (timed
+cycles, the same 10-iteration image):
+
+| Start, RTL | Cycles | Conditional mispredicts | Jumps redirected |
+|---|--:|--:|--:|
+| 0x8000_0000, as built | 3,669,276 | 55,946 | 8,955 |
+| 0x0, as built | 3,669,751 | 55,984 | 8,993 |
+| 0x0, BTB tag without bit 31 | 3,669,624 | 55,984 | 8,955 |
+| 0x0, BTB and I-cache tags without bit 31 | 3,669,390 | 55,984 | 8,955 |
+
+Without bit 31 the BTB hits at either alias but its stored target is the other alias's address, so the extra
+conditional mispredicts stay (a taken branch to the right instruction at the wrong address still redirects), and the
+remaining 114 cycles go with them. The core is behaving correctly: the two aliases are different addresses to it.
+The fix is in the build, not the RTL: start where the program is linked (`RESET_PC` = 0x8000_0000, as the
+Embench board build does, [above](#embench-on-the-board)), or link at 0x0. (These stats count over the whole
+marker window, so they differ slightly from the counts in the list above.)
 
 ## Embench on the board
 
