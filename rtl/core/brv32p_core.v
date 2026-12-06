@@ -363,6 +363,10 @@ module brv32p_core #(
   reg [`CTRL_W-1:0]  ctrl_ex;
   reg                pred_taken_ex;
   reg [31:0]         pred_target_ex;
+  // Target matches prepared in ID (doc/fmax_study.md): pc+imm against the predicted target, and for JALR the two
+  // values of rs1 that give the predicted target ((rs1 + imm) & ~1 == pred  <=>  rs1 == pred-imm or rs1 == pred-imm+1)
+  reg                pcimm_ok_ex;
+  reg [31:0]         jalr_d0_ex, jalr_d1_ex;
   reg                pred_ret_ex;
   reg                valid_ex;
   reg [31:0]         raw_ex;
@@ -398,6 +402,9 @@ module brv32p_core #(
       rd_addr_ex    <= 5'b0;
       pred_taken_ex <= 1'b0;
       pred_target_ex <= 32'b0;
+      pcimm_ok_ex   <= 1'b0;
+      jalr_d0_ex    <= 32'b0;
+      jalr_d1_ex    <= 32'b0;
       pred_ret_ex   <= 1'b0;
     end else if ((flush_ex && !mem_stall)) begin   // synchronous flush: same values as reset
       valid_ex      <= 1'b0;
@@ -414,6 +421,9 @@ module brv32p_core #(
       rd_addr_ex    <= 5'b0;
       pred_taken_ex <= 1'b0;
       pred_target_ex <= 32'b0;
+      pcimm_ok_ex   <= 1'b0;
+      jalr_d0_ex    <= 32'b0;
+      jalr_d1_ex    <= 32'b0;
       pred_ret_ex   <= 1'b0;
     end else if (!stall_ex && !mem_stall) begin
       ctrl_ex       <= ctrl_id_eff;
@@ -427,6 +437,9 @@ module brv32p_core #(
       rd_addr_ex    <= rd_addr_id;
       pred_taken_ex <= pred_taken_id;
       pred_target_ex <= pred_target_id;
+      pcimm_ok_ex   <= (pc_id + imm_id) == pred_target_id;
+      jalr_d0_ex    <= pred_target_id - imm_id;
+      jalr_d1_ex    <= pred_target_id - imm_id + 32'd1;
       pred_ret_ex   <= pred_ret_id;
       valid_ex      <= valid_id;
       raw_ex        <= raw_id;
@@ -633,11 +646,32 @@ module brv32p_core #(
   // the divider holds that instruction in EX: the flush would clear EX with the
   // divide still in it (it never reaches MEM), so the redirect waits for the
   // cycle the divide leaves (found by the board soak, doc/board_soak.md).
+  // The target match uses the comparisons prepared in ID, so no adder sits between the forwarded rs1 and the redirect:
+  // a loop end compares loop_start (a register), JALR compares rs1 with the two values prepared in ID, and a branch or
+  // JAL uses pcimm_ok_ex. branch_mispredict_ref is the direct form, kept as the reference (checked in simulation).
+  wire target_ok_ex = loop_end_ex        ? (loop_start == pred_target_ex) :
+                      ctrl_ex[`CTRL_JALR] ? (rs1_fwd == jalr_d0_ex) || (rs1_fwd == jalr_d1_ex) : pcimm_ok_ex;
   assign branch_mispredict_ex = !mem_stall && valid_ex &&
+    ((is_branch_or_jump &&
+      ((actual_taken != pred_taken_ex) ||
+       (actual_taken && !target_ok_ex))) ||
+     (!is_branch_or_jump && pred_taken_ex && !muldiv_busy));
+`ifndef SYNTHESIS
+`ifndef VERILATOR
+  wire branch_mispredict_ref = !mem_stall && valid_ex &&
     ((is_branch_or_jump &&
       ((actual_taken != pred_taken_ex) ||
        (actual_taken && (branch_target_computed != pred_target_ex)))) ||
      (!is_branch_or_jump && pred_taken_ex && !muldiv_busy));
+  always @(posedge clk) begin
+    #0.01;
+    if (rst_n && branch_mispredict_ex !== branch_mispredict_ref) begin
+      $display("MISPREDICT MISMATCH at %0t: prepared %b, direct %b (pc %h)", $time, branch_mispredict_ex, branch_mispredict_ref, pc_ex);
+      $finish;
+    end
+  end
+`endif
+`endif
 
   assign branch_target_ex = actual_taken ? branch_target_computed :
                             (pc_ex + pc_inc_ex);

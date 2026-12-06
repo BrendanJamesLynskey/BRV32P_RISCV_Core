@@ -166,8 +166,21 @@ the registered forwarding select itself (`fwd_rs2`) and ends at the counters' pe
 Verification as above: 186 of 186, and 120 of 120 random streams (plain, with the A extension and with the B extension); the
 assertion never fired. The board top at 50 MHz has +1.669 ns of setup slack with this change (one run, a tool estimate).
 
-**Next on this path:** the operand multiplexer and branch resolve in EX (the branch target and target match in decode, as
-the plan says), and the event path into the counters.
+**Then the target match in decode.** The worst path then ran from the forwarding select through the JALR target add
+(`rs1 + imm`) and its comparison with the predicted target into the redirect and the counters. The comparisons are now
+prepared in ID and registered: for a branch or JAL, `pc + imm == predicted target` is one bit; for JALR, the two values of
+`rs1` that give the predicted target are computed (`(rs1 + imm) & ~1 == pred` exactly when `rs1` is `pred − imm` or
+`pred − imm + 1`), so EX compares the forwarded `rs1` with two registers and has no adder before the redirect. A loop end
+still compares `loop_start`, a register. The direct form stays as the reference: an Icarus assertion stops the simulation
+if the two mispredict signals ever differ. Result (one run, a tool estimate, 6 Dec 2026): WNS −3.75 ns, **72.7 MHz**,
+against 71.2 MHz: +1.5 MHz, at the edge of the ±1.5 MHz noise, so the gain on its own is not established. What did change
+is the worst path: it no longer runs through the redirect into the counters, but from `ex_result_mem` to the write enable
+of the return-address stack (13.5 ns, 15 logic levels, 81% of it routing). 16,005 LUTs (+183) and 11,056 flip-flops (+143,
+the prepared targets). Verification: 186 of 186, and 160 of 160 random streams (plain, with the A extension, with the B
+extension and with calls); the assertion never fired.
+
+**Next on this path:** the return-address stack's push and pop enables (from the MEM-stage result through the predictor),
+then a re-measure over several placement seeds, since single runs now differ by about the size of each step.
 
 ## Step 1a, counters built: the counter end of the redirect loop
 
