@@ -19,6 +19,7 @@ Every other figure on this page is from RTL simulation (Verilator, cycle-exact f
 | Embench IoT 1.0, speed | **0.78 per MHz** (geometric SD 1.51; one-SD range 0.52 to 1.17) | 19 of 19 benchmarks, `-O2`, relative to Embench's Cortex-M4 reference; 39.0 at the 50 MHz board clock (0.75 before call and return prediction, 0.59 with the earlier 2 KB I-cache) |
 | CoreMark 1.0, with the B extension | 2.74 CoreMark/MHz (`-O2`), 3.13 (`-O3 -funroll-loops`) | the B build (`-march=rv32imac_zicsr_zba_zbb_zbs`), 365,268 and 319,265 cycles per iteration; validation passes (2.724, 3.126) and matches Spike; [below](#before-and-after-the-b-extension) |
 | Embench IoT 1.0, speed, with the B extension | 0.81 per MHz (geometric SD 1.53) | 19 of 19 benchmarks, `-O2` with B (0.78 without) |
+| Embench IoT 1.0, speed, on the board | **0.807 per MHz** (geometric SD 1.52) | The B build on the Nexys A7 at 50 MHz, 19 of 19 pass their own checks; every benchmark's cycle count equals the simulation of the same program; board measurement, 6 Dec 2026 ([below](#embench-on-the-board)) |
 | CoreMark 1.0 and Embench IoT, with Zcb and Zicond added to the B build | 2.76 and 3.09 CoreMark/MHz, Embench 0.81 | Zcb is a size feature: `.text` -3.3% (`-O2`); speed +1.0% at `-O2`, -1.4% at `-O3 -funroll-loops`, a layout effect; [below](#before-and-after-zcb-and-zicond) |
 | Embench IoT 1.0, size | **1.20** (geometric SD 1.17) | 19 of 19, `-Os` with Embench's dummy libraries, `.text` relative to the reference (smaller is better) |
 
@@ -464,11 +465,51 @@ simulation. That was checked on the `-O2` performance program:
   branch prediction differs; the predictor indexes on low PC bits and compares full-address tags, so which of its
   inputs depends on the high address bits is still open.
 
-Embench has not been run on the board.
+## Embench on the board
+
+`CHIP=brv32p-b tests/embench/run_embench.sh board` builds the 19 benchmarks of the B speed build with
+`-DBRV32P_BOARD`: the board support prints `mcycle <start> <stop>` (its two reads around the timed call) on the
+UART instead of the testbench's sink, and wraps `main` to print the benchmark's own check (`result 0` is a pass).
+The programs keep the simulation's link script (code from 0x8000_0000), so the board build has the testbench's
+reset address (`RESET_PC` = 0x8000_0000; setup slack +1.313 ns at 50 MHz, a tool estimate, one run).
+`fpga/embench/run_board.sh` swaps each program into that bitstream (`board/swap_program.tcl`), loads it over JTAG
+into the FPGA's configuration SRAM (never the flash) and reads the UART. Each run is under a second at 50 MHz
+(Embench's 1 MHz workloads). The logs are in `fpga/embench/logs/`.
+
+| Benchmark | Board (`mcycle`, 50 MHz) | Simulation of the same program | Result on the board |
+|---|--:|--:|---|
+| aha-mont64 | 4,983,111 | 4,983,111 | 0 (pass) |
+| crc32 | 3,832,247 | 3,832,247 | 0 (pass) |
+| cubic | 13,321,973 | 13,321,973 | 0 (pass) |
+| edn | 4,309,435 | 4,309,435 | 0 (pass) |
+| huffbench | 3,343,862 | 3,343,862 | 0 (pass) |
+| matmult-int | 4,354,558 | 4,354,558 | 0 (pass) |
+| minver | 7,694,703 | 7,694,703 | 0 (pass) |
+| nbody | 4,659,205 | 4,659,205 | 0 (pass) |
+| nettle-aes | 8,885,380 | 8,885,380 | 0 (pass) |
+| nettle-sha256 | 3,267,678 | 3,267,678 | 0 (pass) |
+| nsichneu | 10,535,177 | 10,535,177 | 0 (pass) |
+| picojpeg | 4,757,927 | 4,757,927 | 0 (pass) |
+| qrduino | 3,211,536 | 3,211,536 | 0 (pass) |
+| sglib-combined | 3,880,216 | 3,880,216 | 0 (pass) |
+| slre | 3,583,925 | 3,583,925 | 0 (pass) |
+| st | 5,532,967 | 5,532,967 | 0 (pass) |
+| statemate | 3,427,274 | 3,427,274 | 0 (pass) |
+| ud | 5,263,325 | 5,263,325 | 0 (pass) |
+| wikisort | 2,383,469 | 2,383,469 | 0 (pass) |
+
+The simulation column is the Verilator testbench running each board image with its character sink on the UART's
+transmit register (`+console=20000100`), so it reads the same two `mcycle` values the board prints: **19 of 19 are
+equal**, cycle for cycle. All 19 also pass in simulation.
+
+Scored as Embench's scorer does (geometric mean of the reference time over the time at 1 MHz), the board gives
+**0.807 per MHz** (geometric SD 1.52), 40.3 at the 50 MHz clock. The simulation's B build scores 0.809 with the
+same formula; the difference is the programs, not the core: the board images carry the UART code, which moves the
+benchmarks' code (per benchmark from -1.8% to +4.8% against the simulation build's cycles; the 19 timed calls together take
+101.2 million cycles on the board against 101.1 million).
 
 ## What was not done
 
-- Embench is not run on the board; only CoreMark is (above).
 - Each CoreMark program here was built into its own bitstream, because the `updatemem` swap did not work; it is now
   replaced by `board/swap_program.tcl` ([board_bringup.md](board_bringup.md)), which gives the same ticks.
 - Embench is not compared with Spike instruction by instruction (each program retires 4 to 15 million
