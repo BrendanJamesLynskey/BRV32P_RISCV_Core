@@ -245,3 +245,13 @@ add("csr", "ro_form_mepc_out", R, "assign mepc_out  = (csr_wr &&", "assign mepc_
 add("csr", "ro_form_mstatus_mret", R, "mstatus[3] <= (csr_wr && csr_addr == CSR_MSTATUS)", "mstatus[3] <= (csr_en && csr_addr == CSR_MSTATUS)", "equivalent: a read of mstatus beside an mret takes nv[7] = the stored MPIE (nv is the read value), the same as mstatus[7]")
 add("csr", "ro_form_regs", R, "        if (csr_wr) begin\n          case (csr_addr)", "        if (csr_en) begin\n          case (csr_addr)", "a read-only form writes the machine registers")
 add("decoder", "csr_ro_form_op", V, "csr_writes ? funct3 : {funct3[2], 2'b00}", "funct3", "the read-only forms keep their op, so csr.v writes them")
+
+G = "periph/gpio.v"
+add("gpio", "clear_drops_edge", G, "3'd4: irq_stat <= (irq_stat & ~wdata[WIDTH-1:0]) | (rising_edge & irq_en);", "3'd4: irq_stat <= irq_stat & ~wdata[WIDTH-1:0];", "a write-1-to-clear loses an edge that arrives in the same clock (the bug fixed on 6 Dec 2026)")
+add("gpio", "falling_edge", G, "assign rising_edge = gpio_in_sync & ~gpio_in_prev;", "assign rising_edge = ~gpio_in_sync & gpio_in_prev;", "the interrupt fires on falling edges")
+add("gpio", "irq_ignores_enable", G, "assign irq      = |(irq_stat & irq_en);", "assign irq      = |irq_stat;", "a status bit raises the interrupt after its enable is cleared")
+add("gpio", "status_ignores_enable", G, "irq_stat <= irq_stat | (rising_edge & irq_en);", "irq_stat <= irq_stat | rising_edge;", "a disabled pin's edge sets its status bit")
+add("gpio", "one_sync_flop", G, "gpio_in_sync <= gpio_in_meta;", "gpio_in_sync <= gpio_in;", "one synchroniser flop instead of two")
+add("gpio", "out_ignores_dir", G, "assign gpio_out = data_out & dir;", "assign gpio_out = data_out;", "an input pin drives its output value")
+add("gpio", "clear_is_set", G, "3'd4: irq_stat <= (irq_stat & ~wdata[WIDTH-1:0])", "3'd4: irq_stat <= (irq_stat | wdata[WIDTH-1:0])", "writing the status register sets bits instead of clearing them")
+add("gpio", "read_en_is_dir", G, "3'd3: rdata = {{(32-WIDTH){1'b0}}, irq_en};", "3'd3: rdata = {{(32-WIDTH){1'b0}}, dir};", "reading the enable register returns the direction register")

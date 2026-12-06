@@ -19,6 +19,8 @@
 //                      ("slti zero, zero, n", tests/bench/bench.h) retires:
 //                      cycles per benchmark without the pipeline trace,
 //                      which is too large for a multi-million-cycle run
+//   +gpio_loop         optional: loop the GPIO outputs back to the inputs, so a
+//                      program can make its own input edges (directed/gpio_irq)
 //   +stats=<file>      optional: at each BENCH_MARK(n) write the running
 //                      totals "n cycles retired branches mp_cond mp_jump
 //                      mp_other" (and a last line "end ..." at the finish):
@@ -45,6 +47,7 @@ module tb_isa;
   reg         clk;
   reg         rst_n;
   wire [31:0] gpio_out;
+  reg         gpio_loop = 1'b0;   // +gpio_loop: the GPIO outputs drive the inputs (directed/gpio_irq)
   wire        uart_tx;
   reg         uart_rx = 1'b1;   // idle high; rtos/tb/uart_feed.v drives it to type into the UART
 
@@ -66,7 +69,7 @@ module tb_isa;
   ) dut (
     .clk      (clk),
     .rst_n    (rst_n),
-    .gpio_in  (32'b0),
+    .gpio_in  (gpio_loop ? gpio_out : 32'b0),
     .gpio_out (gpio_out),
     .uart_rx  (uart_rx),
     .uart_tx  (uart_tx),
@@ -103,6 +106,7 @@ module tb_isa;
     end
     if (!$value$plusargs("timeout=%d", timeout)) timeout = 200000;
     console_en = $value$plusargs("console=%h", console);
+    gpio_loop = $test$plusargs("gpio_loop");
     trace_fd = 0;
     if ($value$plusargs("trace=%s", trace_file)) trace_fd = $fopen(trace_file, "w");
     marks_fd = 0;

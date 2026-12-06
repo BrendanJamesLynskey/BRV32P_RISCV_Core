@@ -27,6 +27,7 @@ UNITS = {
     "hazard":     (["core/hazard_unit.v"], "hazard_unit", "test_hazard"),
     "csr":        (["core/csr.v"], "csr", "test_csr"),
     "bp":         (["core/branch_predictor.v"], "branch_predictor", "test_bp"),
+    "gpio":       (["periph/gpio.v"], "gpio", "test_gpio"),
 }
 
 

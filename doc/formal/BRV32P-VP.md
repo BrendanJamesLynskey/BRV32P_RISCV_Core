@@ -435,7 +435,7 @@ board. Each local result is committed with its log and named as local wherever i
 | G4 | SC.W has no riscv-formal spec | Its result depends on the reservation, which the retire-stream specs do not model | Covered today by `rv32ua`, the `amo_*` tests, random AMO streams and the soak. Next: a spec with a reservation model |
 | G5 | CSR checks `csrw`, `csrc_*` and the `imem`/`dmem` checks not run | CSR side effects proved only by test | Next: per-CSR RVFI ports |
 | G6 | I-cache: no proof and no environment of its own | Fill and invalidate races (one was found by review: FENCE.I during a fill) | Next: the D-cache flat-memory proof pattern applied to the I-cache, and a pyuvm agent for it |
-| G7 | GPIO interrupt untested in the Icarus flows (REQ-INT-4 Pending); UVM covers it locally only | A regression in external interrupts is not caught by CI | Next: a self-checking directed GPIO-interrupt test in `ci.yml` |
+| G7 | Closed 6 Dec 2026: `directed/gpio_irq` runs in the ISA suite in CI (REQ-INT-4 Met) | — | — |
 | G8 | UVM bench is local only, coverage 104 of 126 | Interrupt checking is not repeated on each change | Next: generator constraints for the 22 holes; a nightly run on a machine with Vivado |
 | G9 | riscv-dv not in CI | Generator blind spots of the in-house generator are not cross-checked | Next: the drafted nightly pygen batch of about ten programs |
 | G10 | No PMP, no lower privilege modes | Out of scope by REQ-ISA-5; no checks exist | Next: specify and verify them with REQ-SW-4 (Linux), which needs them |
