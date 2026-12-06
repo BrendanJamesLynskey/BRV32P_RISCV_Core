@@ -105,7 +105,7 @@ design source. **Formal**: a proof.
 | Xbrvdsp mod q | Supported | Two 16-bit lanes, Montgomery multiply, Cooley–Tukey and Gentleman–Sande butterflies (`ctadd2`, `gsmul2`, `mqmul2`, ...) | `doc/lattice_crypto.md` |
 | Machine mode | Supported | `mstatus` (MPP reads `0b11`), `misa` = `0x40001107`, `mie`, `mip`, `mtvec` (direct mode), `mscratch`, `mepc`, `mcause`, `mtval`, `mhartid` | `rtl/core/csr.v` |
 | S and U modes, Sv32, PMP | Not supported | Machine mode only: no MMU, no physical memory protection | `doc/specification.md`, REQ-ISA-5 |
-| WFI | Not supported | Traps as illegal instruction (see Errata) | `doc/rtos.md` |
+| WFI | Supported | Retires as a no-op (allowed by the privileged specification) | `doc/rtos.md` |
 | Debug (Sdext), trigger module | Not supported | No debug module; programs load through the bitstream or a UART loader | `doc/board_bringup.md` |
 
 ## Micro-architecture
@@ -443,10 +443,10 @@ runs above (within 0.5%) rather than the faster benchmark table. Its reference-C
 The worst FPGA path is the redirect and counter loop: the forwarding compare, branch resolution, the BTB target,
 the hardware-loop compare and the clock enable of a 64-bit event counter (22 logic levels, 16.8 ns, 74% routing;
 `README.md`).
-It sets the timing margin at 50 MHz, which REQ-FPGA-5 requires to be at least +0.5 ns; two builds are below it
-(board top +0.349 ns, soak with the dashboard +0.220 ns). `doc/fmax_study.md` holds the plan (registered forwarding
+It sets the timing margin at 50 MHz, which REQ-FPGA-5 requires to be at least +0.5 ns; every board build has at least that,
+the smallest +0.907 ns (secure boot; 5 Dec 2026, one Vivado run per build). `doc/fmax_study.md` holds the plan (registered forwarding
 selects, counters split with a registered carry, control-set reduction), now aimed at margin rather than a higher
-clock. Step 1a's counter part is built (3 Dec 2026: board top +1.960 ns, soak +1.079 ns, out-of-context Fmax 66.0 MHz, tool estimates); the redirect part is next.
+clock. Step 1a's counter part is built (3 Dec 2026: board top +1.960 ns, soak +1.079 ns, out-of-context Fmax 66.0 MHz, tool estimates); the redirect part has since been worked on (`doc/fmax_study.md`).
 
 The requirement status, copied from the specification at build time:
 
@@ -555,7 +555,7 @@ and fixed"); notable ones are in the Errata section below.
 
 | ID | Item | Status | Next |
 |---|---|---|---|
-| E1 | `WFI` raises illegal instruction; the privileged specification requires it in M-mode (a no-op is allowed). The FreeRTOS idle task spins instead | Open | Decode `WFI` as a no-op (`doc/rtos.md`) |
+| E1 | `WFI` raised illegal instruction; the privileged specification requires it in M-mode (a no-op is allowed) | Done 3 Dec 2026 | `WFI` decodes as a no-op (`doc/rtos.md`) |
 | E2 | `mtval` is 0 for an illegal instruction (Spike reports the encoding); lockstep does not compare CSRs | Open | Write the encoding to `mtval` |
 | E3 | The UART receive interrupt has no enable bit (it is `rx_valid` itself) | Open | Add an enable (`doc/rtos.md`) |
 | E4 | GPIO interrupt tested through the core and nested with the timer (REQ-INT-4) | Met | — |
@@ -572,7 +572,7 @@ and fixed"); notable ones are in the Errata section below.
 
 In the order planned, each chosen by what it is measured to gain and kept within the 50 MHz board clock:
 
-1. WFI legal and unimplemented CSRs trapping (E1), then the RISC-V architectural tests (RISCOF) as a pass table.
+1. The RISC-V architectural tests (RISCOF) as a pass table (E1, WFI and CSR trapping, done 3 Dec 2026).
 2. Keccak acceleration: Keccak is about half of Decaps; a Keccak unit is estimated at about 2.4× on the whole ML-KEM
    build (`doc/lattice_crypto.md`, an estimate).
 3. Memory protection and User mode (PMP or ePMP), the standard `mtime` timer and interrupt controller.

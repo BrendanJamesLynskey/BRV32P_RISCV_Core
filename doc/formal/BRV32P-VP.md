@@ -338,7 +338,7 @@ Status against the criteria:
 |---|---|---|
 | V1 | Signed off, bounded | The full-depth riscv-formal run (`run_subset.sh deep`) was not made; the D-cache proof is bounded at depth 11 |
 | V2 | Signed off | None against its criteria |
-| V3 | Signed off | The first scheduled nightly run was pending when the sign-off table was written |
+| V3 | Signed off | The scheduled nightly runs; its results are on the `nightly-results` branch (latest 6 Dec 2026) |
 | V4 | Signed off except coverage | Mirrored coverage 104 of 126; the 22 empty bins are listed: **gap** |
 
 The sign-off table, copied from the test plan:

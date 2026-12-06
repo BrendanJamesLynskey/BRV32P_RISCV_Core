@@ -130,8 +130,8 @@ prove and do not prove is in [verification/README.md](verification/README.md).
 Specified by REQ-TH-1 to REQ-TH-19 (1 Dec 2026); the design, every register and the permitted differences between
 the simulation and the board are in [test_harness.md](test_harness.md). A hardware frame decoder on the UART RX pin overrides
 the switches and buttons, resets or holds the SoC, and snapshots its state, so a test written once runs in simulation and on the
-board. Board runs and the Vivado builds are **Pending** (not made at the time of writing); statuses below are for the evidence
-that exists.
+board. The board runs of 1 Dec 2026 (soak, STFT, dashboard, a hung CPU, LOCAL mode) are in `doc/board_evidence/2026-12-01/`, and the
+harness builds met timing; statuses below are for the evidence that exists.
 
 | ID | Requirement | Acceptance criterion | Status |
 |---|---|---|---|
@@ -393,7 +393,7 @@ The board clock is fixed at 50 MHz, and the requirement is that every board buil
 
 ### REQ-FPGA-4: the board's cycle counts equal simulation
 
-The core's behaviour is deterministic, so equal cycle counts on the board and in simulation show that the real hardware, the memory and the bus behave the way the model does, which is stronger than matching program output. The board runs at 50 MHz, a clean MMCM output with margin below the 60.0 MHz out-of-context Fmax, and the check is on the counts: crc32 32,902 cycles, fir 17,169 and div 4,838 on the board equal the simulation of the same build.
+The core's behaviour is deterministic, so equal cycle counts on the board and in simulation show that the real hardware, the memory and the bus behave the way the model does, which is stronger than matching program output. The board runs at 50 MHz, a clean MMCM output with margin below the out-of-context Fmax (65.6 MHz on 5 Dec 2026), and the check is on the counts: crc32 32,902 cycles, fir 17,169 and div 4,838 on the board equal the simulation of the same build.
 
 ### REQ-FPGA-5: timing margin, kept as features are added
 
