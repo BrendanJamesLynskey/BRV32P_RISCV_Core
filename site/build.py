@@ -668,6 +668,26 @@ def perf_html():
     stepv = [("2 KB I-cache", sp_ic[1][0], sp_ic[2][0]), ("8 KB I-cache", sp_ic[1][1], sp_ic[2][1]), ("+ call/return prediction", sp_cr[1][1], sp_cr[2][1]),
              ("+ B extension", sp_b[1][1], sp_b[2][1]), ("+ Zcb and Zicond", sp_z[1][1], sp_z[2][1])]
     ser = [("-O2", "var(--c-c)"), ("-O3 -funroll-loops", "var(--c-a)")]
+    # ---- clock speed: out-of-context Fmax after each timing step, from README.md's Fmax history rows
+    readme = read("README.md")
+    def fmax_row(prefix):
+        ln = [l for l in readme.split("\n") if l.startswith("| " + prefix)]
+        assert len(ln) == 1, f"README.md: Fmax history row '{prefix}' not found once"
+        m = re.search(r"\*\*(\d+\.\d) MHz\*\*", ln[0]); assert m, prefix
+        b = re.search(r"[Bb]oard top(?: at 50 MHz)?:? \+(\d\.\d+) ns", ln[0]); assert b, prefix
+        return float(m.group(1)), (b.group(1) if b else None)
+    fsteps = [("Before (5 Dec)", "Read-only CSR forms write nothing (bug 5)"),
+              ("+ forwarding selects registered", "Forwarding selects computed a cycle early and registered"),
+              ("+ write-back value chosen in MEM", "The write-back value selected in MEM and registered"),
+              ("+ target matches prepared in ID", "Target matches prepared in ID")]
+    fv = [(lab,) + fmax_row(pre) for lab, pre in fsteps]
+    out["{{perf:chart-fmax}}"] = svg_bars("Out-of-context Fmax after each timing step, one Vivado run each, a tool estimate; the 50 MHz line is the board clock",
+        [(lab, [(v, f"{v} MHz")]) for lab, v, _ in fv], [("Fmax", "var(--c-c)")], 80, ref=50, ref_label="50 MHz board clock", LW=200)
+    t = ['<div class="tw" tabindex="0" role="region" aria-label="Timing steps, scrolls sideways"><table class="pt"><caption class="sr">Out-of-context Fmax and board-top slack after each timing step (tool estimates, one run each)</caption><thead><tr><th scope=col>Build</th><th scope=col class=r>Fmax, out of context</th><th scope=col class=r>Board top slack at 50 MHz</th></tr></thead><tbody>']
+    for lab, v, b in fv:
+        t.append(f"<tr><th scope=row>{html_escape(lab)}</th><td class=r>{v} MHz</td><td class=r>+{b} ns</td></tr>")
+    t.append("</tbody></table></div>")
+    out["{{perf:fmax-table}}"] = "".join(t)
     out["{{perf:chart-steps}}"] = chart_legend(ser) + svg_bars("CoreMark per MHz after each change, at -O2 and at -O3 with loop unrolling, RTL simulation, axis from zero",
         [(n, [(float(a), a), (float(b), b)]) for n, a, b in stepv], ser, 3.5, LW=150)
     out["{{perf:ic-table}}"] = doc_table(ic[0], ic[1], "Before and after the 8 KB instruction cache, simulation")
