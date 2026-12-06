@@ -86,7 +86,8 @@ module brv32p_core #(
   // ════════════════════════════════════════════════════════════════════
   wire stall_if, stall_id, stall_ex, stall_if_raw;
   wire flush_id, flush_ex, flush_mem;
-  wire [1:0] fwd_rs1, fwd_rs2;
+  wire [1:0] fwd_rs1_c, fwd_rs2_c;  // the hazard unit's selects, from the EX-stage addresses (reference)
+  reg  [1:0] fwd_rs1, fwd_rs2;      // the same selects, registered: computed the cycle before (below)
   wire mem_stall;
   wire dmem_stall;
   wire imem_stall;
@@ -961,7 +962,45 @@ module brv32p_core #(
     end else begin
       valid_wb     <= 1'b0;                    // held by a stall: already retired
     end
+
   end
+
+  // Forwarding selects, registered (doc/fmax_study.md, step 1a): the compare of the EX operands' register numbers
+  // with rd_addr_mem and rd_addr_wb is made the cycle before, from the values those registers and rs1_addr_ex/
+  // rs2_addr_ex will hold (the same update rules as their own always blocks: reset, flush, hold under mem_stall,
+  // advance), so fwd_rs1/fwd_rs2 equal the hazard unit's combinational fwd_rs1_c/fwd_rs2_c on every cycle (checked
+  // in simulation below) and the compare leaves the path from rd_addr_mem through EX.
+  wire [4:0] rs1_ex_n  = (flush_ex && !mem_stall) ? 5'd0 : (!stall_ex && !mem_stall) ? rs1_addr_id : rs1_addr_ex;
+  wire [4:0] rs2_ex_n  = (flush_ex && !mem_stall) ? 5'd0 : (!stall_ex && !mem_stall) ? rs2_addr_id : rs2_addr_ex;
+  wire [4:0] rd_mem_n  = flush_mem ? 5'd0 : !mem_stall ? rd_addr_ex : rd_addr_mem;
+  wire       wr_mem_n  = flush_mem ? 1'b0 : !mem_stall ? ctrl_ex[`CTRL_REG_WR] : ctrl_mem[`CTRL_REG_WR];
+  wire [4:0] rd_wb_n   = !mem_stall ? rd_addr_mem : rd_addr_wb;
+  wire       wr_wb_n   = !mem_stall ? ctrl_mem[`CTRL_REG_WR] : ctrl_wb[`CTRL_REG_WR];
+  function [1:0] fwd_sel(input [4:0] rs, input [4:0] rd_m, input wr_m, input [4:0] rd_w, input wr_w);
+    fwd_sel = (wr_m && rd_m != 5'd0 && rd_m == rs) ? FWD_EX_MEM :
+              (wr_w && rd_w != 5'd0 && rd_w == rs) ? FWD_MEM_WB : FWD_NONE;
+  endfunction
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      fwd_rs1 <= FWD_NONE;
+      fwd_rs2 <= FWD_NONE;
+    end else begin
+      fwd_rs1 <= fwd_sel(rs1_ex_n, rd_mem_n, wr_mem_n, rd_wb_n, wr_wb_n);
+      fwd_rs2 <= fwd_sel(rs2_ex_n, rd_mem_n, wr_mem_n, rd_wb_n, wr_wb_n);
+    end
+  end
+`ifndef SYNTHESIS
+`ifndef VERILATOR   // Icarus runs (the ISA, directed and random suites): a mismatch stops the simulation
+  always @(posedge clk) begin
+    #0.01;
+    if (rst_n && (fwd_rs1 !== fwd_rs1_c || fwd_rs2 !== fwd_rs2_c)) begin
+      $display("FWD MISMATCH at %0t: registered %b %b, combinational %b %b (rs %0d %0d, rd_mem %0d, rd_wb %0d)",
+               $time, fwd_rs1, fwd_rs2, fwd_rs1_c, fwd_rs2_c, rs1_addr_ex, rs2_addr_ex, rd_addr_mem, rd_addr_wb);
+      $finish;
+    end
+  end
+`endif
+`endif
 
   // ════════════════════════════════════════════════════════════════════
   // WB — Writeback
@@ -1065,8 +1104,8 @@ module brv32p_core #(
     .trap             (trap_enter),
     .muldiv_busy      (muldiv_busy),
     .acc_use          (acc_use),
-    .fwd_rs1          (fwd_rs1),
-    .fwd_rs2          (fwd_rs2),
+    .fwd_rs1(fwd_rs1_c),
+    .fwd_rs2(fwd_rs2_c),
     .stall_if         (stall_if),
     .stall_if_raw     (stall_if_raw),
     .stall_id         (stall_id),
