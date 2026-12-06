@@ -463,6 +463,7 @@ FACTS.update({
     "p_crcost": ("116 LUTs and 412 flip-flops", BENCH, "The FPGA cost is 116 LUTs and 412 flip-flops"),
     "p_bcost": ("about 400 LUTs", BENCH, "The FPGA cost is about 400 LUTs"),
     "p_zcost": ("310 LUTs", BENCH, "it costs 310 LUTs out of context (a tool estimate)"),
+    "p_zslack2": ("+1.397 ns", BENCH, "After the counter-timing changes the soak\nbuild has +1.397 ns"),
     "p_zslack": ("+0.263 ns", BENCH, "the soak board build has +0.263 ns of setup slack, below the +0.5 ns of REQ-FPGA-5 (one run"),
     "p_ztext": ("3.3%", BENCH, "(CoreMark `.text` -3.3% at `-O2`)"),
     "p_btb": ("+0.9%", BENCH, "(measured with the 2 KB I-cache: +0.9% CoreMark)"),
@@ -557,12 +558,17 @@ def chart_legend(series):
 STACK = ["var(--c-c)", "var(--c-warn)", "var(--c-a)", "var(--c-b)", "var(--c-d)", "var(--c-ok)", "var(--c-e)"]
 
 
-def svg_stacked(aria, rows, W=480, LW=58):
+def svg_stacked(aria, rows):
+    """The stacked chart twice: wide for desktop, narrow for phones (CSS shows one), so labels stay readable."""
+    return _svg_stacked(aria, rows, 760, 58, "pc-svg full only-wide") + _svg_stacked(aria, rows, 400, 40, "pc-svg full only-narrow", 10)
+
+
+def _svg_stacked(aria, rows, W, LW, cls, minlab=8):
     """Stacked horizontal bars of shares (each row sums to about 100%); a share of 8% or more is labelled on its segment."""
     BH, GAP = 36, 16
     H = len(rows) * (BH + GAP) + 4
     bw = W - LW - 6
-    o = [f'<svg class="pc-svg" viewBox="0 0 {W} {H}" role="img" aria-label="{html_escape(aria)}"><title>{html_escape(aria)}</title>']
+    o = [f'<svg class="{cls}" viewBox="0 0 {W} {H}" role="img" aria-label="{html_escape(aria)}"><title>{html_escape(aria)}</title>']
     for ri, (label, shares) in enumerate(rows):
         y = 4 + ri * (BH + GAP)
         o.append(f'<text x="{LW - 6}" y="{y + BH / 2 + 4}" text-anchor="end" class="svgt" font-size="12">{html_escape(label)}</text>')
@@ -573,7 +579,7 @@ def svg_stacked(aria, rows, W=480, LW=58):
             if w <= 0:
                 continue
             o.append(f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="{BH}" fill="{STACK[ci]}" stroke="var(--bg)" stroke-width="1"/>')
-            if v >= 8:
+            if v >= minlab:
                 o.append(f'<text x="{x + w / 2:.1f}" y="{y + BH / 2 + 4}" text-anchor="middle" font-size="12" font-weight="600" fill="{"#fff" if ci == 0 else "#141414"}">{html_escape(shown)}</text>')
             x += w
     o.append("</svg>")
@@ -620,7 +626,7 @@ def perf_html():
     vals = [(pct(r[2]), plain(r[2])) for r in rows]
     labels = [plain(r[0]).replace(" (3 each)", "").replace(" (3 bubbles each)", "").replace(" (the 32-step divider)", "").replace(" and write-buffer waits", "") for r in rows]
     out["{{perf:chart-embench-lost}}"] = svg_bars("Embench IoT lost cycles by cause, share of all lost cycles over the 19 programs, before call and return prediction (RTL simulation)",
-        [(l, [v]) for l, v in zip(labels, vals)], [("share", "var(--c-c)")], 40, LW=170)
+        [(l, [v]) for l, v in zip(labels, vals)], [("share", "var(--c-c)")], 40, LW=192)
     out["{{perf:embench-lost-table}}"] = doc_table(hdr, rows, "Embench lost cycles by cause, simulation")
     # ---- Embench per benchmark chart and tables
     hd, rows = find("Embench IoT: per benchmark", "Benchmark")

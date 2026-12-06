@@ -406,7 +406,8 @@ the same instruction count and 134,000 more conditional branches mispredicted pe
 | wikisort | 2,426,414 | 2,422,585 | -0.2% | 1.15 | 1.15 |
 
 `edn` gains 6.8% and `crc32` takes 4.8% more cycles with no change in instructions; the rest are within 2%. Zcb is a code-size feature (CoreMark `.text` -3.3% at `-O2`) with a small, layout-dependent effect on speed; it costs 310 LUTs out of context (a tool estimate), and the soak board build has +0.263 ns of setup slack,
-below the +0.5 ns of REQ-FPGA-5 (one run; [zcb_zicond.md](zcb_zicond.md#4-cost-and-measurements)).
+below the +0.5 ns of REQ-FPGA-5 (one run; [zcb_zicond.md](zcb_zicond.md#4-cost-and-measurements)). After the counter-timing changes the soak
+build has +1.397 ns and every board build is above the margin (REQ-FPGA-5 Met, [specification.md](specification.md)).
 
 ## Comparison with other cores
 

@@ -345,6 +345,7 @@ th[aria-sort=ascending] .co-s,th[aria-sort=descending] .co-s{color:var(--fg)}
 
 /* Performance page: charts drawn by site/build.py, label badges, plain tables */
 .pc-svg{display:block;width:100%;max-width:560px;height:auto;margin:6px 0 0}
+.pc-svg.full{max-width:none}
 .fig .legend{margin:0 0 6px}
 .stat .badge{display:inline-block;margin:0 6px 4px 0;font-size:11px;padding:4px 6px}
 .lead .badge,p .badge{margin:0 2px}
@@ -352,3 +353,7 @@ th[aria-sort=ascending] .co-s,th[aria-sort=descending] .co-s{color:var(--fg)}
 table.pt{min-width:520px}
 table.pt.wide{min-width:760px}
 table.pt th[scope=row]{color:var(--fg);font-size:14px}
+table.pt th code{white-space:nowrap}
+.pc-svg.only-narrow{display:none}
+@media (max-width:700px){.pc-svg.only-wide{display:none}.pc-svg.only-narrow{display:block}
+  .fig:has(> .pc-svg:not(.full)){overflow-x:auto}.pc-svg:not(.full){min-width:440px}}

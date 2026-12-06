@@ -33,7 +33,7 @@ scripts: app.js
   <ul>
     <li><b>Embench:</b> {{fact:p_eq}} programs match exactly.</li>
     <li><b>CoreMark:</b> the simulation predicted {{fact:p_pred}} cycles for the <code>-O2</code> run. The board, built to start at the same address as the simulation, printed exactly that.</li>
-    <li><b>The default board build</b> starts at a different address alias of the same memory and took {{fact:p_default}} more cycles ({{fact:p_defpct}}). The cause was found: the program runs at both addresses, which splits its branch-predictor entries. The core behaves correctly; the fix is in the build.</li>
+    <li><b>The default board build</b> starts at a different address alias of the same memory and took {{fact:p_default}} more cycles ({{fact:p_defpct}}). The cause was found: the program runs at both addresses, which splits its branch-predictor and instruction-cache entries. The core behaves correctly; the fix is in the build.</li>
   </ul>
   <details class="dr" id="board-coremark"><summary>CoreMark runs on the board <span class="dr-n">3 runs, from the repository's logs</span></summary>
     <p>Board measurement, 5 December 2026. CoreMark/MHz is iterations multiplied by 10<sup>6</sup>, divided by ticks. The board figures sit a little below the simulation's {{fact:p_simcm}} because the board program is linked differently (128 KB memory, a different stack address) and runs 2,000 iterations, not 100.</p>
@@ -94,7 +94,7 @@ scripts: app.js
     <li><b>Instruction cache, 2 KB to 8 KB.</b> The first Embench run found the instruction cache to be {{fact:p_icache55}} of the lost cycles. 8 KB is the largest size whose board builds keep {{fact:p_icslack}} of setup slack at 50 MHz; 16 KB gives {{fact:p_16}} on Embench but was not taken for that reason.</li>
     <li><b>Call and return prediction.</b> The branch-target buffer learns jumps, and a {{fact:p_ras}} return-address stack predicts returns. Programs are the same, so instruction counts are identical.</li>
     <li><b>B extension (Zba, Zbb, Zbs).</b> The compiler uses it once told it is present, so the programs are rebuilt. The gain is fewer instructions at about the same CPI.</li>
-    <li><b>Zcb and Zicond.</b> Zcb mainly shrinks code (CoreMark <code>.text</code> down {{fact:p_ztext}} at <code>-O2</code>). The speed change goes both ways, up at <code>-O2</code> and down at <code>-O3 -funroll-loops</code> with the same instruction count: a code-layout effect, not a property of the extension. Its soak board build had {{fact:p_zslack}} of setup slack, below the {{fact:p_zreq}} requirement (one run).</li>
+    <li><b>Zcb and Zicond.</b> Zcb mainly shrinks code (CoreMark <code>.text</code> down {{fact:p_ztext}} at <code>-O2</code>). The speed change goes both ways, up at <code>-O2</code> and down at <code>-O3 -funroll-loops</code> with the same instruction count: a code-layout effect, not a property of the extension. Its soak board build first had {{fact:p_zslack}} of setup slack, below the {{fact:p_zreq}} requirement (one run); after the counter-timing changes it has {{fact:p_zslack2}} and every board build meets the margin.</li>
   </ul>
   <details class="dr" id="changes-icache"><summary>Instruction cache: 2 KB, 8 KB and 16 KB <span class="dr-n">the sweep that set the default</span></summary>
     <p>The 16 KB column was measured but not taken. The 8 KB cost is {{fact:p_iccost}}. Another option that was measured and not taken: a 4 KB data cache ({{fact:p_d4}} per MHz on Embench).</p>
