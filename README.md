@@ -541,7 +541,7 @@ Verification asks whether the core meets its specification ([doc/specification.m
 | ML-KEM-512 on the core (`tests/bench/run_kem.sh`) | KeyGen, Encaps, Decaps and a rejected Decaps, reference and Xbrvdsp builds, each in lockstep with Spike and checked byte for byte against the ACVP-checked model | both match |
 | Verilator lint | `-Wall`, with four documented waivers | clean |
 
-That is 109 applicable upstream ISA tests (rv32ui, rv32um and rv32uc, built without and with C; the rv32ua runs of the A extension, the 29 B-extension tests and the directed tests are counted separately in their own rows and in [doc/a_extension.md](doc/a_extension.md), [doc/b_extension.md](doc/b_extension.md)); the whole of `run_isa.sh` is 185 of 185 passing, with three not applicable. Three upstream tests are listed as not applicable, with reasons in
+That is 109 applicable upstream ISA tests (rv32ui, rv32um and rv32uc, built without and with C; the rv32ua runs of the A extension, the 29 B-extension tests and the directed tests are counted separately in their own rows and in [doc/a_extension.md](doc/a_extension.md), [doc/b_extension.md](doc/b_extension.md)); the whole of `run_isa.sh` is 187 of 187 passing, with three not applicable (main's CI, 6 Dec 2026). Three upstream tests are listed as not applicable, with reasons in
 `run_isa.sh`: `ma_data` twice (needs hardware misaligned access; this core traps, as the spec allows) and
 `fence_i` assembled with C (it overwrites compressed code). Spike behaves identically on all three. The directed
 tests were checked against mutants of the RTL with the behaviour removed, and each mutant fails (a statement from the build session: the mutant list and its log are not in this repository, so REQ-VER-4 is marked Partly met).

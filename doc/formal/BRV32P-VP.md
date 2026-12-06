@@ -359,7 +359,7 @@ repository; the benches' own mutation check (REQ-VER-7) is reproducible and is m
 
 | ID | Measure | Result | Kind | Source |
 |---|---|---|---|---|
-| K1 | ISA and directed tests in lockstep with Spike | 147 of 147 | simulation | `doc/fmax_study.md` |
+| K1 | ISA and directed tests in lockstep with Spike | 187 of 187, 3 not applicable (main's CI, 6 Dec 2026) | simulation | `tests/isa/run_isa.sh` |
 | K2 | riscv-formal fast subset | 76 of 76 checks (28 Nov log); 86 of 86 with the A-extension specs; 115 of 115 with the B-extension specs (3 Dec) | proof, bounded | `01-formal.md`, `doc/a_extension.md` |
 | K3 | AXI fabric properties | pass, unbounded (`abc pdr`, 15 s) | proof | `01-formal.md` |
 | K4 | D-cache against flat memory | pass, BMC depth 11 | proof, bounded | `01-formal.md` |

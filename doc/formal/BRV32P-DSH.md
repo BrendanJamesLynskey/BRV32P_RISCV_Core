@@ -523,7 +523,7 @@ The verification plan and its status are in **BRV32P-VP**; this is the short for
 <!-- data:verif -->
 | Layer | Result | Type | Source |
 |---|---|---|---|
-| ISA and directed tests, lockstep | 147 of 147 (instruction by instruction: pc, encoding, register write, store) | Sim | `doc/fmax_study.md`, verification |
+| ISA and directed tests, lockstep | 187 of 187, 3 not applicable (instruction by instruction: pc, encoding, register write, store; main's CI, 6 Dec 2026) | Sim | `tests/isa/run_isa.sh`, verification |
 | riscv-formal | 115 of 115 checks pass to depth 12–28; multiply and divide are stand-ins | Formal | `doc/specification.md`, REQ-ISA-4 |
 | AXI and D-cache proofs | Fabric unbounded; D-cache one tracked word to a bounded depth | Formal | `doc/verification/01-formal.md` |
 | Random programs | 40 seeds on every pull request, more nightly | Sim | `doc/verification/02-random-and-coverage.md` |
