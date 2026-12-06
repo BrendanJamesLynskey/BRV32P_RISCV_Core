@@ -930,6 +930,7 @@ module brv32p_core #(
   // ════════════════════════════════════════════════════════════════════
   reg [31:0]         mem_result_wb;
   reg [31:0]         csr_rdata_wb;
+  reg [31:0]         wb_sel_data;       // the write-back value, selected in MEM (doc/fmax_study.md)
   reg [4:0]          rd_addr_wb;
   reg [`CTRL_W-1:0]  ctrl_wb;
   reg                valid_wb;          // high for exactly one cycle per retired instruction
@@ -941,6 +942,7 @@ module brv32p_core #(
       ctrl_wb      <= {`CTRL_W{1'b0}};
       mem_result_wb <= 32'b0;
       csr_rdata_wb <= 32'b0;
+      wb_sel_data  <= 32'b0;
       rd_addr_wb   <= 5'b0;
       valid_wb     <= 1'b0;
       pc_wb        <= 32'b0;
@@ -952,6 +954,7 @@ module brv32p_core #(
       ctrl_wb      <= ctrl_mem;
       mem_result_wb <= mem_result;
       csr_rdata_wb <= csr_rdata;
+      wb_sel_data  <= (ctrl_mem[`CTRL_WB_SEL] == WB_CSR) ? csr_rdata : mem_result;
       rd_addr_wb   <= rd_addr_mem;
       valid_wb     <= valid_mem && !exc_mem;   // a trapping instruction does not retire
       pc_wb        <= pc_mem;
@@ -1005,13 +1008,28 @@ module brv32p_core #(
   // ════════════════════════════════════════════════════════════════════
   // WB — Writeback
   // ════════════════════════════════════════════════════════════════════
+  // The write-back value is selected in MEM and registered (wb_sel_data), so the forwarding tap and the register
+  // file take it straight from flip-flops; the WB-stage selection below is kept as the reference (simulation check).
+  reg [31:0] wb_rd_data_ref;
   always @(*) begin
     case (ctrl_wb[`CTRL_WB_SEL])
-      WB_MEM:    wb_rd_data = mem_result_wb;
-      WB_CSR:    wb_rd_data = csr_rdata_wb;
-      default:   wb_rd_data = mem_result_wb;
+      WB_MEM:    wb_rd_data_ref = mem_result_wb;
+      WB_CSR:    wb_rd_data_ref = csr_rdata_wb;
+      default:   wb_rd_data_ref = mem_result_wb;
     endcase
   end
+  always @(*) wb_rd_data = wb_sel_data;
+`ifndef SYNTHESIS
+`ifndef VERILATOR
+  always @(posedge clk) begin
+    #0.01;
+    if (rst_n && wb_rd_data !== wb_rd_data_ref) begin
+      $display("WB SELECT MISMATCH at %0t: registered %h, reference %h", $time, wb_rd_data, wb_rd_data_ref);
+      $finish;
+    end
+  end
+`endif
+`endif
 
   assign wb_wr_en   = ctrl_wb[`CTRL_REG_WR] && valid_wb;
   assign wb_rd_addr = rd_addr_wb;

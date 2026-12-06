@@ -156,8 +156,18 @@ it routing. The board top at 50 MHz has +1.086 ns of setup slack with this chang
 applicable); 40 random streams plain and 40 with the A extension in lockstep: 80 of 80; the assertion never fired. Lint is
 clean.
 
-**Next on this path:** the write-back select (register the WB value to forward, or move the CSR and load result selection a
-stage earlier), then the branch target and target match in decode, as the plan says.
+**Then the write-back select.** The next worst path began at `ctrl_wb`: the WB stage chose between the load result and
+the CSR value (`WB_SEL`) before the value reached the register file and the forwarding multiplexer. The choice is now made
+in MEM and the chosen value registered (`wb_sel_data`); the WB-stage selection stays as the reference, and an Icarus
+assertion stops the simulation if the two ever differ. Result (one run, a tool estimate, 6 Dec 2026): WNS −4.04 ns,
+**71.2 MHz**, against 69.1 MHz: +2.1 MHz, just outside the ±1.5 MHz noise. 15,822 LUTs (+59), 10,913 flip-flops (−20:
+the WB copies of the load and CSR results are now used only by the reference and are removed). The worst path now starts at
+the registered forwarding select itself (`fwd_rs2`) and ends at the counters' pending bits: 14.0 ns, 20 logic levels.
+Verification as above: 186 of 186, and 120 of 120 random streams (plain, with the A extension and with the B extension); the
+assertion never fired.
+
+**Next on this path:** the operand multiplexer and branch resolve in EX (the branch target and target match in decode, as
+the plan says), and the event path into the counters.
 
 ## Step 1a, counters built: the counter end of the redirect loop
 
