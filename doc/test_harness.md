@@ -190,8 +190,8 @@ Any difference not in this table is a defect.
 
 | What | Command | Result (1 Dec 2026, Icarus) |
 |---|---|---|
-| decoder, override, snapshot, reset/hold, listen-before-talk, MMIO conflict (module alone) | `tests/harness/run_unit.sh` | 76 of 76 checks |
-| the same with the production 2 ms idle gap | `tests/harness/run_unit.sh prod` | 76 of 76 |
+| decoder, override, snapshot, reset/hold, listen-before-talk, MMIO conflict (module alone) | `tests/harness/run_unit.sh` | 78 of 78 checks |
+| the same with the production 2 ms idle gap | `tests/harness/run_unit.sh prod` | 78 of 78 |
 | 1000 reads with the STFT-like stream running | `tests/harness/run_unit.sh stream` | 77 of 77; 1000 of 1000 answered intact, every one at the first attempt |
 | board top level: program, MMIO, soft reset, hold, baud, board reset | `tests/harness/run_top.sh prog` | 29 of 29 |
 | board top level: hung CPU | `tests/harness/run_top.sh hung` | 4 of 4 |

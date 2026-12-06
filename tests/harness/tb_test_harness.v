@@ -242,6 +242,17 @@ module tb_test_harness;
     n = 0; while (eff[4:3] !== 2'b00 && n < 10) begin @(posedge clk); #1; n = n + 1; end
     chk("REQ-TH-19", n <= 3, "SW15 up: the physical inputs return within 3 clocks");
     sw[15] = 1'b0; cpu_write(8'h10, 32'h0); wclk(6);
+    // REQ-TH-4: a button override acts within 2 clocks of the write being accepted (BTN_OVR updated);
+    // the buttons arrive already debounced, so the override sits after the debounce
+    btn = 5'd0; n = 99;
+    fork
+      hwrite(B1M, 8'h05, 32'h0015_001F);
+      begin @(dut.btn_val); n = 0; while (eff[20:16] !== 5'h15 && n < 10) begin @(posedge clk); #1; n = n + 1; end end
+    join
+    chk("REQ-TH-4", rp_ok && n <= 2, "a button override reaches gpio_in within 2 clocks of the write being accepted");
+    $display("   [th-unit] button override latency: %0d clock(s) after BTN_OVR is written", n);
+    hwrite(B1M, 8'h05, 32'h0); wclk(6);
+    chk("REQ-TH-4", eff[20:16] == btn, "clearing the button override returns the physical buttons");
 
     // ---- REQ-TH-7: the snapshot is atomic ----
     perf_run = 1'b1; wclk(3);
