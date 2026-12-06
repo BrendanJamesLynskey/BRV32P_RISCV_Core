@@ -1,0 +1,160 @@
+<!--page
+title: BRV32P performance: CoreMark and Embench IoT on the board
+description: CoreMark and Embench IoT results for the BRV32P RISC-V core on the FPGA board and in simulation, where the lost cycles go, what each change gained, a per-benchmark chart and a careful comparison with other cores.
+og_title: BRV32P performance: CoreMark and Embench IoT
+og_description: 2.73 CoreMark/MHz and 0.807 Embench IoT per MHz on the board, with board cycle counts equal to simulation, and what each change did.
+brand: <b><a class="home" href="index.html" aria-label="BRV32P main page">BRV32P</a></b>
+nav: <a href="index.html" class="back">Main page</a><a href="history.html">RISC history</a><a href="landscape.html">RISC-V today</a><a href="#board" class="key">On the board</a><a href="#cycles">Where cycles go</a><a href="#changes">What moved it</a><a href="#embench">Embench</a><a href="#compare">Other cores</a><a href="#method">Method</a>
+scripts: app.js
+-->
+<main id="main">
+<section class="hero"><div class="wrap">
+  <p class="kicker"><a href="index.html">BRV32P</a> / performance</p>
+  <h1>Performance: <span class="hl">measured on the board</span></h1>
+  <p class="lead">On the FPGA board the core scores {{fact:p_cm}} CoreMark/MHz and {{fact:p_em}} Embench IoT per MHz. Embench runs on the board take exactly as many cycles as the simulation of the same program, and so does CoreMark when built to start where the simulation starts. That is why simulation figures are used for the changes below.</p>
+  <p>Every figure on this page is labelled as a <span class="badge">BOARD MEASUREMENT</span>, an <span class="badge">RTL SIMULATION</span> (Verilator, cycle-exact for the RTL) or a <span class="badge">TOOL ESTIMATE</span> (Vivado timing and area). The tables and charts are built from <a href="{{repo}}/blob/main/doc/industry_benchmarks.md">doc/industry_benchmarks.md</a>, so they cannot drift from it.</p>
+  <div class="stats">
+    <div class="stat"><div class="n">{{fact:p_cm}}</div><div class="l"><span class="badge">BOARD MEASUREMENT</span> CoreMark/MHz at <code>-O2</code>, validated; {{fact:p_cm3}} with <code>-O3 -funroll-loops</code>. B extension build, {{fact:p_iter}} iterations.</div></div>
+    <div class="stat"><div class="n">{{fact:p_em}}</div><div class="l"><span class="badge">BOARD MEASUREMENT</span> Embench IoT 1.0 speed per MHz, geometric mean of 19 programs, each passing its own check. The reference Cortex-M4 scores 1.0.</div></div>
+    <div class="stat"><div class="n">{{fact:p_eq}}</div><div class="l"><span class="badge">BOARD MEASUREMENT</span> Embench programs take exactly the same cycles on the board as in <span class="badge">RTL SIMULATION</span> of the same program. CoreMark: {{fact:p_pred}} cycles on the board, as predicted.</div></div>
+    <div class="stat"><div class="n">{{fact:p_clk}}</div><div class="l">The board clock for every board run. Setup slack at this clock was {{fact:p_slack}} in the Embench board build (<span class="badge">TOOL ESTIMATE</span>, one run).</div></div>
+  </div>
+</div></section>
+
+<section id="board" class="keysec"><div class="wrap">
+  <h2>Results on the board</h2>
+  <p class="lead">Both benchmarks run on the Nexys A7 board at {{fact:p_clk}} and print their cycle counts on the serial port. <span class="badge">BOARD MEASUREMENT</span></p>
+  <ul>
+    <li><b>CoreMark:</b> {{fact:p_cm}} CoreMark/MHz at <code>-O2</code> and {{fact:p_cm3}} at <code>-O3 -funroll-loops</code>, both validated by CoreMark's own checksums. The runs last more than {{fact:p_cm10}}, as CoreMark's rules ask, so they use {{fact:p_iter}} iterations where the simulations use 100.</li>
+    <li><b>Embench IoT:</b> {{fact:p_em}} per MHz, which is {{fact:p_em50}} at the 50 MHz board clock. All 19 programs report a pass.</li>
+  </ul>
+  <h3 id="equal">Why the board and the simulation can be compared</h3>
+  <p>The core, the memory and the caches all run on one clock and are modelled cycle for cycle. The same program from the same reset state should therefore take the same cycles in both. The check: read the cycle counter at the start and the end of the timed region on the board, and compare with the simulation of the same program.</p>
+  <ul>
+    <li><b>Embench:</b> {{fact:p_eq}} programs match exactly.</li>
+    <li><b>CoreMark:</b> the simulation predicted {{fact:p_pred}} cycles for the <code>-O2</code> run. The board, built to start at the same address as the simulation, printed exactly that.</li>
+    <li><b>The default board build</b> starts at a different address alias of the same memory and took {{fact:p_default}} more cycles ({{fact:p_defpct}}). The cause was found: the program runs at both addresses, which splits its branch-predictor entries. The core behaves correctly; the fix is in the build.</li>
+  </ul>
+  <details class="dr" id="board-coremark"><summary>CoreMark runs on the board <span class="dr-n">3 runs, from the repository's logs</span></summary>
+    <p>Board measurement, 5 December 2026. CoreMark/MHz is iterations multiplied by 10<sup>6</sup>, divided by ticks. The board figures sit a little below the simulation's {{fact:p_simcm}} because the board program is linked differently (128 KB memory, a different stack address) and runs 2,000 iterations, not 100.</p>
+    {{perf:board-cm}}
+  </details>
+  <details class="dr" id="board-embench"><summary>Embench on the board, every program <span class="dr-n">19 programs, board against simulation</span></summary>
+    <p>Board measurement, 6 December 2026, against RTL simulation of the same board images. The score uses the same formula as Embench's scorer. The simulation's B build scores {{fact:p_em809}} for the same programs without the serial-port code; the board images carry that code, which moves the benchmarks' code and changes each program's cycles by {{fact:p_layout}} against the simulation build.</p>
+    {{perf:board-em}}
+  </details>
+  <details class="dr" id="board-alias"><summary>The reset-address difference <span class="dr-n">an experiment in simulation</span></summary>
+    <p>Started at the memory's other alias, the same program makes {{fact:p_38}} more conditional-branch mispredictions and takes {{fact:p_475}} more cycles in a 10-iteration run. Removing bit 31 from the predictor and cache tags in a scratch copy of the RTL did not remove the extra mispredictions, because the stored target is still the other alias's address. RTL simulation.</p>
+    {{perf:alias}}
+  </details>
+</div></section>
+
+<section id="cycles"><div class="wrap">
+  <h2>Where the cycles go</h2>
+  <p class="lead">A single-issue pipeline would do one instruction per cycle. CoreMark runs at {{fact:p_cpi}} cycles per instruction (<code>-O2</code>); the extra cycles are lost to a few causes. <span class="badge">RTL SIMULATION</span></p>
+  <h3>CoreMark: the lost cycles by cause</h3>
+  <p>The core's event counters charge every lost cycle to one cause, and the causes sum exactly to cycles minus instructions. Share of the lost cycles, per CoreMark iteration, over a 10-iteration run.</p>
+  <div class="fig">{{perf:chart-cm-lost}}</div>
+  <ul>
+    <li><b>Load-use, {{fact:p_llp}} at <code>-O2</code> ({{fact:p_ll}} cycles per iteration).</b> A load followed at once by its use costs one cycle. Removing it would give {{fact:p_lu}} CoreMark/MHz.</li>
+    <li><b>Control flow, {{fact:p_ctl}}.</b> A branch resolved in the execute stage costs three cycles when wrongly predicted. Jumps, calls and returns fell from {{fact:p_ctlfrom}} cycles per iteration with call and return prediction.</li>
+    <li><b>Multiply-use, {{fact:p_mu}} at <code>-O2</code>.</b> At <code>-O3 -funroll-loops</code> the compiler schedules the multiplies apart and the cost falls to {{fact:p_mu3}}.</li>
+  </ul>
+  <p class="src">With no lost cycle at all, CoreMark would reach {{fact:p_ceil}} per MHz at <code>-O2</code>: the ceiling for this instruction count on a single-issue pipeline (an arithmetic bound, not a measurement).</p>
+  <details class="dr" id="cycles-coremark"><summary>CoreMark lost cycles, by cause <span class="dr-n">the numbers behind the chart, both builds</span></summary>
+    {{perf:cm-lost-table}}
+    <p>Multiply/divide busy, CSR-use and traps cost no cycles in CoreMark. The table below is the whole breakdown, as in the document.</p>
+    {{perf:cm-lost-full}}
+  </details>
+
+  <h3>Embench IoT: what limits it</h3>
+  <p>Share of all lost cycles over the 19 programs together, measured before call and return prediction. CPI over the 19 timed windows is {{fact:p_ec}}, against {{fact:p_ecm}} for CoreMark. <span class="badge">RTL SIMULATION</span></p>
+  <div class="fig">{{perf:chart-embench-lost}}</div>
+  <ul>
+    <li><b>The data cache, {{fact:p_dside}}.</b> The largest cause. <code>nettle-aes</code> loses {{fact:p_aes}} of its lost cycles there, because its tables are larger than the 2 KB data cache.</li>
+    <li><b>The instruction cache, {{fact:p_iside}},</b> almost all in two programs. <code>nsichneu</code> spends {{fact:p_nsi}} of its cycles waiting for instructions ({{fact:p_nsi2}} with the old 2 KB cache).</li>
+    <li><b>Control flow, {{fact:p_ectl}}</b> in total, and the largest cause in programs whose code and data fit the caches. <b>The divider, {{fact:p_div}}</b>, matters in a few programs.</li>
+  </ul>
+  <p class="src">As an arithmetic bound, not a measurement: with every instruction-cache stall removed the score would be {{fact:p_ebound1}} per MHz, and {{fact:p_ebound2}} with the data-cache stalls removed as well.</p>
+  <details class="dr" id="cycles-embench"><summary>Embench lost cycles, and CPI by cause for each program <span class="dr-n">two tables</span></summary>
+    <p>Lost cycles over the 19 timed windows together, before call and return prediction (2 December 2026). Sums of the per-benchmark CPI columns times the instruction counts.</p>
+    {{perf:embench-lost-table}}
+    <p>CPI by cause, for each program. Each cause column is stall cycles per instruction, so CPI is 1 plus the row's columns; a dash is zero.</p>
+    {{perf:embench-cpi}}
+  </details>
+</div></section>
+
+<section id="changes"><div class="wrap">
+  <h2>How each change moved the numbers</h2>
+  <p class="lead">Four changes, one after another, each measured on the same programs with the same tools. Every figure is <span class="badge">RTL SIMULATION</span>; the FPGA cost is a <span class="badge">TOOL ESTIMATE</span>.</p>
+  <div class="fig">{{perf:chart-steps}}</div>
+  <p>Each bar is a build; each row adds one change to the build above it. The axis starts at zero.</p>
+  {{perf:steps-table}}
+  <ul>
+    <li><b>Instruction cache, 2 KB to 8 KB.</b> The first Embench run found the instruction cache to be {{fact:p_icache55}} of the lost cycles. 8 KB is the largest size whose board builds keep {{fact:p_icslack}} of setup slack at 50 MHz; 16 KB gives {{fact:p_16}} on Embench but was not taken for that reason.</li>
+    <li><b>Call and return prediction.</b> The branch-target buffer learns jumps, and a {{fact:p_ras}} return-address stack predicts returns. Programs are the same, so instruction counts are identical.</li>
+    <li><b>B extension (Zba, Zbb, Zbs).</b> The compiler uses it once told it is present, so the programs are rebuilt. The gain is fewer instructions at about the same CPI.</li>
+    <li><b>Zcb and Zicond.</b> Zcb mainly shrinks code (CoreMark <code>.text</code> down {{fact:p_ztext}} at <code>-O2</code>). The speed change goes both ways, up at <code>-O2</code> and down at <code>-O3 -funroll-loops</code> with the same instruction count: a code-layout effect, not a property of the extension. Its soak board build had {{fact:p_zslack}} of setup slack, below the {{fact:p_zreq}} requirement (one run).</li>
+  </ul>
+  <details class="dr" id="changes-icache"><summary>Instruction cache: 2 KB, 8 KB and 16 KB <span class="dr-n">the sweep that set the default</span></summary>
+    <p>The 16 KB column was measured but not taken. The 8 KB cost is {{fact:p_iccost}}. Another option that was measured and not taken: a 4 KB data cache ({{fact:p_d4}} per MHz on Embench).</p>
+    {{perf:ic-table}}
+  </details>
+  <details class="dr" id="changes-calls"><summary>Call and return prediction <span class="dr-n">before and after, with the mispredict counts</span></summary>
+    <p>CoreMark's mispredicted jumps fall, but conditional-branch mispredicts rise a little, because jumps now share the {{fact:p_btb64}} branch-target buffer. A 128-entry buffer gives {{fact:p_btb}} CoreMark but costs {{fact:p_btbcost}}, and was not taken.</p>
+    {{perf:cr-table}}
+  </details>
+  <details class="dr" id="changes-b"><summary>B extension: totals, then every Embench program <span class="dr-n">2 tables</span></summary>
+    {{perf:b-table}}
+    <p>Per Embench benchmark, timed cycles.</p>
+    {{perf:b-bench}}
+  </details>
+  <details class="dr" id="changes-zcb"><summary>Zcb and Zicond: totals, then every Embench program <span class="dr-n">2 tables</span></summary>
+    {{perf:z-table}}
+    <p>Per Embench benchmark, timed cycles. Instruction counts are unchanged in all 19.</p>
+    {{perf:z-bench}}
+  </details>
+</div></section>
+
+<section id="embench"><div class="wrap">
+  <h2>Embench IoT, program by program</h2>
+  <p class="lead">Speed ratio is the reference time divided by the core's time at the same clock, so 1.0 matches the Cortex-M4 reference and higher is faster. <span class="badge">RTL SIMULATION</span></p>
+  <div class="fig">{{perf:chart-embench}}</div>
+  <p>The lowest scores are the soft-float programs (<code>cubic</code> {{fact:p_softf}}, <code>minver</code>, <code>nbody</code>, <code>st</code>). The reference core runs the same soft-float code with its floating-point unit disabled, at {{fact:p_ref16}} from flash with no wait states. The B extension helps the bit-manipulating programs most: <code>nettle-sha256</code>, <code>crc32</code>, <code>nettle-aes</code> and <code>huffbench</code>.</p>
+  <details class="dr" id="embench-table"><summary>Per benchmark: cycles, speed, CPI, mispredictions and size <span class="dr-n">default RV32IMAC build</span></summary>
+    <p>Cycles are those of the timed, warm call, with call and return prediction. Code size (<code>.text</code>, built with <code>-Os</code>) does not depend on it. "Fits 32 KB" asks for the program's code and data plus 8 KB of stack in the SoC's default memory.</p>
+    {{perf:embench-table}}
+  </details>
+</div></section>
+
+<section id="compare"><div class="wrap">
+  <h2>Comparison with other cores</h2>
+  <p class="lead">The table places BRV32P. It does not rank it. The compiler, flags and memory behind each published figure differ from these and from each other.</p>
+  {{perf:compare}}
+  <ul>
+    <li>BRV32P's row is the default RV32IMAC build in <span class="badge">RTL SIMULATION</span>, the build the other cores' figures are for. The board figure above uses the B extension, which the other cores' figures do not.</li>
+    <li>Only figures that could be read on each core's own published page are listed. The five-stage VexRiscv publishes {{fact:p_vex}}.</li>
+    <li>No published Embench IoT 1.0 scores were found for these cores, so Embench is compared only with its own reference, the Cortex-M4 (1.0 by construction).</li>
+  </ul>
+</div></section>
+
+<section id="method"><div class="wrap">
+  <h2>Method, and what was not done</h2>
+  <ul>
+    <li><b>RTL simulation:</b> Verilator, cycle-exact for the RTL, running the same binaries as the board. The CoreMark builds are also compared with the Spike reference model instruction by instruction ({{fact:p_lock}} instructions match at <code>-O2</code>, {{fact:p_lock3}} at <code>-O3 -funroll-loops</code>).</li>
+    <li><b>Board measurement:</b> the core's cycle counter, read at the start and end of the timed region and printed on the serial port.</li>
+    <li><b>Tool estimate:</b> Vivado timing and area for the 50 MHz board build and for the cost of each change. One run each; not measurements on the board.</li>
+  </ul>
+  <h3>What was not done</h3>
+  {{perf:notdone}}
+  <ul>
+    <li>The board runs, for CoreMark and Embench, use the B extension build. The default RV32IMAC build is measured in simulation only.</li>
+    <li>Several options were measured and not taken: a 16 KB instruction cache, a 4 KB data cache and a 128-entry branch-target buffer (see the drawers above).</li>
+    <li>No Embench IoT scores for other cores were found, so there is no Embench comparison with them.</li>
+  </ul>
+  <details class="dr" id="method-table"><summary>Method and conditions <span class="dr-n">compiler, flags, memory, timing, checks</span></summary>
+    {{perf:method}}
+  </details>
+  <p class="src">All figures come from <a href="{{repo}}/blob/main/doc/industry_benchmarks.md">doc/industry_benchmarks.md</a>. The main page's <a href="index.html#cycles">cycles section</a> covers the CPI breakdown for the repository's own kernels.</p>
+</div></section>
+</main>
