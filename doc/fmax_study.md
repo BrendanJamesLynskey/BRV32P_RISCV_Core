@@ -177,7 +177,8 @@ against 71.2 MHz: +1.5 MHz, at the edge of the ±1.5 MHz noise, so the gain on i
 is the worst path: it no longer runs through the redirect into the counters, but from `ex_result_mem` to the write enable
 of the return-address stack (13.5 ns, 15 logic levels, 81% of it routing). 16,005 LUTs (+183) and 11,056 flip-flops (+143,
 the prepared targets). Verification: 186 of 186, and 160 of 160 random streams (plain, with the A extension, with the B
-extension and with calls); the assertion never fired.
+extension and with calls); the assertion never fired. The board top at 50 MHz has +1.307 ns of setup slack (one run, a
+tool estimate).
 
 **Next on this path:** the return-address stack's push and pop enables (from the MEM-stage result through the predictor),
 then a re-measure over several placement seeds, since single runs now differ by about the size of each step.
