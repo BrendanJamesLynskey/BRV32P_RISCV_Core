@@ -500,6 +500,10 @@ module brv32p_core #(
   wire dsp_ex = valid_ex && (raw_ex[6:0] == OP_CUSTOM0) && !ctrl_ex[`CTRL_ILLEGAL];
   wire [31:0] dsp_result;
   wire        acc_wait;     // an accumulator update is in MEM
+  // The MEM-stage operands the DSP unit reads (rs1 a multiply's first operand,
+  // rs2 the store data or a multiply's second); declared here, before their
+  // first use, and written by the EX/MEM register below
+  reg  [31:0] rs1_data_mem, rs2_data_mem;
 
   dsp_unit u_dsp (
     .clk    (clk),
@@ -690,7 +694,7 @@ module brv32p_core #(
   // EX/MEM Pipeline Register
   // ════════════════════════════════════════════════════════════════════
   reg [31:0]         pc_mem;
-  reg [31:0]         ex_result_mem, rs2_data_mem;
+  reg [31:0]         ex_result_mem;
   reg [4:0]          rd_addr_mem;
   reg [`CTRL_W-1:0]  ctrl_mem;
 
@@ -698,7 +702,6 @@ module brv32p_core #(
   reg                valid_mem;
   reg [31:0]         raw_mem;
   reg                misaligned_mem;
-  reg  [31:0]        rs1_data_mem;      // a multiply's first operand
 
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
