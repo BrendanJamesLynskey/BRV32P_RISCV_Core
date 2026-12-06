@@ -342,7 +342,7 @@ Performance is specified by industry-standard benchmarks at the fixed 50 MHz boa
 <!-- data:std -->
 | Benchmark | Requirement | Result | Type | Source |
 |---|---|---|---|---|
-| CoreMark/MHz | At least 2.5 (default build); 3.0 should be reached (fastest build) | Partly met: 2.66 (`-O2`, meets 2.5); 3.01 (`-O3 -funroll-loops`, reaches 3.0); 8 KB I-cache and call and return prediction (2.56 and 2.91 before it; 2.53 and 2.73 with the 2 KB I-cache); no board run yet | Sim | `doc/industry_benchmarks.md`, REQ-PERF-1 |
+| CoreMark/MHz | At least 2.5 (default build); 3.0 should be reached (fastest build) | Met: 2.66 (`-O2`, meets 2.5); 3.01 (`-O3 -funroll-loops`, reaches 3.0); 8 KB I-cache and call and return prediction (2.56 and 2.91 before it; 2.53 and 2.73 with the 2 KB I-cache). Met on the board: 2.73 (`-O2`) and 3.12 (`-O3 -funroll-loops`) with B, validated, cycles equal to the simulation's | Sim, Board | `doc/industry_benchmarks.md`, REQ-PERF-1 |
 | Embench-IoT | Speed and size scores reported (default build) | Met: speed 0.78 per MHz, size 1.20 (19 of 19 programs; 8 KB I-cache and call and return prediction; 0.75 before it, 0.59 with the 2 KB I-cache) | Sim | `doc/industry_benchmarks.md`, REQ-PERF-2 |
 | ML-KEM-512 Decaps, fastest build | No more than pqm4's Cortex-M4 portable C (888,653 cycles); approach the hand-optimised 428,167 | 761,315 cycles (8 KB I-cache and call and return prediction; 762,812 before it, 800,126 with the 2 KB I-cache): under the portable-C figure, 1.78 times the hand-optimised one (Partly met) | Sim | `tests/bench/run_kem.sh`, REQ-PERF-3 |
 | Slowdown gate | CI fails on an unrecorded increase in any kernel's cycles | Pending: cycles printed by every run, no gate yet | — | `doc/specification.md`, REQ-PERF-4 |
@@ -362,6 +362,7 @@ reference (1.0 per MHz), and all 19 programs pass their checks.
 | CoreMark 1.0, per MHz, with B | `-O2 -march=..._zba_zbb_zbs` | **2.74** | 365,268 per iteration | Sim |
 | CoreMark 1.0, per MHz, with B | `-O3 -funroll-loops`, with B | **3.13** | 319,265 per iteration | Sim |
 | Embench IoT 1.0, speed per MHz, with B | `-O2` with B, 19 of 19 | **0.81** (geometric SD 1.53) | 40.4 at the 50 MHz board clock | Sim |
+| Embench IoT 1.0, speed per MHz, on the board | the B build, 19 of 19 pass | **0.807** (geometric SD 1.52) | Nexys A7 at 50 MHz; each benchmark's cycles equal to the simulation of the same program | Board |
 | CoreMark 1.0, per MHz, with B, Zcb, Zicond | `-O2`; `-O3 -funroll-loops` | **2.76**; **3.09** | 361,765; 323,653 per iteration; `.text` 3.3% smaller at `-O2` | Sim |
 | Embench IoT 1.0, speed per MHz, with B, Zcb, Zicond | `-O2`, 19 of 19 | **0.81** (geometric SD 1.53) | 40.7 at the 50 MHz board clock | Sim |
 | Embench IoT 1.0, size | `-Os`, 19 of 19 | **1.20** (geometric SD 1.17) | `.text` against the reference; smaller is better | Sim |
@@ -559,7 +560,7 @@ and fixed"); notable ones are in the Errata section below.
 | E3 | The UART receive interrupt has no enable bit (it is `rx_valid` itself) | Open | Add an enable (`doc/rtos.md`) |
 | E4 | GPIO interrupt untested (REQ-INT-4) | Pending | A directed test |
 | E5 | Timing margin at 50 MHz was below +0.5 ns in two board builds (+0.220 ns and +0.349 ns); now every board build has at least +0.5 ns (5 Dec 2026, main f6206cd, Vivado tool estimates, one run each): board top +1.238 ns, soak +1.397 ns, STFT +1.885 ns, STFT with the test harness +1.620 ns, dashboard with the test harness +1.937 ns, ML-KEM +1.238 ns (the board top's netlist with another program) and secure boot +0.907 ns (REQ-FPGA-5) | Met | Step 1a of `doc/fmax_study.md` (the redirect part), aimed at keeping the margin |
-| E6 | CoreMark 2.66 per MHz (3.01 at `-O3 -funroll-loops`, the 3.0 target reached in simulation) and Embench-IoT measured in simulation only, no board run; no CI gate on benchmark cycles (REQ-PERF-1, 4) | Partly met, Pending | The CoreMark board run, then a CI job against a committed baseline |
+| E6 | No CI gate on benchmark cycles (REQ-PERF-4); CoreMark and Embench run on the board with cycles equal to simulation (REQ-PERF-1 Met) | Pending | A CI job against a committed baseline |
 | E7 | STFT demo: 74–75% CPU on the board against the 60% budget (`doc/stft_demo.md`, R5) | Not met | A real-input FFT, one interleaved twiddle table (`doc/stft_demo.md`) |
 | E8 | riscv-formal bounded at depth 12–28; SC.W has no formal spec; no I-cache proof | Partly met | `doc/verification/01-formal.md` |
 | E9 | The directed-test mutant claim cannot be reproduced from the repository (REQ-VER-4) | Partly met | Commit the mutant list and log |

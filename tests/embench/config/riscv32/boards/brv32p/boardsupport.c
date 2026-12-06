@@ -11,6 +11,11 @@
  * EMBENCH_SIZE_BUILD (the size build, never run): no printing and no _exit,
  * so the measured .text is the benchmark, Embench's support and the triggers.
  *
+ * BRV32P_BOARD (fpga/embench/build.sh): the characters go to the UART instead
+ * (the registers of board/sw/bringup.c), and main is wrapped (-Wl,--wrap=main)
+ * so the benchmark's own check is printed as "result <0 pass | 1 fail>" before
+ * _exit. All output is after stop_trigger, outside the timed window.
+ *
  * LOCKSTEP_CLOCK: the two reads give 0, through an instruction of the same
  * length, for a comparison with Spike (whose mcycle differs).
  */
@@ -33,11 +38,31 @@ read_mcycle(void)
 }
 
 #ifndef EMBENCH_SIZE_BUILD
+#ifdef BRV32P_BOARD
+#define BRV32P_UART_TX     (*(volatile unsigned int *)0x20000100u)
+#define BRV32P_UART_STATUS (*(volatile unsigned int *)0x20000108u) /* bit 0: tx busy */
+static void
+put_char(char c)
+{
+  if (c == '\n')
+    put_char('\r');
+  while (BRV32P_UART_STATUS & 1)
+    ;
+  BRV32P_UART_TX = (unsigned char)c;
+}
+#else
+static void
+put_char(char c)
+{
+  brv32p_console = (unsigned char)c;
+}
+#endif
+
 static void
 put_str(const char *s)
 {
   while (*s)
-    brv32p_console = (unsigned char)*s++;
+    put_char(*s++);
 }
 
 static void
@@ -93,4 +118,18 @@ _exit(int code)
   for (;;)
     ;
 }
+
+#ifdef BRV32P_BOARD
+int __real_main(void);
+
+int
+__wrap_main(void)
+{
+  int r = __real_main();
+  put_str("result ");
+  put_dec((unsigned int)r);
+  put_str("\n");
+  _exit(r);
+}
+#endif
 #endif

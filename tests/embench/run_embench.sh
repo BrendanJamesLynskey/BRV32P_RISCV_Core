@@ -6,9 +6,12 @@
 # benchmark_speed.py (target module run_brv32p.py), and compute the size score
 # with benchmark_size.py. embench_report.py then writes the per-benchmark table.
 #
-# Usage: tests/embench/run_embench.sh [speed] [size] [cpi]     (default: speed size)
+# Usage: tests/embench/run_embench.sh [speed] [size] [cpi] [board]     (default: speed size)
 #   cpi: also the CPI breakdown of every benchmark's timed window (CPI=1 run_one.sh,
 #        three at a time); the cycle counts must equal the speed run's
+#   board: the speed build for the board (-DBRV32P_BOARD: output on the UART, main wrapped to
+#        print the benchmark's own check), each program's image copied to
+#        board/sw/build/embench_<bench>.hex; then fpga/embench/run_board.sh (no simulation here)
 #   CHIP=brv32p-b  the speed build for the B extension (-march rv32imac_zicsr_zba_zbb_zbs; chips/brv32p-b); CHIP=brv32p-bz adds Zcb and
 #        Zicond (chips/brv32p-bz); EMB_BUILD=<dir>
 #        keeps its results apart from the default build's (default: tests/embench/build)
@@ -89,6 +92,18 @@ for s in "${steps[@]}"; do
       ls "$B/speed/src" | xargs -P 3 -I{} sh -c 'cd "$1/speed/src/$2" && CPI=1 bash "$3/run_one.sh" "$2" "$1/cpi" > /dev/null' _ "$B" {} "$HERE"
     fi
     ;;
+  board)
+    build "$CHIP" "$B/board" --user-libs "-L$XL/lib/rv32imc/ilp32 -lm -lc_nano -lgcc" \
+      --cflags "$INC -DBRV32P_BOARD" --ldflags "$LDX -Wl,--wrap=main"
+    mkdir -p "$ROOT/board/sw/build"
+    for elf in "$B"/board/src/*/*; do
+      [ -f "$elf" ] && [ -x "$elf" ] || continue
+      n=$(basename "$elf")
+      "${CROSS:-riscv64-unknown-elf-}objcopy" -O binary "$elf" "$B/board/$n.bin"
+      python3 "$ROOT/tests/isa/elf2hex.py" "$B/board/$n.bin" "$ROOT/board/sw/build/embench_$n.hex"
+    done
+    ls "$ROOT"/board/sw/build/embench_*.hex | wc -l
+    ;;
   size)
     build brv32p-size "$B/size"
     PY=python3
@@ -101,4 +116,4 @@ for s in "${steps[@]}"; do
   *) echo "unknown step $s" >&2; exit 2 ;;
   esac
 done
-python3 "$HERE/embench_report.py" "$B" "$E/baseline-data" | tee "$B/report.md"
+[ "${steps[*]}" = board ] || python3 "$HERE/embench_report.py" "$B" "$E/baseline-data" | tee "$B/report.md"

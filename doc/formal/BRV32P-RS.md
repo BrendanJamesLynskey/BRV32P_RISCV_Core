@@ -314,9 +314,9 @@ Performance is specified by the benchmarks a reader can compare with other cores
 CoreMark per MHz, Embench-IoT speed and size, and ML-KEM-512 Decaps cycles against the published Cortex-M4 figures.
 Cycles, not clock rate, are the measure, because the clock is fixed (REQ-FPGA-2). Both industry benchmarks have been
 run, in RTL simulation (`doc/industry_benchmarks.md`): CoreMark 2.66 CoreMark/MHz at `-O2` and 3.01 at
-`-O3 -funroll-loops` (REQ-PERF-1, Partly met: the default target of 2.5 is met and the 3.0 target for the fastest
-configuration is reached in simulation, but no board run of at least 10 s has been made), and Embench IoT 1.0 at 0.78 per MHz for speed
-and 1.20 for size, all 19 programs passing their checks (REQ-PERF-2, Met). ML-KEM Decaps takes 761,315 cycles
+`-O3 -funroll-loops` (REQ-PERF-1, Met: on the board, 2.73 at `-O2` and 3.12 at `-O3 -funroll-loops` with the B extension, 2,000
+iterations over 10 s, validated, cycles equal to the simulation's), and Embench IoT 1.0 at 0.78 per MHz for speed
+and 1.20 for size, all 19 programs passing their checks (REQ-PERF-2, Met; on the board 0.807 per MHz with the B build, 19 of 19 pass, cycles equal to the simulation of the same programs). ML-KEM Decaps takes 761,315 cycles
 (simulation in lockstep with Spike, 8 KB I-cache and call and return prediction, 3 Dec 2026), under the portable-C Cortex-M4 figure.
 
 @@table doc/specification.md "Performance on standard benchmarks" 1@@
@@ -436,7 +436,7 @@ The core, its extensions, the bus, the test harness, the board clock and the boa
 requirement is Not met. The open items fall into five groups:
 
 - **Benchmarks.** CoreMark reaches 2.66 per MHz, meets its default target and reaches 3.0 for the fastest
-  configuration in simulation (3.01), but has not been run on the board (REQ-PERF-1); the benchmark slowdown gate is not yet in CI
+  configuration in simulation (3.01), and on the board 2.73 and 3.12 with the B extension, cycles equal to the simulation's (REQ-PERF-1); the benchmark slowdown gate is not yet in CI
   (REQ-PERF-4). ML-KEM Decaps meets its minimum and is short of its target (REQ-PERF-3). Embench-IoT is reported
   (REQ-PERF-2, Met).
 - **Timing margin.** Every board build has the +0.5 ns margin (REQ-FPGA-5), from one Vivado run each; slack moves by about 0.5 ns between runs, and the smallest is +0.907 ns (secure boot).
@@ -455,7 +455,7 @@ the cited document; nothing below is claimed as done.
 |---|---|---|---|
 | REQ-ISA-4 | Partly met | riscv-formal: 115 of 115 checks pass to depth 12 to 28 in CI (3 Dec 2026). The multiplier and divider are stand-ins, and no full-depth run has been made | Next: the full-depth run, and the real multiplier and divider in the formal build ([R3]) |
 | REQ-UA-4 | Partly met | The data cache is proved for one word to a bounded depth and checked under load. The instruction cache has no proof | Next: a proof for the instruction cache, and a deeper data-cache proof |
-| REQ-PERF-1 | Partly met | 2.66 CoreMark/MHz at `-O2` (meets 2.5) and 3.01 at `-O3 -funroll-loops` (reaches 3.0), RTL simulation, validation passing, Spike lockstep, 8 KB I-cache and call and return prediction (2.56 and 2.91 before call and return prediction, 2.53 and 2.73 with the 2 KB I-cache). Lost cycles: load-use 32%, conditional-branch mispredicts 29%, multiply-use 15%, straddles 13%, jumps, calls and returns 5% (`doc/industry_benchmarks.md`) | Next: a board run of at least 10 s with the same cycle counts |
+| REQ-PERF-1 | Met | 2.66 CoreMark/MHz at `-O2` (meets 2.5) and 3.01 at `-O3 -funroll-loops` (reaches 3.0), RTL simulation, validation passing, Spike lockstep, 8 KB I-cache and call and return prediction (2.56 and 2.91 before call and return prediction, 2.53 and 2.73 with the 2 KB I-cache). Lost cycles: load-use 32%, conditional-branch mispredicts 29%, multiply-use 15%, straddles 13%, jumps, calls and returns 5% (`doc/industry_benchmarks.md`) . On the board (Nexys A7, 50 MHz, B build, 2,000 iterations): 2.73 at `-O2` and 3.12 at `-O3 -funroll-loops`, validated, with the board's cycle count equal to the simulation's (5 Dec 2026); Embench 0.807 per MHz on the board, 19 of 19 pass, every benchmark's cycles equal to the simulation of the same program (6 Dec 2026) | — |
 | REQ-PERF-3 | Partly met | ML-KEM-512 Decaps 761,315 cycles (simulation, lockstep with Spike, 8 KB I-cache and call and return prediction, 3 Dec 2026; 762,812 before call and return prediction, 800,126 with the 2 KB I-cache): under the portable-C Cortex-M4 figure of 888,653, and 1.78 times the hand-optimised 428,167 | Next: Keccak, about half of Decaps on this core |
 | REQ-PERF-4 | Pending | Every benchmark run prints its cycles; no CI job compares them with a baseline | Next: a CI job that compares kernel cycles with a committed baseline and fails on an increase the pull request does not record as accepted |
 | REQ-INT-4 | Pending | The GPIO interrupt has no test | Next: a directed test that drives the GPIO interrupt line, with a handler that re-enables interrupts to show nesting |
