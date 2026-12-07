@@ -180,6 +180,19 @@ the prepared targets). Verification: 186 of 186, and 160 of 160 random streams (
 extension and with calls); the assertion never fired. The board top at 50 MHz has +1.307 ns of setup slack (one run, a
 tool estimate).
 
+**Is the gain real? Three placements.** Single runs move by about 1.5 MHz with placement alone, so the three steps
+together were measured against the build before them under two other placer directives as well (`place_design -directive`,
+out of context at 10 ns, one run each, tool estimates, 6 to 7 Dec 2026):
+
+| Placer directive | Before the three steps (main 74d7ff3) | After them | Gain |
+|---|--:|--:|--:|
+| Default | 65.6 MHz | 72.7 MHz | +7.1 MHz |
+| `AltSpreadLogic_high` | 67.3 MHz | 72.8 MHz | +5.5 MHz |
+| `ExtraNetDelay_high` | 65.4 MHz | 76.4 MHz | +11.0 MHz |
+
+The gain holds under all three, at least +5.5 MHz, well above the placement noise; how it splits between the three steps
+was measured with the default directive only.
+
 **Next on this path:** the return-address stack's push and pop enables (from the MEM-stage result through the predictor),
 then a re-measure over several placement seeds, since single runs now differ by about the size of each step.
 
