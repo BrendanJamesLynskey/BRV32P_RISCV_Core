@@ -394,7 +394,7 @@ cycles dominate and are memory-bound. The default stays the two-bit table (secti
 
 | Cause | `mcause` | `mtval` | Detected |
 |---|---|---|---|
-| Illegal instruction (including reserved RVC encodings, unknown custom encodings, a read-only access to `seed`, WFI) | 2 | 0 | Decoded in ID, carried as `CTRL_ILLEGAL` |
+| Illegal instruction (including reserved RVC encodings, unknown custom encodings, a read-only access to `seed`, an unimplemented CSR address, a write to a read-only CSR) | 2 | 0 | Decoded in ID, carried as `CTRL_ILLEGAL` |
 | Breakpoint (EBREAK) | 3 | 0 | ID |
 | Load address misaligned (loads, LR.W, AGU loads) | 4 | the address | EX (address known), taken in MEM |
 | Store/AMO address misaligned (stores, SC.W, AMO*) | 6 | the address | EX, taken in MEM |
@@ -884,7 +884,7 @@ OP is `0110011` and OP-IMM is `0010011`. No other instruction is added to the st
 | `0xC03`–`0xC10`, `0xC83`–`0xC90` | `hpmcounter3`–`16`, high halves | RO | | |
 | `0xF14` | `mhartid` | RO | 0 | |
 
-Any other CSR address reads 0 and ignores writes; it does not trap (section 13). There is no custom CSR: the
+Any other CSR address, and a write to a read-only CSR, raises illegal instruction (REQ-ISA-3, since 3 Dec 2026). There is no custom CSR: the
 I-cache is invalidated by FENCE.I, and the Xbrvdsp state is reached through its own instructions.
 
 ## Implementation notes
@@ -1006,7 +1006,7 @@ Each open limitation, with its effect and what comes next. Requirement statuses 
 
 | Limitation | Effect | Next |
 |---|---|---|
-| Timing margin at the 50 MHz board clock below +0.5 ns in two builds: soak with the dashboard +0.220 ns, board top +0.349 ns (REQ-FPGA-5, **Partly met**) | Placement noise or a new feature on the critical path could cost the board clock | Next: step 1a of [FM] (the redirect and counter loop, 22 to 24 logic levels), aimed at margin; each new feature reports its effect on the slack |
+| Timing margin at the 50 MHz board clock: every board build has at least +0.5 ns, the smallest +0.907 ns (secure boot; 5 Dec 2026, one Vivado run per build; REQ-FPGA-5, **Met**) | Placement noise or a new feature on the critical path could cost the margin | Each new feature reports its effect on the slack; step 1a of [FM] continues |
 | CoreMark 2.66 per MHz at `-O2`, 3.01 at `-O3 -funroll-loops` (8 KB I-cache, call and return prediction), in simulation; on the board 2.73 and 3.12 with the B extension, validated, cycles equal to the simulation's (REQ-PERF-1, **Met**); Embench-IoT 0.78 per MHz speed (0.75 before call and return prediction, 0.59 with the 2 KB I-cache) and 1.20 size; on the board 0.807 per MHz with the B build, 19 of 19 pass (REQ-PERF-2, **Met**); no CI gate on benchmark cycles (REQ-PERF-4, **Pending**) | Lost cycles in CoreMark are 32% load-use, 29% conditional-branch mispredicts, 15% multiply-use, 13% straddles, 5% jumps, calls and returns; in Embench 22% are instruction-cache misses (55% with the 2 KB I-cache); a slowdown is caught only by reading the printed cycles | Next: a CI job comparing kernel cycles with a committed baseline |
 | ML-KEM-512 Decaps 761,315 cycles (8 KB I-cache and call and return prediction; 762,812 before it, 800,126 with the 2 KB I-cache): under the portable-C Cortex-M4 figure (888,653), 1.78 times the hand-optimised one (428,167) (REQ-PERF-3, **Partly met**) | Keccak is about half of Decaps on this core | Next: Keccak acceleration (see below) |
 | Chip estimate states the clock (88.7 MHz sky130, 781 MHz ASAP7), area and the extrapolated benchmarks, but not the ASAP7 area in kGE (REQ-ASIC-2, **Partly met**) | The extrapolations rest on simulated cycles and an estimated clock | Next: the ASAP7 area in kGE; slow-corner timing on sky130 and the typical corner on ASAP7 |
@@ -1015,7 +1015,7 @@ Each open limitation, with its effect and what comes next. Requirement statuses 
 | No clock gating | Clock tree and register power about 80% of the ASIC core's power | Next: gate the BTB, the counters and the DSP and mod-q units when idle |
 | Machine mode only; no MMU (REQ-SW-4, Linux on the RTL, **Pending**) | Programs that need virtual memory cannot run | Next: the stages planned in [RS] (Linux already boots on a Linux-capable variant of the QEMU model) |
 | Interrupts: one external line (GPIO or UART) and the timer; no MSIP, no interrupt controller, `mtvec` direct mode only; the GPIO interrupt and nesting are tested (REQ-INT-4, `directed/gpio_irq`) | Software demultiplexes the external line | Next: a PLIC-style controller with the MMU work |
-| Unimplemented CSR addresses read 0 and do not trap; WFI is an illegal instruction | Differs from a full privileged implementation | Next: trap on unimplemented CSRs once the lockstep model's CSR set is matched |
+| Closed 3 Dec 2026: WFI retires as a no-op, and an unimplemented CSR address or a write to a read-only CSR raises illegal instruction (REQ-ISA-3) | — | — |
 | AMO read cycles are counted under event 4, with the mod-q second cycle | The cause split mixes the two for code with AMOs | Next: a separate event |
 | Atomics are correct for one hart and no other bus master only | A second hart or DMA would break them | Next (only with such a system): an exclusive-access bus |
 | Cache ways and line size are fixed (2 ways, 16 bytes); only the set count is a parameter | Other shapes are explored in the model only [CS] | |
@@ -1032,7 +1032,7 @@ measured; none is claimed as done.
 
 | Order | Improvement | Why |
 |---|---|---|
-| 1 | WFI legal in Machine mode and unimplemented CSRs trapping, then the RISC-V architectural tests (RISCOF) as a pass table | What the privileged specification requires; compliance evidence beside the riscv-formal proofs and the Spike lockstep |
+| 1 | The RISC-V architectural tests (RISCOF) as a pass table (WFI and CSR trapping were done on 3 Dec 2026) | What the privileged specification requires; compliance evidence beside the riscv-formal proofs and the Spike lockstep |
 | 2 | Keccak acceleration | Keccak is about half of ML-KEM Decaps on this core; a Keccak unit is estimated at about 2.4× on the whole ML-KEM build (an estimate in [LC]; no RTL written) |
 | 3 | Memory protection and User mode (PMP or ePMP, `mseccfg`), the standard `mtime` timer and a standard interrupt controller | Isolation of untrusted code; the platform pieces operating systems expect |
 | 4 | A RISC-V Debug Module with GDB and OpenOCD, verified with the RISC-V debug tests, and RISC-V Efficient Trace over the board's Ethernet | Breakpoints and register inspection on the board; the Ethernet PHY's 50 MHz reference is the core clock, so trace needs no clock crossing |

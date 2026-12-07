@@ -8,7 +8,7 @@ constraint change on the soak build; only the numbers were kept, in a working no
 paths are the redirect and counters (step 1a); as a chip, where the multipliers were the worst paths, it raises the
 clock by about 29% on both process kits. Since 3 Dec 2026 the board clock is fixed at 50 MHz (REQ-FPGA-2, met) and performance is specified by
 benchmarks ([specification](specification.md)); this study now serves the timing margin at 50 MHz (REQ-FPGA-5) and
-the chip estimates, not a higher FPGA clock. Out of context the core reaches 58.7 MHz (2 Dec 2026,
+the chip estimates, not a higher FPGA clock. Out of context the core reaches 65.6 MHz (5 Dec 2026; 58.7 MHz on 2 Dec, before the counter step;
 [README, FPGA results](../README.md#fpga-results)).
 
 ## Measured (xc7a100t-1, Vivado 2025.2, the soak build, default directives)

@@ -23,7 +23,7 @@ checked yet, with the stage that will).
 | Data cache | pyuvm environment (section 3 of `03-cocotb-pyuvm.md`); SVA proof of one tracked word against flat memory (bounded); directed `periph_uncached`; cache sweeps | 56 bins: hit, miss, eviction (under hold, slow memory, back to back), uncached, bypass, LRU | closed (REQ-MEM-3) |
 | Instruction cache | directed `fence_i_warm`, `fence_i_fill`; ISA tests (every fetch goes through it) | covtrace `cache`: instruction-cache misses | partial: no proof, no environment of its own |
 | AXI fabric | SVA proof, unbounded (`abc pdr`); the AXI monitor of the pyuvm environment (no X on VALID, AW with W, one read open) | none | closed |
-| Peripherals: GPIO, UART, timer | SoC testbenches (Verilog and cocotb); directed `periph_uncached` | none | partial: the GPIO interrupt is untested (REQ-INT-4) |
+| Peripherals: GPIO, UART, timer | SoC testbenches (Verilog and cocotb); directed `periph_uncached` and `gpio_irq` (cause, write-1-to-clear status, a timer interrupt nested inside the GPIO handler); unit bench `test_gpio.py` against a cycle model | `test_gpio.py`: every declared bin, 8 of 8 mutants killed | closed (REQ-INT-4, 6 Dec 2026) |
 | Xbrvdsp, Zk*, GF, mod-q extensions | directed tests with a Spike model of each; ML-KEM whole runs in lockstep; decoder bench (every documented encoding legal, every near miss illegal) | decoder bench: 21 encoding rules | closed |
 | Zkr entropy source | `tests/run_zkr_tests.sh`; SVA proofs of the sticky `DEAD` state and the seed access rules | none | closed |
 | Secure boot | secure-boot runs (good image, one flipped bit, a rogue ROM); SVA proofs of the fuse block and the gate | none | closed (simulation only) |
@@ -53,7 +53,7 @@ A stage is signed off when every row's threshold is met; a row that is not is a 
 | V3 | unit and cache coverage | every declared bin hit | 376 of 376 bins |
 | V3 | mutation check | at least 90% killed per block, every survivor explained | 211 of 218 (97%); the 7 survivors are equivalent faults, explained |
 | V3 | REQ-MEM-3, eviction under load | at least 100 evictions in a run with slow memory and hold, all checked | 483 evictions in one run |
-| V3 | nightly | the nightly workflow's numbers are published | `site/data/nightly_history.json`, first scheduled run pending |
+| V3 | nightly | the nightly workflow's numbers are published | `site/data/nightly_history.json` and the `nightly-results` branch (runs recorded since 30 Nov 2026) |
 | V4 | UVM regression (8 programs x 7 tests) | 100% of runs pass, no scoreboard mismatch | 56 of 56; 72,086 instructions compared with Spike (local only) |
 | V4 | UVM mirrored coverage | every reachable bin hit, every empty bin listed | 104 of 126; the 22 empty bins listed in `tests/uvm/logs/coverage_report.md` (generator constraints): **gap** |
 

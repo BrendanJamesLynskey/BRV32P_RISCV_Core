@@ -237,8 +237,8 @@ A write whose reply is lost has still happened (the retry repeats the same value
 | dashboard build: `--only override` and `demo.py --harness-check override` | pass; counters 0 bad CRC, 0 abandoned, 0 false triggers |
 | dashboard build: fresh load, then HOLD | `SW_OVR` and `BTN_OVR` read 0 (no override after a board reset); under HOLD `IN_RESET` = 1, `ID` reads 0x54480001 and an override write gives `SW_EFF` 0x4004 |
 
-The physical switches during these runs: SW0, SW1 and SW2 up, SW15 down (REMOTE). Not run: SW15 up (LOCAL) on the board (no hand on the board), a hung CPU on the
-board, nothing: every REQ-TH requirement is met (see Cost for REQ-TH-14).
+The physical switches during these runs: SW0, SW1 and SW2 up, SW15 down (REMOTE). SW15 up (LOCAL) and a hung CPU were also run on the board on 1 Dec 2026
+(`board_evidence/2026-12-01/harness_local_sw15_board_2026-12-01.log`, `harness_hung_cpu_board_2026-12-01.log`); every REQ-TH requirement is met (see Cost for REQ-TH-14).
 
 Two defects were found and fixed in the tests and the client, none in the RTL: (1) the STFT test set only SW0, SW1 and SW5:3 and left the physical SW2 up, so
 the board played the chirp, not the 3000 Hz tone (in simulation the physical inputs are 0, which hid it); the shared tests now take every input (see the

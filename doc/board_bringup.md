@@ -52,7 +52,7 @@ It does not replace the route above for a standalone demo (a program in the bits
 
 ## Start-up code: `.bss` is cleared
 
-The SRAM image (`updatemem`, the simulation's `+hex`) holds only text and data, so RAM that a program does
+The SRAM image (the block RAMs' INIT strings, the simulation's `+hex`) holds only text and data, so RAM that a program does
 not write starts as whatever the block RAMs power up with, not as zero. Spike zero-fills memory, which hid
 this: the audio firmware and the KEM firmware each read a static before writing it and still agreed with
 Spike. `tests/bench/crt.S` (the start-up of every board program, bench and the audio/KEM firmware) and
