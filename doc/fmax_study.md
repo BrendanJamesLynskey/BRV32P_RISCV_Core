@@ -166,8 +166,35 @@ the registered forwarding select itself (`fwd_rs2`) and ends at the counters' pe
 Verification as above: 186 of 186, and 120 of 120 random streams (plain, with the A extension and with the B extension); the
 assertion never fired. The board top at 50 MHz has +1.669 ns of setup slack with this change (one run, a tool estimate).
 
-**Next on this path:** the operand multiplexer and branch resolve in EX (the branch target and target match in decode, as
-the plan says), and the event path into the counters.
+**Then the target match in decode.** The worst path then ran from the forwarding select through the JALR target add
+(`rs1 + imm`) and its comparison with the predicted target into the redirect and the counters. The comparisons are now
+prepared in ID and registered: for a branch or JAL, `pc + imm == predicted target` is one bit; for JALR, the two values of
+`rs1` that give the predicted target are computed (`(rs1 + imm) & ~1 == pred` exactly when `rs1` is `pred − imm` or
+`pred − imm + 1`), so EX compares the forwarded `rs1` with two registers and has no adder before the redirect. A loop end
+still compares `loop_start`, a register. The direct form stays as the reference: an Icarus assertion stops the simulation
+if the two mispredict signals ever differ. Result (one run, a tool estimate, 6 Dec 2026): WNS −3.75 ns, **72.7 MHz**,
+against 71.2 MHz: +1.5 MHz, at the edge of the ±1.5 MHz noise, so the gain on its own is not established. What did change
+is the worst path: it no longer runs through the redirect into the counters, but from `ex_result_mem` to the write enable
+of the return-address stack (13.5 ns, 15 logic levels, 81% of it routing). 16,005 LUTs (+183) and 11,056 flip-flops (+143,
+the prepared targets). Verification: 186 of 186, and 160 of 160 random streams (plain, with the A extension, with the B
+extension and with calls); the assertion never fired. The board top at 50 MHz has +1.307 ns of setup slack (one run, a
+tool estimate).
+
+**Is the gain real? Three placements.** Single runs move by about 1.5 MHz with placement alone, so the three steps
+together were measured against the build before them under two other placer directives as well (`place_design -directive`,
+out of context at 10 ns, one run each, tool estimates, 6 to 7 Dec 2026):
+
+| Placer directive | Before the three steps (main 74d7ff3) | After them | Gain |
+|---|--:|--:|--:|
+| Default | 65.6 MHz | 72.7 MHz | +7.1 MHz |
+| `AltSpreadLogic_high` | 67.3 MHz | 72.8 MHz | +5.5 MHz |
+| `ExtraNetDelay_high` | 65.4 MHz | 76.4 MHz | +11.0 MHz |
+
+The gain holds under all three, at least +5.5 MHz, well above the placement noise; how it splits between the three steps
+was measured with the default directive only.
+
+**Next on this path:** the return-address stack's push and pop enables (from the MEM-stage result through the predictor),
+then a re-measure over several placement seeds, since single runs now differ by about the size of each step.
 
 ## Step 1a, counters built: the counter end of the redirect loop
 
@@ -222,3 +249,20 @@ half in place of one on 64 bits.
   376,253 is consistent with the first, cold-cache iteration being spread over ten iterations instead of a hundred (not separately measured); the comparison of the
   two builds does not depend on it.)
 
+
+## The three steps on the board (7 Dec 2026)
+
+The three cycle-identical steps (forwarding selects registered, the write-back value selected in MEM, the target matches
+prepared in ID) were built together into the board build with the testbench's reset address (`RESET_PC=32'h80000000`,
+`scripts/vivado_board.tcl`, one Vivado run, default directives: WNS +1.466 ns at 50 MHz, tool estimate) and run on the
+Nexys A7, loaded over JTAG into the configuration SRAM.
+
+- Embench IoT, 19 programs (`fpga/embench/run_board.sh`, board measurement): every program's `mcycle` count and result
+  equal the 6 Dec board run of the build before the steps, 19 of 19
+  (`fpga/embench/logs/fmax3_2026-12-07/board.txt` against `fpga/embench/logs/board.txt`).
+- CoreMark at `-O2`, 2,000 iterations (`fpga/coremark/run_board.sh`, board measurement): 733,220,613 ticks, validated;
+  the UART log is identical, line for line, to the 5 Dec run of the build before the steps
+  (`fpga/coremark/logs/coremark_perf_it2000__O2_resetpc80000000_fmax3.board.log` against
+  `coremark_perf_it2000__O2_resetpc80000000.board.log`).
+
+So on the board, as in simulation, the steps change timing margin and nothing a program can count.

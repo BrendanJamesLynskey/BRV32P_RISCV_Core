@@ -4,7 +4,7 @@ description: CoreMark and Embench IoT results for the BRV32P RISC-V core on the 
 og_title: BRV32P performance: CoreMark and Embench IoT
 og_description: 2.73 CoreMark/MHz and 0.807 Embench IoT per MHz on the board, with board cycle counts equal to simulation, and what each change did.
 brand: <b><a class="home" href="index.html" aria-label="BRV32P main page">BRV32P</a></b>
-nav: <a href="index.html" class="back">Main page</a><a href="history.html">RISC history</a><a href="landscape.html">RISC-V today</a><a href="#board" class="key">On the board</a><a href="#cycles">Where cycles go</a><a href="#changes">What moved it</a><a href="#embench">Embench</a><a href="#compare">Other cores</a><a href="#method">Method</a>
+nav: <a href="index.html" class="back">Main page</a><a href="history.html">RISC history</a><a href="landscape.html">RISC-V today</a><a href="#board" class="key">On the board</a><a href="#cycles">Where cycles go</a><a href="#changes">What moved it</a><a href="#clock">Clock</a><a href="#embench">Embench</a><a href="#compare">Other cores</a><a href="#method">Method</a>
 scripts: app.js
 -->
 <main id="main">
@@ -113,6 +113,22 @@ scripts: app.js
     {{perf:z-table}}
     <p>Per Embench benchmark, timed cycles. Instruction counts are unchanged in all 19.</p>
     {{perf:z-bench}}
+  </details>
+</div></section>
+
+<section id="clock"><div class="wrap">
+  <h2>How fast the clock can go</h2>
+  <p class="lead">The board runs at 50 MHz. The core's logic alone, built out of context, reaches {{fact:fmax}}: a <span class="badge">TOOL ESTIMATE</span> from one Vivado run per build. Three changes in December shortened the slowest path without changing a single cycle count, so every benchmark figure on this page still holds.</p>
+  <div class="fig">{{perf:chart-fmax}}</div>
+  {{perf:fmax-table}}
+  <ul>
+    <li><b>Forwarding selects registered.</b> Which pipeline stage an operand is forwarded from used to be decided in the same cycle the operand was used. It is now decided a cycle earlier and stored, so the decision is off the slowest path.</li>
+    <li><b>Write-back value chosen in MEM.</b> The choice between a load's result and a CSR value moved one stage earlier for the same reason.</li>
+    <li><b>Target matches prepared in ID.</b> Checking whether a branch went where the predictor guessed needed an add and a compare after the forwarded operand. Both are now prepared a stage earlier, so only a compare is left.</li>
+  </ul>
+  <p>Each step keeps the old logic as a reference, and in every simulation an assertion stops the run if the new and the old signals ever differ, across the whole test suite and thousands of random programs: that is what "no cycle count changes" rests on. Single runs differ by about 1.5 MHz from placement alone, so the last step's gain on its own is within that noise; the board-top slack column shows every step keeps the 50 MHz board clock with margin.</p>
+  <details class="dr" id="clock-more"><summary>Where to read more <span class="dr-n">the plan, each step and the paths</span></summary>
+    <p><a href="{{repo}}/blob/main/doc/fmax_study.md">doc/fmax_study.md</a> has the plan, each step's critical path before and after, and the verification of each. The README's FPGA results table has the full history.</p>
   </details>
 </div></section>
 
