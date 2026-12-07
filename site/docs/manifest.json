@@ -45,11 +45,11 @@
  "BRV32P-RS": {
   "source": "doc/formal/BRV32P-RS.md",
   "title": "BRV32P Requirements Specification",
-  "revision": "1.0",
+  "revision": "1.1",
   "date": "2026-12-07",
   "status": "Released",
   "pdf": "docs/BRV32P-RS.pdf",
-  "sha256": "bb2929c2b866bed06e0fc8c9039d15a60c5a080304358a019fd4541d71c4d272",
+  "sha256": "bd1a27396c7bda0cf1d7b8b7fd4be9d104884160d0b82f7422102cd6f503be45",
   "deps": [
    "doc/formal/BRV32P-RS.md",
    "doc/formal/fig/rs_compliance.svg",
