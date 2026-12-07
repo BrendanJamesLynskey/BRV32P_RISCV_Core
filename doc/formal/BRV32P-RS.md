@@ -427,8 +427,8 @@ Counted from the status column of the requirement tables in `doc/specification.m
 | SEC | 3 | 4 | 0 | 0 | 7 |
 | VS | 0 | 0 | 0 | 6 | 6 |
 | TH | 19 | 0 | 0 | 0 | 19 |
-| VER | 6 | 2 | 0 | 0 | 8 |
-| **All** | **63** | **11** | **0** | **8** | **82** |
+| VER | 7 | 1 | 0 | 0 | 8 |
+| **All** | **64** | **10** | **0** | **8** | **82** |
 
 ![Requirement status by area, counted from the status column of doc/specification.md (6 December 2026). A count of statuses, not a measurement.](fig/rs_compliance.svg)
 
@@ -443,8 +443,7 @@ requirement is Not met. The open items fall into five groups:
 - **Bounded proofs.** Some proofs are bounded, or replace the multiplier and divider with stand-ins (REQ-ISA-4,
   REQ-UA-4, REQ-VER-2).
 - **Board measurements not yet made.** Power, entropy, leakage, the voltage sensor and the FIR audio path.
-- **Work not yet built.** Linux (an MMU), masked Keccak, and a reproducible mutant set for the
-  directed tests.
+- **Work not yet built.** Linux (an MMU) and masked Keccak.
 
 ### Open requirements
 
@@ -469,7 +468,7 @@ the cited document; nothing below is claimed as done.
 | REQ-SEC-7 | Partly met | Simulated assessment only (a Hamming-distance and Hamming-weight model): after share separation the masked windows pass first order, and the unmasked and broken builds fail | Next: the board capture with an external instrument on the board's supply, which needs the voltage-sensor path |
 | REQ-VS-1 to REQ-VS-6 | Pending | The sensor is built, simulated with a behavioural delay model, placed and timed in Vivado | Next: board phases 2 to 4 of `doc/vsensor.md`: static calibration, idle noise, load steps with an external probe, then a sensor-only leakage test |
 | REQ-VER-2 | Partly met | Formal checks run in CI with their depths stated. Some are bounded, and the instruction cache has no proof | Next: as REQ-ISA-4 and REQ-UA-4 |
-| REQ-VER-4 | Partly met | Mutation results exist per extension (for example 11 of 11 for the A extension). The full mutant list, script and log are not in the repository, and no CI job runs them | Next: commit the mutant list, the script and a log, and run them in CI |
+| REQ-VER-4 | Met | 11 of 11 seeded RTL faults killed by the directed tests (`tests/mutants/`, `doc/verification/core_mutants.md`), run nightly | — |
 
 ## Traceability
 

@@ -162,7 +162,7 @@ harness builds met timing; statuses below are for the evidence that exists.
 | REQ-VER-1 | Every instruction is compared with an independent reference model, on every change. | CI compares ISA tests with Spike instruction by instruction. | Met |
 | REQ-VER-2 | The retire stream and the bus are checked by proof, not only by test. | Formal checks run in CI; their depth is stated. | Partly met |
 | REQ-VER-3 | Random programs and functional coverage, with the empty cells listed. | Forty fixed seeds match Spike; coverage tables list every empty cell. | Met |
-| REQ-VER-4 | Directed tests detect seeded faults. | Each mutant of the RTL with a behaviour removed fails a directed test. | Partly met |
+| REQ-VER-4 | Directed tests detect seeded faults. | Each mutant of the RTL with a behaviour removed fails a directed test. | Met |
 | REQ-VER-5 | Unit and SoC benches check blocks apart from the core. | The SoC testbench and the cocotb bench pass; each unit bench compares its block with a Python model and closes its declared coverage bins. | Met |
 | REQ-VER-7 | The benches are able to fail: each detects seeded faults in the block it checks. | At least 90% of the seeded faults in each block are killed, and every survivor is explained. | Met |
 | REQ-VER-6 | Every number published is read from a document in the repository. | The site build fails if a quoted figure is not in the document it cites. | Met |
@@ -230,7 +230,7 @@ harness builds met timing; statuses below are for the evidence that exists.
 | REQ-VER-1 | Spike lockstep in CI | Runs on every push | `doc/verification/README.md` | — |
 | REQ-VER-2 | riscv-formal and sby in CI | Run on every pull request; bounded as stated | `doc/verification/01-formal.md` | — |
 | REQ-VER-3 | Random streams and the Rust coverage tool | Forty seeds match; empty cells listed | `doc/verification/02-random-and-coverage.md` | Yes, as the soak: the random-program method continued on the board for 431,759 programs (`doc/board_soak.md`, `doc/board_evidence/2026-12-01/soak_overnight_2026-12-01_summary.txt`); it found bug 4, which no simulation had reached |
-| REQ-VER-4 | Mutants of the RTL against directed tests, as stated in the README; the mutant list, the script and a log are not in the repository, and no CI job runs it | The README says each mutant fails; this cannot be reproduced from the repository today. Per extension the repository does have mutant results (`doc/a_extension.md`: 11 of 11; `doc/dsp_extension.md`; `doc/finite_fields.md`; `doc/pipeline_trace.md`), and the benches' own mutation check is REQ-VER-7 | `README.md` | — |
+| REQ-VER-4 | Seeded RTL faults against the directed tests: `tests/mutants/core_mutants.py` (11 faults, each removing a behaviour a directed test exists for), `run_core_mutants.py`, run nightly | 11 of 11 killed (6 Dec 2026): FENCE.I, misaligned traps, the trap PC, the divide guard found by the board soak, interrupts, MRET, MPP, CSR traps, the uncached peripheral window, hardware loops, the GPIO edge; each by the test meant for it (`doc/verification/core_mutants.md`). Per extension: `doc/a_extension.md` 11 of 11; the benches' own check is REQ-VER-7 | `doc/verification/core_mutants.md` | — |
 | REQ-VER-5 | SoC testbench and cocotb bench; eight unit benches; the pyuvm D-cache environment | 30 of 30 and 14 of 14 pass; the unit benches (15 tests, 376 coverage bins with the cache environment, 3 Dec 2026) and the cache environment (11 tests at 4 sets and at 64) pass | `doc/verification/03-cocotb-pyuvm.md` | — |
 | REQ-VER-6 | The site build | Fails on a figure not in its cited document | `site/build.py` | — |
 | REQ-VER-7 | Mutation check: 218 seeded faults in nine blocks | 211 of 218 killed (97%); the 7 survivors change nothing visible at the block's pins | `doc/verification/03-cocotb-pyuvm.md` | — |
@@ -497,7 +497,7 @@ A random generator reaches instruction mixes nobody would write by hand: forty s
 
 ### REQ-VER-4: directed tests detect seeded faults
 
-A test that passes proves little unless it would fail on a broken design, so faults are seeded into the RTL and each must be caught by a directed test. The status is Partly met: the repository does not hold the full mutant list, script and log, and no CI job runs it, so the claim cannot be reproduced from the repository today. The per-extension results (11 of 11 for the A extension, and the DSP, finite-field and pipeline-trace pages) are in the repository.
+A test that passes proves little unless it would fail on a broken design, so faults are seeded into the RTL and each must be caught by a directed test. The list, the runner and the result are in the repository (`tests/mutants/`, `doc/verification/core_mutants.md`), and the nightly workflow runs them: 11 of 11 killed on 6 Dec 2026.
 
 ### REQ-VER-5: unit and SoC benches
 
@@ -619,3 +619,4 @@ The requirements have been revised as the project developed; git records every c
 | 2026-12-06 | REQ-INT-4 from Pending to Met: the GPIO interrupt is tested through the core (`directed/gpio_irq`, with a nested timer interrupt) and as a unit (`test_gpio.py`, 8 of 8 mutants killed), and a bug it found is fixed. The criterion is reworded to say what the test checks (the specification review found "nesting is a software matter" was not a pass test); the statement is unchanged |
 | 2026-12-06 | REQ-UA-1, REQ-INT-2 and REQ-ISA-3 made specific after the specification review, from the RTL and the tests as built (the forwarding paths, the CSR list, what `mepc` and `mtval` hold); no behaviour, criterion threshold or status changed |
 | 2026-12-06 | REQ-FPGA-2 evidence: out-of-context Fmax 69.1 MHz (from 65.6) with the forwarding selects registered a cycle early (`doc/fmax_study.md`); no requirement or status changed |
+| 2026-12-06 | REQ-VER-4 from Partly met to Met, no requirement changed: the directed-test mutant list, runner and result committed (`tests/mutants/`, 11 of 11 killed) and run nightly |
