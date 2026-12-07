@@ -193,7 +193,7 @@ BRV32P_RISCV_Core/
 ├── fpga/coremark/                    # CoreMark on the board: build.sh (the simulation's port for the UART and 128 KB SRAM), run_board.sh (JTAG load, UART log), logs/ (see doc/industry_benchmarks.md)
 ├── fpga/embench/                     # Embench IoT on the board: run_board.sh (swap each program into a RESET_PC 0x8000_0000 board build, JTAG load, UART log); logs/ (board and same-program simulation cycles)
 ├── fpga/kem/                         # ML-KEM-512 key exchange over the UART: board program, host.py, UART-driving testbench (see doc/kem_demo.md)
-├── fpga/vsensor/                     # On-die delay-line supply sensor, ring-oscillator cross-check, load-step bench, capture buffer, UART readout, host script (see doc/vsensor.md)
+├── fpga/vsensor/                     # On-die delay-line supply sensor, ring-oscillator cross-check, load-step bench, capture buffer, UART readout, host scripts (phase2_static.py runs phase 2 on the board, phase2_analyse.py prints its figures; logs/2026-12-07/ holds the data; see doc/vsensor.md)
 ├── board/stft_viewer.py, stft_frame_check.py, stft_frames.py, audio_bench.py   # STFT demo: live USB viewer, frame checker for the capture chain, stream decoder, UMC22 audio test bench (see doc/stft_demo.md)
 ├── board/sw/stft.c, stft_kernel.h, cqt.h   # STFT demo firmware (plain and Xbrvdsp kernels, CQT)
 ├── fpga/audio/fw/run_stft.sh, fpga/audio/test/run_stft_e2e.sh, run_stft_cocotb.sh   # STFT demo checks: core vs integer model, board-top end to end, block benches
@@ -236,7 +236,7 @@ BRV32P_RISCV_Core/
 │   ├── test_harness.md               # The in-FPGA test harness: the UART scheme, every register and frame and error, SW15 local/remote, what a user can and cannot do, the permitted differences between simulation and board, builds
 │   ├── demo_runbook.md               # Demo runbook: a ten-minute walkthrough on the board (what to say, run and point at, the requirement ids, setup checklist, bitstream builds, failure modes and recovery)
 │   ├── kem_demo.md                   # ML-KEM-512 key exchange between the board and a laptop over the UART: the protocol, why it is framed, the cycles (simulation), the run on the board
-│   ├── vsensor.md                    # On-die supply sensor and load-step bench (phase 1: built and simulated, no board): design, timing exceptions, power per load level, what is not measured
+│   ├── vsensor.md                    # On-die supply sensor and load-step bench (phase 1 built and simulated; phase 2 first board run, 7 Dec 2026: tap spacing about 18 ps, the bench too small a stimulus to calibrate): design, timing exceptions, power per load level, board results, what is not measured
 │   ├── audio_demo.md                 # DSP audio: PDM mic, CIC decimator, FIFO, capped open-drain PWM; plain vs Xbrvdsp FIR cycles per sample (simulation)
 │   ├── stft_demo.md                  # Real-time STFT and constant-Q spectrogram of the PDM microphone: requirements, 512-point FFT plain vs Xbrvdsp, 720p VGA waterfall, USB viewer, on-chip test tone, checks, board procedure
 │   ├── performance_counters.md       # Zicntr (64-bit cycle/instret and aliases); the Zihpm event counters and the live dashboard
