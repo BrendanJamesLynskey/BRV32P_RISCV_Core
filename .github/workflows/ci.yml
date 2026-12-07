@@ -74,6 +74,15 @@ jobs:
       - name: Run DSP benchmarks
         run: SPIKE="$HOME/spike/bin/spike" tests/bench/run_bench.sh
 
+      - name: Benchmark cycles against the committed baseline (REQ-PERF-4)
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git fetch -q --depth=1 origin "${{ github.base_ref }}"
+            python3 tests/bench/check_cycles.py tests/bench/build/report.txt --base-ref FETCH_HEAD
+          else
+            python3 tests/bench/check_cycles.py tests/bench/build/report.txt
+          fi
+
       - name: CPI breakdown (causes must sum to cycles - retired)
         run: |
           tests/bench/run_cpi_micro.sh
