@@ -6,8 +6,11 @@ each part was tested, and what the board measurement still has to show. It is th
 work: masking (a later stage) needs fresh random numbers, and this is where they start.
 
 **Status.** Specified (`REQ-SEC-5` in `doc/specification.md`) before it was built. Built and tested in simulation
-against a behavioural noise model that has no entropy. The ring-oscillator source is written but has not run on a
-board, so **no entropy figure exists yet**: every claim about the quality of the bits waits for that measurement.
+against a behavioural noise model that has no entropy. The ring-oscillator source first ran on the board on
+7 December 2026, in a capture bench of its own (below). That gives **a first figure, not the required one**: two of
+the ten NIST SP 800-90B estimators, written here from the standard's text, put the raw bits at 0.77 to 0.92 bit per
+sample depending on the build. The NIST reference tool, which takes the lowest of all ten, has not been run, so the
+true figure can only be the same or lower.
 
 ## What Zkr guarantees, and what it leaves to software
 
@@ -112,12 +115,79 @@ that reason; a mutation of the decoder rule fails the proof). Spike has its own 
 the instruction stream and traps, not values. The polling tests are not run in lockstep because their loop counts
 differ from Spike's.
 
+## On the board (7 December 2026): first raw bits
+
+All figures in this section are **board measurements** on one Nexys A7-100T, temperature neither controlled nor recorded,
+analysed by `fpga/entropy/host/analyse.py`. The entropy figures come from two of the ten SP 800-90B estimators as
+written in this repository, not from the NIST tool.
+
+**The bench.** `fpga/entropy/rtl/entropy_board.v` instantiates the core's own source, `rtl/periph/zkr_ro_source.v`,
+unchanged, at the core's board clock (50 MHz from the MMCM, `board_clk.v`). It keeps one sample every DIV clocks,
+which is the same as building the source with `SAMPLE_DIV` = DIV, fills 2^20 samples into block RAM and then sends
+them over the UART with a checksum (`fpga/entropy/host/capture.py`). A restart mode holds the source in reset for
+64 clocks before each of 1024 rows of 1024 samples, so every row starts at the same time after release: the restart
+test of SP 800-90B section 3.1.4. The bench was checked in simulation first (`fpga/entropy/sim.sh`, with a mock
+source in place of the rings: every bit of a continuous capture matches the mock's sequence, and in restart mode
+every row is identical, which is what the restart test must be able to catch).
+
+**What synthesis made of the rings.** Each ring has one LUT fewer than its stage count: the enable gate and the first
+inverter share a LUT, so the eight rings are loops of 2, 4, ... 16 LUTs (Vivado's LUTLP-2 report lists all eight as
+allowed loops). The number of inversions round each loop stays odd, so they still oscillate.
+
+**Three builds.** The same RTL with three placer directives. Builds 0 and 1 place the ring LUTs differently; build 2
+put all 72 ring LUTs in the same sites as build 0, but the routing differs.
+
+| Build | Ones fraction (DIV 64, 8 captures) | Lowest estimate, DIV 64 | Lowest estimate, DIV 1 to 4 | After folding 4 to 1, DIV 64 |
+|-------|------------------------------------|-------------------------|-----------------------------|------------------------------|
+| 0 | 0.547 to 0.548 | 0.864 bit per sample | 0.814 | 0.986 |
+| 1 | 0.524 to 0.526 | 0.925 | 0.919 | 0.988 |
+| 2 | 0.584 to 0.585 | 0.769 | 0.755 | 0.985 |
+
+Each capture is 2^20 samples; DIV 64 has 8 captures per build, DIV 1, 2, 4, 16, 256 and 1024 one each. "Lowest
+estimate" is the smaller of the most-common-value estimate (section 6.3.1, with its 99 % upper bound) and the
+Markov estimate (section 6.3.3) over those captures.
+
+What the numbers say:
+- **The bias is set by the build, not by the divider.** The ones fraction is the same at DIV 1 and DIV 1024 within a
+  build, but moves from 0.524 to 0.585 between builds, even between two builds with the rings in the same sites. Most
+  of the estimate's shortfall from 1 bit is that bias. The placement changes the answer, as expected, so every build
+  that ships needs its own measurement.
+- **Sampling too fast shows.** At DIV 1 to 4 the bits are correlated: lag-1 to lag-4 autocorrelations up to +0.048
+  (build 0, DIV 4), against a noise level of about ±0.003 for 2^20 samples, and the Markov estimate drops. From DIV 16
+  on the autocorrelations stay within ±0.005 to lag 8, and the estimates do not change with the divider.
+- **The restart test fails at DIV 1 and passes at DIV 64, on all three builds.** After a reset the rings start
+  in step. For the first 50 clocks (74 on build 2) many sample positions are nearly always 0 or always 1 (in each
+  build, 23 to 30 of the first 74 positions have a ones fraction outside 0.3 to 0.7). At DIV 64 every sample is
+  later than that, no row or column passes the cutoff (for example build 0: highest count 612 against a cutoff of
+  653), and no row equals the first. In the core this transient is covered twice over: the source samples every 64
+  clocks, and the built-in self-test discards its first 1024 samples (65,536 clocks) before `seed` gives ES16.
+- **The health-test cutoffs are safe but loose.** They were set for an assumed 0.5 bit per sample. At the lowest
+  estimate measured (0.755, build 2) the SP 800-90B cutoffs at the same 2^-20 false-alarm rate would be 28 for the
+  repetition count and 682 of 1024 for the adaptive proportion, against the built 41 and 793. The built cutoffs
+  raise fewer false alarms and catch a failing source later. Tightening them needs the full estimator first.
+- **Folding works as intended on these figures.** The XOR of 4 samples (`FOLD` = 4) gives 0.985 or more on the same
+  two estimators. That is not an entropy gain to claim: if the raw bits hold less entropy than the estimators see,
+  folding hides it.
+
+**Why this is not yet the answer.** Two estimators detect bias and short-range dependence. They cannot see the
+long-range structure that the other eight (compression, the t-tuple and longest repeated substring tests, the
+predictors) look for. The rings could be locked to each other or to the supply, which would give a pattern those
+eight might catch. And no statistical test on the output can tell thermal jitter from a deterministic but
+complicated oscillation; only a model of the rings can. The data files (`fpga/entropy/logs/2026-12-07/build*/`) hold a
+DIV 64 capture and both restart captures per build, packed 8 samples per byte with the first sample in bit 0, so the
+NIST tool can be run on the same bits.
+
+**Not covered by this run.** The source inside a core build (its placement differs again), the core running beside it,
+temperature, a disturbed supply, and more than one board.
+
 ## What the board measurement will need
 
-Nothing here has run on a board. When it does (after the board ladder passes, run by the owner):
-1. A build with ``define BRV32P_ENTROPY_RO`` and a debug path that streams **raw** samples (before folding and before
-   the health tests) out over the UART, many millions of bits, with the sample divider as a variable.
-2. The standard offline estimators on that data: the NIST SP 800-90B min-entropy estimators (most common value,
+Step 1 and part of steps 2, 3 and 5 are done (above). Still to do:
+1. Done in a separate bench rather than a debug path in the core: raw samples (before folding and before the health
+   tests) over the UART, 2^20 per capture, the divider as a variable. A core build with ``define BRV32P_ENTROPY_RO``
+   has not been measured.
+2. Done for two of the ten so far (most common value and Markov, written here). Still to run: the NIST reference
+   tool, all ten estimators: the NIST SP 800-90B min-entropy estimators (most common value,
    collision, Markov, compression, and the rest; the reported min-entropy is the smallest), run on the raw bits and on the folded
    bits, reported per bit with the confidence caveats of the tests.
 3. Repeats: several builds (the placement changes the answer), temperatures if possible, with the core idle and with
@@ -130,7 +200,7 @@ Nothing here has run on a board. When it does (after the board ladder passes, ru
 
 ## What this does not cover
 
-No entropy claim at all until step 2 above. No conditioner or random bit generator in hardware or software yet: the
+No entropy claim beyond the two-estimator figures above until the NIST tool has run. No conditioner or random bit generator in hardware or software yet: the
 masked ML-KEM stage will need a small generator seeded from `seed`. No protection against an attacker who controls
 the supply or the clock, no physical-attack analysis of the source, no `mseccfg`, and no fault injection other than
 the stuck-source test.
