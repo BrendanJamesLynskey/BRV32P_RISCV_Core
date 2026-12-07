@@ -11,6 +11,10 @@ on:
 permissions:
   contents: write
 
+env:
+  SPIKE_REV: fb225a5f5e50d889305b8ef6e53c2b66d9e765f7          # as in ci.yml
+  RISCV_TESTS_REV: 3df703cd52d5f0d8224e3c50bf03c6cb70efff98
+
 jobs:
   python-benches:
     name: Benches, coverage and mutation check
@@ -53,3 +57,49 @@ jobs:
             tests/units/build/mutation/mutation.md
             tests/units/build/*/results.xml
             tests/pyuvm/build/*/results.xml
+
+  core-mutants:
+    name: Directed tests against seeded RTL faults (REQ-VER-4)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain and simulator
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-riscv64-unknown-elf iverilog device-tree-compiler
+      - name: Restore Spike (the ci.yml cache)
+        id: spike-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/spike
+          key: spike-${{ env.SPIKE_REV }}-sc2-ubuntu-24.04-with-headers
+      - name: Build Spike
+        if: steps.spike-cache.outputs.cache-hit != 'true'
+        run: |
+          git clone https://github.com/riscv-software-src/riscv-isa-sim.git /tmp/spike-src
+          cd /tmp/spike-src
+          git checkout "$SPIKE_REV"
+          git apply "$GITHUB_WORKSPACE/tools/spike_patches/0001-single-hart-keep-reservation.patch"
+          git submodule update --init --depth 1
+          mkdir build && cd build
+          ../configure --prefix="$HOME/spike" --with-boost=no
+          make -j"$(nproc)"
+          make install
+          mkdir -p "$HOME/spike/src/build"
+          cp -rL ../riscv ../fesvr ../softfloat ../fdt "$HOME/spike/src/"
+          cp config.h insn_list.h "$HOME/spike/src/build/"
+      - name: Build the Spike model of the DSP extension
+        run: tools/spike_xbrvdsp/build.sh "$HOME/spike/src" "$HOME/spike/src/build"
+      - name: Fetch riscv-tests (run_isa.sh clones it on first use)
+        run: SPIKE="$HOME/spike/bin/spike" tests/isa/run_isa.sh rv32ui/add
+      - name: Seeded faults against the directed tests
+        run: SPIKE="$HOME/spike/bin/spike" python3 tests/mutants/run_core_mutants.py -j 3
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: core-mutants
+          path: |
+            build/mutants/report.md
+            build/mutants/*.log

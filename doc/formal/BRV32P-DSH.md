@@ -563,7 +563,7 @@ and fixed"); notable ones are in the Errata section below.
 | E6 | No CI gate on benchmark cycles (REQ-PERF-4); CoreMark and Embench run on the board with cycles equal to simulation (REQ-PERF-1 Met) | Pending | A CI job against a committed baseline |
 | E7 | STFT demo: 74–75% CPU on the board against the 60% budget (`doc/stft_demo.md`, R5) | Not met | A real-input FFT, one interleaved twiddle table (`doc/stft_demo.md`) |
 | E8 | riscv-formal bounded at depth 12–28; SC.W has no formal spec; no I-cache proof | Partly met | `doc/verification/01-formal.md` |
-| E9 | The directed-test mutant claim cannot be reproduced from the repository (REQ-VER-4) | Partly met | Commit the mutant list and log |
+| E9 | The directed-test mutant claim is reproducible: 11 of 11 seeded RTL faults killed, run nightly (REQ-VER-4) | Met | — |
 | E10 | Zkr ring-oscillator source not run on a board; no min-entropy figure | Partly met | SP 800-90B estimators on board data |
 | E11 | Board power is a tool estimate only (REQ-FPGA-3) | Partly met | A board measurement |
 | E12 | Linux on the RTL (REQ-SW-4) | Pending | Needs an MMU |

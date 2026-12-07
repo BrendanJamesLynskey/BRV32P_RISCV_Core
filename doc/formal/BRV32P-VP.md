@@ -351,9 +351,9 @@ The verification requirements, from the specification, with their status:
 
 @@table doc/specification.md "Verification requirements" 1@@
 
-REQ-VER-2 is partly met because the proofs are bounded and the full-depth run was not made. REQ-VER-4 is partly met
-because the mutant list and log behind the claim that every directed test fails on its mutant are not in the
-repository; the benches' own mutation check (REQ-VER-7) is reproducible and is met.
+REQ-VER-2 is partly met because the proofs are bounded and the full-depth run was not made. REQ-VER-4 is met:
+the directed tests kill 11 of 11 seeded RTL faults (`tests/mutants/`, run nightly); the benches' own mutation check
+(REQ-VER-7) is reproducible and is met.
 
 ## Results summary
 
@@ -440,7 +440,7 @@ board. Each local result is committed with its log and named as local wherever i
 | G9 | riscv-dv not in CI | Generator blind spots of the in-house generator are not cross-checked | Next: the drafted nightly pygen batch of about ten programs |
 | G10 | No PMP, no lower privilege modes | Out of scope by REQ-ISA-5; no checks exist | Next: specify and verify them with REQ-SW-4 (Linux), which needs them |
 | G11 | One reference (Spike) for most dynamic checks | A misreading shared by Spike and the core passes lockstep and the soak | Mitigated by riscv-formal and the specification-derived unit models. Next: a second reference model for the random streams |
-| G12 | Directed-test mutants not reproducible (REQ-VER-4 Partly met) | The claim rests on a statement, not a log | Next: commit the mutant list and a script, as the benches' mutation check does |
+| G12 | Closed 6 Dec 2026: the directed-test mutants are committed and run nightly (REQ-VER-4 Met, 11 of 11) | — | — |
 | G13 | Leakage assessment simulated only, placeholder noise, no glitches | A model pass is not a claim about silicon | Next: board captures with the sensor path (REQ-SEC-7) |
 | G14 | The soak's generator omits Xbrvdsp, Zk and peripherals | Board-only faults in those paths are not exercised by the soak | Next: extension blocks for `gen_soak.py`, checked against the Spike models |
 | G15 | Embench is not compared with Spike instruction by instruction (its own result checks pass, in simulation and on the board); no CI gate on benchmark cycles (REQ-PERF-4 Pending) | A design change could slow a workload without anyone deciding it | Next: the CI baseline comparison of REQ-PERF-4 |

@@ -526,7 +526,7 @@ accumulator, post-increment loads and a zero-overhead loop would remove most of 
 
 ## Verification status
 
-Verification asks whether the core meets its specification ([doc/specification.md](doc/specification.md)); validation asks whether the specification, and the checks, serve the goals. Requirements may be drafted by agents; the owner validates each against the goals and gives it a measurable acceptance criterion before each round of building. The work is iterative, not one pass: specify, build, verify, validate, then again, with each round's evidence sharpening the requirements and the checks for the next (the [revision history](doc/specification.md#revision-history) records each change). The checks are validated too: RTL mutants show the directed tests catch removed behaviour (per extension; the full list is open as REQ-VER-4), the board's cycle count equal to the simulation's shows the simulated figures describe the board, a bug found on the board and missed by the tests became a directed test, and when Spike and the core disagreed the reference was examined as well as the core.
+Verification asks whether the core meets its specification ([doc/specification.md](doc/specification.md)); validation asks whether the specification, and the checks, serve the goals. Requirements may be drafted by agents; the owner validates each against the goals and gives it a measurable acceptance criterion before each round of building. The work is iterative, not one pass: specify, build, verify, validate, then again, with each round's evidence sharpening the requirements and the checks for the next (the [revision history](doc/specification.md#revision-history) records each change). The checks are validated too: RTL mutants show the directed tests catch removed behaviour (11 of 11 seeded faults killed, REQ-VER-4), the board's cycle count equal to the simulation's shows the simulated figures describe the board, a bug found on the board and missed by the tests became a directed test, and when Spike and the core disagreed the reference was examined as well as the core.
 
 | Suite | What it covers | Result |
 |---|---|---|
@@ -544,7 +544,7 @@ Verification asks whether the core meets its specification ([doc/specification.m
 That is 109 applicable upstream ISA tests (rv32ui, rv32um and rv32uc, built without and with C; the rv32ua runs of the A extension, the 29 B-extension tests and the directed tests are counted separately in their own rows and in [doc/a_extension.md](doc/a_extension.md), [doc/b_extension.md](doc/b_extension.md)); the whole of `run_isa.sh` is 187 of 187 passing, with three not applicable (main's CI, 6 Dec 2026). Three upstream tests are listed as not applicable, with reasons in
 `run_isa.sh`: `ma_data` twice (needs hardware misaligned access; this core traps, as the spec allows) and
 `fence_i` assembled with C (it overwrites compressed code). Spike behaves identically on all three. The directed
-tests were checked against mutants of the RTL with the behaviour removed, and each mutant fails (a statement from the build session: the mutant list and its log are not in this repository, so REQ-VER-4 is marked Partly met).
+tests are checked against seeded faults in the RTL: [`tests/mutants/core_mutants.py`](tests/mutants/core_mutants.py) lists 11, each removing a behaviour a directed test exists for, and all 11 are killed ([doc/verification/core_mutants.md](doc/verification/core_mutants.md); run nightly; REQ-VER-4).
 
 **Formal** (V1 of the verification track, [`doc/verification/01-formal.md`](doc/verification/01-formal.md)): riscv-formal
 on an RVFI port (`rtl/pkg/brv32p_rvfi.vh`, formal builds only), plus proofs of the AXI fabric and the D-cache with sby.
@@ -719,6 +719,8 @@ A single arbiter in `axi_interconnect.v` serves one master at a time: the D-cach
 See [`doc/BRV32P_Design_Report.md`](doc/BRV32P_Design_Report.md) for a detailed micro-architecture description covering pipeline staging, cache organisation, the AXI interconnect, and peripheral register maps.
 
 The [specification](doc/specification.md): its requirements, each with an acceptance criterion, a status and a traceability row to its evidence.
+
+The [directed-test mutants](doc/verification/core_mutants.md): seeded RTL faults, each killed by the directed test meant for it (REQ-VER-4).
 
 The [specification review](doc/specification_review.md): the requirements read against INCOSE's Guide to Writing Requirements, with findings and suggested rewordings.
 
