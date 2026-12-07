@@ -1,11 +1,13 @@
-# On-die supply sensor and load-step bench (brief D9-pre, phase 1: built and simulated, nothing measured on the board)
+# On-die supply sensor and load-step bench (brief D9-pre: phase 1 built and simulated; phase 2 first run on the board, 7 Dec 2026)
 
 The Artix-7 has no VCCINT sense pins, so an on-die sensor is the only cycle-resolution view of the core rail on the
 Nexys A7-100T. Before any power analysis relies on it, the sensor's sensitivity, noise, bandwidth, linearity and
 usefulness are to be measured (REQ-VS-1 to REQ-VS-6 in `doc/specification.md`). This page is the design and the
 phase-1 results: the hardware is built, its logic is simulated against a **behavioural** delay model, and the tools'
-placement, timing, DRC and power reports are recorded. **No number on this page is a measurement of the sensor.** The
-board phases (static calibration, dynamic, core activity) have not been run; the requirement rows say "Pending (board)".
+placement, timing, DRC and power reports are recorded. Apart from the section "Phase 2 on the board" (7 December 2026),
+**no number on this page is a measurement of the sensor.** Phase 2 ran once on the board and did not reach its
+criteria (the load bench moves the supply by less than one tap); phases 3 and 4 have not been run, and the requirement
+rows still say "Pending (board)".
 
 Everything is under `fpga/vsensor/`: a self-contained top (`vsensor_board.v`), not the BRV32P core. The blocks are
 written to be reused beside the core in phase 4.
@@ -128,6 +130,74 @@ Synthesis only (`vivado_vsensor_amp.tcl`, `doc/data/vsensor/impl/amp_survival.cs
 
 Not done: placement, timing and `report_power` of the amplified builds, and the use of the option with the core's write-back bus (the build's bus is a 32-bit LFSR that advances while the load runs). Every k > 1 result is an "amplified build"; headline results are at k = 1.
 
+## Phase 2 on the board (7 December 2026): first run
+
+Board measurement, Nexys A7-100T, the default build above with the bitstream written (`vivado_vsensor.tcl`
+`build/vsensor_board 32 16 3 0 1`; WNS +0.724 ns, WHS +0.024 ns, tool estimates), loaded over JTAG into the
+configuration SRAM. Run unattended by
+`fpga/vsensor/host/phase2_static.py` at 921.6 kbaud; the data and the run log are in `fpga/vsensor/logs/2026-12-07/`,
+and `fpga/vsensor/host/phase2_analyse.py` prints every figure below from them. One run, one board.
+
+**The UART at 921.6 kbaud works through the board's USB bridge** (the run completed: every register read and every
+requested stream window arrived; the host drops a frame with a bad CRC without counting it, so the error rate was not
+measured).
+
+**The default sampling phase is wrong for this chain.** At the static +90 degrees (2.5 ns after the launch edge) all
+three sensors read 128 of 128 (`attempt1_saturated/`): the edge reaches the end of the line before the sample. The
+counts come into range only below about -40 fine-phase steps. The run therefore sweeps the phase from -160 to 0 steps
+and works at the phase that puts all three sensors furthest from both ends: **-88 steps (about -1.57 ns, 0.93 ns after
+the launch edge)**, idle counts 60.0, 65.5 and 64.0.
+
+**Tap spacing** (count against fine phase, least squares over the 25 or 26 in-range points, one step taken as the
+MMCM's 17.86 ps): **18.3, 17.9 and 18.7 ps per tap** (near, other region, far; about +-9% each). The build's timing
+model gave 28.5 ps at the slow corner, so the chain is about 1.5 times faster on this part, room temperature, than the
+slow-corner model; 128 taps span about 2.3 ns.
+
+**Idle noise** (500 windows of 2^17 samples at 100 MS/s, no load):
+
+| Sensor | Mean (taps) | Std within a window (taps) | Std of the window means (taps) | Range seen |
+|---|---|---|---|---|
+| near | 60.015 | 0.12 | 0.006 | 60..61 |
+| other region | 65.501 | 0.50 | 0.022 | 64..66 |
+| far | 64.002 | 0.04 | 0.001 | 64..66 |
+
+The counts sit almost wholly on one tap (or, for the other-region sensor, split evenly between two): the spread is
+quantisation, not supply noise, and it cannot be put in millivolts until REQ-VS-1 gives a sensitivity. The XADC's VCCINT
+over the same windows: 1.00542 V, 0.77 mV standard deviation per reading (its 256-sample average), die 31.5 C.
+
+**Steady load levels** (0 to 16 groups in steps of 2, up and down, twice; 40 windows per level; `LOAD_HI` = `LOAD_LO`,
+so the load is constant while it runs):
+
+| Groups | near | other region | far | XADC VCCINT (V) | Die (C) | Ring count |
+|---|---|---|---|---|---|---|
+| 0 | 60.011 | 65.500 | 64.002 | 1.00539 | 31.64 | 16,656.8 |
+| 4 | 60.010 | 65.500 | 64.012 | 1.00530 | 31.70 | 16,640.7 |
+| 8 | 60.039 | 65.494 | 64.068 | 1.00497 | 31.90 | 16,628.4 |
+| 12 | 60.035 | 65.494 | 64.098 | 1.00490 | 32.10 | 16,618.6 |
+| 16 | 60.010 | 65.513 | 64.202 | 1.00479 | 32.16 | 16,603.2 |
+
+Least-squares slopes per group (standard errors that treat each window as independent, so they understate the real
+uncertainty): XADC VCCINT -38.8 +- 4.2 uV, die +39 +- 2 mC, ring count -3.17 +- 0.02 (-0.019% per group); sensors near
++1.5 +- 0.1, other region +0.5 +- 0.4, far +10.7 +- 0.3 thousandths of a tap.
+
+**Drift** (10 minutes at 16 groups): die 31.6 to 33.3 C; the near sensor 60.000 to 60.013 taps.
+
+What this run shows, and what it does not:
+
+- **The load bench, at this build's cap, is too small a stimulus for a static calibration.** Sixteen groups (about
+  62 mW by the tool's power table above) move the XADC's VCCINT by about 0.6 mV and the die by about 0.5 C. That moves
+  no sensor by more than a fifth of a tap, and the XADC itself resolves about 0.7 mV per reading. A fit of count
+  against VCCINT (REQ-VS-1's criterion) is not possible from these data, so **REQ-VS-1 is not reached**, and without its
+  sensitivity neither is REQ-VS-2's noise in millivolts, nor REQ-VS-4's linearity over a droop range. They stay Pending.
+- **The ring oscillator does respond**: its count falls steadily with the load (-0.32% at 16 groups), as a slower
+  supply and a warmer die should make it. It is the one reading here that tracks the load.
+- **The far sensor's count rises with the load**, the opposite of a slower carry chain. Not explained; candidates are
+  the sampling clock's own path slowing more than the chain, and the count sitting on a tap boundary where a small
+  shift of the edge moves the mean non-linearly. Not investigated.
+- Next, in order: raise the load (`SAFE_GROUPS` 32 is within the tool's power table, 0.455 W; a larger pblock for more);
+  work off a tap boundary or dither the fine phase to get below one tap; then repeat this run. A supply change larger
+  than the bench can make (an external adjustment of VCCINT) is not possible on this board without modifying it.
+
 ## Simulation (behavioural delay model: not a measurement)
 
 `fpga/vsensor/sim.sh` runs `tb/tb_vsensor.v` against the whole top level with the delay line, ring, MMCM and XADC replaced
@@ -143,10 +213,10 @@ What the bench cannot show: that the CARRY4 line behaves like its model, that th
 
 - Sensitivity, noise floor, bandwidth, linearity, temperature dependence, agreement with an external instrument and
   usefulness against a leaky kernel (REQ-VS-1 to REQ-VS-6): all need the board.
-- The tap spacing in picoseconds and the sampling instant that centres the transition: found on the board with
-  `vsensor_host.py phase`. The static 90-degree phase is a starting point; the chain length (128 taps) is a guess to be
-  checked against the measured tap spacing (about 25 ps per tap is typical for CARRY4 in this speed grade; not measured here).
+- The tap spacing (about 18 ps per tap) and a working sampling phase (-88 fine steps) were found on the board on
+  7 December 2026 (phase 2 above); the static 90-degree phase saturates every sensor, so the build's default phase should
+  change.
 - A sample rate above 100 MS/s (a second sampling clock and interleaving) is not implemented.
 - The sensor beside the BRV32P core (phase 4); the leakage amplifier's own placement, timing and power; the BRV32P site section (`site/`) for this stage.
-- The host script was exercised in simulation only through its frame functions and decoder (`vsensor_host.py` has no board run).
-- UART at 921.6 kbaud through the board's USB bridge has not been tried; `CLKS_PER_BIT = 868` gives 115200.
+- A static calibration with a large enough supply change (phase 2 above: the bench at 16 groups moves VCCINT by about
+  0.6 mV, less than one tap).

@@ -1,0 +1,7 @@
+19:33:32 hello {'id': '0x56530100', 'taps': 128, 'groups': 32, 'safe_groups': 16}
+19:33:32 status {'locked': True, 'armed': False, 'done': False, 'load_running': False, 'sweeping': False, 'xadc_valid': True, 'interlock_open': True, 'sat_seen': True, 'ps_busy': False, 'stream_lost': False} VCCINT 1.0071 V die 31.3 C RO 16659
+19:33:45 wrote phase.csv 41 rows
+19:33:47 phase back to 0; idle counts [128.0, 128.0, 128.0]
+19:33:47 wrote idle.csv 100 rows
+19:33:50 rep 0 groups  0 VCCINT 1.00598 V die 31.47 C near 128.000
+19:33:54 rep 0 groups  2 VCCINT 1.00671 V die 31.81 C near 128.000
