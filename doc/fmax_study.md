@@ -249,3 +249,20 @@ half in place of one on 64 bits.
   376,253 is consistent with the first, cold-cache iteration being spread over ten iterations instead of a hundred (not separately measured); the comparison of the
   two builds does not depend on it.)
 
+
+## The three steps on the board (7 Dec 2026)
+
+The three cycle-identical steps (forwarding selects registered, the write-back value selected in MEM, the target matches
+prepared in ID) were built together into the board build with the testbench's reset address (`RESET_PC=32'h80000000`,
+`scripts/vivado_board.tcl`, one Vivado run, default directives: WNS +1.466 ns at 50 MHz, tool estimate) and run on the
+Nexys A7, loaded over JTAG into the configuration SRAM.
+
+- Embench IoT, 19 programs (`fpga/embench/run_board.sh`, board measurement): every program's `mcycle` count and result
+  equal the 6 Dec board run of the build before the steps, 19 of 19
+  (`fpga/embench/logs/fmax3_2026-12-07/board.txt` against `fpga/embench/logs/board.txt`).
+- CoreMark at `-O2`, 2,000 iterations (`fpga/coremark/run_board.sh`, board measurement): 733,220,613 ticks, validated;
+  the UART log is identical, line for line, to the 5 Dec run of the build before the steps
+  (`fpga/coremark/logs/coremark_perf_it2000__O2_resetpc80000000_fmax3.board.log` against
+  `coremark_perf_it2000__O2_resetpc80000000.board.log`).
+
+So on the board, as in simulation, the steps change timing margin and nothing a program can count.
