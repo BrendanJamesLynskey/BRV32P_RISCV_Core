@@ -41,7 +41,8 @@ flip-flops (not distributed RAM), the D-cache in LUT RAM (the I-cache is in bloc
 1. **1a, redirect and counters.** Forwarding selects computed one stage early (a registered one-hot); branch target and
    target match in decode; performance events counted one cycle late; the hardware counters as 32 + 32 bits with a
    registered carry; CSR read data registered. **The counter part is built** ([below](#step-1a-counters-built-the-counter-end-of-the-redirect-loop));
-   the rest of 1a is still a proposal.
+   **The forwarding selects are built** ([below](#step-1a-forwarding-selects-built)); the branch target and target match in
+   decode and the registered CSR read data are still a proposal.
 2. **1b, the mod-q pipeline.** DSP48E1 with input, multiplier and output registers; the reduction in its own stage (a Barrett
    constant multiply on a second DSP); the result registered in the unit, with a valid and stall handshake to write-back. Real
    stages with a stall, not `set_multicycle_path`. **Built differently, with the multiply-accumulate as well** (below): no
@@ -133,6 +134,30 @@ the one that gains least, `fft_stages_packed`, about 1.13×.
 - Seeded faults: no `acc.rd*` hold, and a hold only while the update is in EX, each fail `dsp_mac.S`; no `gsmul2`
   hold fails `mq.S` at case 5. The hazard unit's bench and model carry the new cause, with a mutant for it.
 - The random streams (40 of 40 in lockstep), the benchmarks and ML-KEM-512 in lockstep with Spike.
+
+## Step 1a, forwarding selects built
+
+The worst path began with the forwarding compare: `rd_addr_mem` (and `rd_addr_wb`) against the EX operands' register
+numbers, then the operand multiplexer, branch resolve, the BTB target and the loop unit's redirect compare into the
+counters. The compare now happens a cycle early. `rtl/core/brv32p_core.v` computes, at the end of each cycle, the values
+`rs1_addr_ex`, `rs2_addr_ex`, `rd_addr_mem`, `rd_addr_wb` and their write enables will hold next (the same rules as their own
+registers: reset, flush, hold under `mem_stall`, advance), compares them, and registers the two 2-bit selects. EX then reads
+`fwd_rs1`/`fwd_rs2` straight from flip-flops. The hazard unit still computes the old combinational selects; in every Icarus
+run an assertion stops the simulation if the registered and the combinational selects differ in any cycle, so the core is
+cycle-identical by construction and checked on every test.
+
+**Result** (xc7a100t-1, Vivado 2025.2, out of context at 10 ns, one run, a tool estimate, 6 Dec 2026): WNS −4.47 ns,
+**69.1 MHz**, against 65.6 MHz (WNS −5.24 ns) for the build before: +3.5 MHz, outside the ±1.5 MHz noise measured
+earlier. 15,763 LUTs (+60) and 10,933 flip-flops (−3). The worst path now starts at the write-back select (`ctrl_wb`,
+which picks the value forwarded from WB) and still ends at the counters' pending bits: 14.5 ns, 22 logic levels, 72% of
+it routing. The board top at 50 MHz has +1.086 ns of setup slack with this change (one run, a tool estimate; +1.238 ns before), above REQ-FPGA-5's +0.5 ns; the other board builds were not re-run.
+
+**Verification.** The ISA suite and the directed tests in lockstep with Spike, with the pipeline check: 186 of 186 (3 not
+applicable); 40 random streams plain and 40 with the A extension in lockstep: 80 of 80; the assertion never fired. Lint is
+clean.
+
+**Next on this path:** the write-back select (register the WB value to forward, or move the CSR and load result selection a
+stage earlier), then the branch target and target match in decode, as the plan says.
 
 ## Step 1a, counters built: the counter end of the redirect loop
 
