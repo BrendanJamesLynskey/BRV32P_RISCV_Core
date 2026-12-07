@@ -2,9 +2,9 @@
 title: BRV32P Requirements Specification
 docnum: BRV32P-RS
 revision: 1.0
-date: 2026-12-03
+date: 2026-12-07
 status: Released
-abstract: The requirements of the BRV32P RISC-V core and its SoC, in the layout of ISO/IEC/IEEE 29148. Each of the 82 requirements has an identifier, an acceptance criterion, a verification method and a status, and the traceability table links each one to its evidence in the repository, including what ran on the FPGA board. The requirement, traceability and rationale tables are copied at build time from doc/specification.md, the maintained specification, so this document cannot disagree with it. Performance is specified by industry-standard benchmarks at the fixed 50 MHz board clock. 57 requirements are met, 12 partly met and 11 pending, and none is not met; each open one is listed with what comes next.
+abstract: The requirements of the BRV32P RISC-V core and its SoC, in the layout of ISO/IEC/IEEE 29148. Each of the 82 requirements has an identifier, an acceptance criterion, a verification method and a status, and the traceability table links each one to its evidence in the repository, including what ran on the FPGA board. The requirement, traceability and rationale tables are copied at build time from doc/specification.md, the maintained specification, so this document cannot disagree with it. Performance is specified by industry-standard benchmarks at the fixed 50 MHz board clock. 65 requirements are met, 10 partly met and 7 pending, and none is not met; each open one is listed with what comes next.
 ---
 
 ## Document control
@@ -21,6 +21,7 @@ abstract: The requirements of the BRV32P RISC-V core and its SoC, in the layout 
 | Revision | Date | Description |
 |---|---|---|
 | 1.0 | 2026-12-03 | First issue of the formal document set. |
+| 1.1 | 2026-12-07 | Compliance summary recounted: 65 met, 10 partly met, 0 not met, 7 pending (REQ-PERF-1, REQ-PERF-4, REQ-INT-4, REQ-FPGA-5 and REQ-VER-4 now met, from the evidence cited in `doc/specification.md`); no requirement or criterion changed. |
 
 **Change control.** The specification in `doc/specification.md` is the controlled source of every requirement, acceptance
 criterion and status. A change to it is a reviewed commit, and the git history records each one. This document adds the
@@ -410,14 +411,14 @@ Requirements on the verification itself:
 
 ### Status by area
 
-Counted from the status column of the requirement tables in `doc/specification.md` on 6 December 2026, by
+Counted from the status column of the requirement tables in `doc/specification.md` on 7 December 2026, by
 `doc/formal/fig/make_rs_figs.py` (which prints the same counts when it draws Figure 2).
 
 | Area | Met | Partly met | Not met | Pending | Total |
 |---|---|---|---|---|---|
 | ISA | 7 | 1 | 0 | 0 | 8 |
 | UA | 4 | 1 | 0 | 0 | 5 |
-| PERF | 2 | 1 | 0 | 1 | 4 |
+| PERF | 3 | 1 | 0 | 0 | 4 |
 | EXT | 5 | 0 | 0 | 0 | 5 |
 | MEM | 3 | 0 | 0 | 0 | 3 |
 | INT | 4 | 0 | 0 | 0 | 4 |
@@ -428,18 +429,16 @@ Counted from the status column of the requirement tables in `doc/specification.m
 | VS | 0 | 0 | 0 | 6 | 6 |
 | TH | 19 | 0 | 0 | 0 | 19 |
 | VER | 7 | 1 | 0 | 0 | 8 |
-| **All** | **64** | **10** | **0** | **8** | **82** |
+| **All** | **65** | **10** | **0** | **7** | **82** |
 
-![Requirement status by area, counted from the status column of doc/specification.md (6 December 2026). A count of statuses, not a measurement.](fig/rs_compliance.svg)
+![Requirement status by area, counted from the status column of doc/specification.md (7 December 2026). A count of statuses, not a measurement.](fig/rs_compliance.svg)
 
-The core, its extensions, the bus, the test harness, the board clock and the board results are met, and no
-requirement is Not met. The open items fall into five groups:
+The core, its extensions, the bus, the test harness, the board clock and the board results are met, including the
+benchmarks on the board (REQ-PERF-1, REQ-PERF-2), the CI gate on benchmark cycles (REQ-PERF-4), the +0.5 ns timing
+margin in every board build (REQ-FPGA-5) and the seeded-fault check of the directed tests (REQ-VER-4). No requirement
+is Not met. The open items fall into four groups:
 
-- **Benchmarks.** CoreMark reaches 2.66 per MHz, meets its default target and reaches 3.0 for the fastest
-  configuration in simulation (3.01), and on the board 2.73 and 3.12 with the B extension, cycles equal to the simulation's (REQ-PERF-1); a CI gate fails on any unrecorded increase in a kernel's cycles
-  (REQ-PERF-4). ML-KEM Decaps meets its minimum and is short of its target (REQ-PERF-3). Embench-IoT is reported
-  (REQ-PERF-2, Met).
-- **Timing margin.** Every board build has the +0.5 ns margin (REQ-FPGA-5), from one Vivado run each; slack moves by about 0.5 ns between runs, and the smallest is +0.907 ns (secure boot).
+- **Benchmarks.** ML-KEM Decaps meets its minimum and is short of its target (REQ-PERF-3).
 - **Bounded proofs.** Some proofs are bounded, or replace the multiplier and divider with stand-ins (REQ-ISA-4,
   REQ-UA-4, REQ-VER-2).
 - **Board measurements not yet made.** Power, entropy, leakage, the voltage sensor and the FIR audio path.
@@ -454,12 +453,8 @@ the cited document; nothing below is claimed as done.
 |---|---|---|---|
 | REQ-ISA-4 | Partly met | riscv-formal: 115 of 115 checks pass to depth 12 to 28 in CI (3 Dec 2026). The multiplier and divider are stand-ins, and no full-depth run has been made | Next: the full-depth run, and the real multiplier and divider in the formal build ([R3]) |
 | REQ-UA-4 | Partly met | The data cache is proved for one word to a bounded depth and checked under load. The instruction cache has no proof | Next: a proof for the instruction cache, and a deeper data-cache proof |
-| REQ-PERF-1 | Met | 2.66 CoreMark/MHz at `-O2` (meets 2.5) and 3.01 at `-O3 -funroll-loops` (reaches 3.0), RTL simulation, validation passing, Spike lockstep, 8 KB I-cache and call and return prediction (2.56 and 2.91 before call and return prediction, 2.53 and 2.73 with the 2 KB I-cache). Lost cycles: load-use 32%, conditional-branch mispredicts 29%, multiply-use 15%, straddles 13%, jumps, calls and returns 5% (`doc/industry_benchmarks.md`) . On the board (Nexys A7, 50 MHz, B build, 2,000 iterations): 2.73 at `-O2` and 3.12 at `-O3 -funroll-loops`, validated, with the board's cycle count equal to the simulation's (5 Dec 2026); Embench 0.807 per MHz on the board, 19 of 19 pass, every benchmark's cycles equal to the simulation of the same program (6 Dec 2026) | — |
 | REQ-PERF-3 | Partly met | ML-KEM-512 Decaps 761,315 cycles (simulation, lockstep with Spike, 8 KB I-cache and call and return prediction, 3 Dec 2026; 762,812 before call and return prediction, 800,126 with the 2 KB I-cache): under the portable-C Cortex-M4 figure of 888,653, and 1.78 times the hand-optimised 428,167 | Next: Keccak, about half of Decaps on this core |
-| REQ-PERF-4 | Met | `tests/bench/check_cycles.py` compares the 70 kernels with `tests/bench/cycle_baseline.json` in CI | — |
-| REQ-INT-4 | Met | `directed/gpio_irq` drives the GPIO interrupt through the core (cause, status, clearing, falling edge and disabled pin ignored) and nests a timer interrupt inside its handler; `test_gpio.py` checks the block against a cycle model (8 of 8 mutants killed) | — |
 | REQ-FPGA-3 | Partly met | 0.287 W against the 2.0 W limit, a Vivado estimate | Next: a measurement of the board's power, which the criterion keeps separate from the estimate |
-| REQ-FPGA-5 | Met | Setup slack at 50 MHz (Vivado, one run per build): every board build has at least +0.5 ns (5 Dec 2026, main f6206cd, Vivado tool estimates, one run each): board top +1.238 ns, soak +1.397 ns, STFT +1.885 ns, STFT with the test harness +1.620 ns, dashboard with the test harness +1.937 ns, ML-KEM +1.238 ns (the board top's netlist with another program) and secure boot +0.907 ns; before that, with the 8 KB I-cache and call and return prediction (3 Dec 2026) the board-top build +0.910 ns and the soak build +0.695 ns (+0.613 and +0.654 ns before call and return prediction); built before the 8 KB I-cache, with the 2 KB I-cache: bring-up +1.685 ns, STFT +1.160 and +0.928 ns, harness builds +0.503 to +0.572 ns, and an earlier soak build with the dashboard +0.220 ns | Counters counted one cycle late (step 1a of [R5], counter part, 3 Dec 2026, tool estimate, one run each): board top +1.960 ns, soak +1.079 ns, out-of-context Fmax 58.2 to 66.0 MHz. Next: the redirect part of the loop, aimed at margin rather than a higher clock; each new feature reports its effect on the slack |
 | REQ-ASIC-2 | Partly met | Clock and area reported, tool estimates, for the 2 KB I-cache build put through the chip flow (the 8 KB default has not been): sky130 88.7 MHz, 0.711 mm², about 190 kGE; ASAP7 781 MHz, 0.0111 mm² ([R6]); extrapolated CoreMark about 224 and 1,976, Decaps about 9.0 ms and 1.02 ms | Next: the ASAP7 area in kGE |
 | REQ-SW-4 | Pending | Linux boots on the QEMU model only. The A extension it needs is built | Next: an MMU, Supervisor mode and firmware to start the kernel |
 | REQ-SEC-2 | Partly met | The audio path passes in simulation (FIR 287.2 cycles per sample plain, 89.7 with Xbrvdsp). The microphone path ran on the board in the STFT demonstration | Next: the FIR audio path on the board |
@@ -468,7 +463,6 @@ the cited document; nothing below is claimed as done.
 | REQ-SEC-7 | Partly met | Simulated assessment only (a Hamming-distance and Hamming-weight model): after share separation the masked windows pass first order, and the unmasked and broken builds fail | Next: the board capture with an external instrument on the board's supply, which needs the voltage-sensor path |
 | REQ-VS-1 to REQ-VS-6 | Pending | The sensor is built, simulated with a behavioural delay model, placed and timed in Vivado | Next: board phases 2 to 4 of `doc/vsensor.md`: static calibration, idle noise, load steps with an external probe, then a sensor-only leakage test |
 | REQ-VER-2 | Partly met | Formal checks run in CI with their depths stated. Some are bounded, and the instruction cache has no proof | Next: as REQ-ISA-4 and REQ-UA-4 |
-| REQ-VER-4 | Met | 11 of 11 seeded RTL faults killed by the directed tests (`tests/mutants/`, `doc/verification/core_mutants.md`), run nightly | — |
 
 ## Traceability
 
