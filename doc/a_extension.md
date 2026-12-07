@@ -156,13 +156,15 @@ How strong it is, and what it does not prove:
   the QEMU model's A extension against this core on a real kernel (the next step); mutants of the new decode and
   `misa` in the unit-bench mutation set (the benches themselves were extended, the mutant list was not).
 
-## 6. Proposed text for README, specification and site
+## 6. Proposed text for README, specification and site (applied; kept as the record of the proposal)
+
+Since applied, with one change: `misa` now reads `0x40001107`, the B extension having been added (`doc/b_extension.md`).
 
 (Other pull requests are merging on `README.md`, `doc/specification.md` and `site/`, so these are proposals only.)
 
 **README.md, in the ISA line and the feature list:** "RV32IMAC: the A extension (LR.W, SC.W and the nine AMO*.W,
 single hart, word-granule reservation cleared by SC, traps and MRET) is described in
-[doc/a_extension.md](doc/a_extension.md); `misa` reads `0x40001105`." Add `doc/a_extension.md` to the document list
+[doc/a_extension.md](a_extension.md); `misa` reads `0x40001105`." Add `doc/a_extension.md` to the document list
 and `tests/directed/amo_*.S` to the directed-test list. In the lockstep row of the results table, add `amo_periph` (Spike has
 no peripherals) and `amo_resv_trap` (Spike keeps an LR/SC reservation across a trap, the core clears it) to the tests
 that check themselves instead of running in lockstep.

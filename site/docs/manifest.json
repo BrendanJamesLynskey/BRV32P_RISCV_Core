@@ -6,7 +6,7 @@
   "date": "2026-12-03",
   "status": "Released",
   "pdf": "docs/BRV32P-DS.pdf",
-  "sha256": "d0753aff54caec3e885feebab173715726e972f2bda1d9fc431f1c704a7c6af9",
+  "sha256": "dbed68d44057816e842a351b844d642793250a38d52e5dfcd881b4673c2c4396",
   "deps": [
    "doc/dsp_extension.md",
    "doc/entropy_source.md",
@@ -64,7 +64,7 @@
   "date": "2026-12-03",
   "status": "Released",
   "pdf": "docs/BRV32P-VP.pdf",
-  "sha256": "f4abb4e498247bccc3d06fa574dfa28e5c3331009172910568e4152580c540e9",
+  "sha256": "1887005d17893d0d92ff62228e616e9c272aaf8e335f857dcecefa8c8dfe0e8f",
   "deps": [
    "doc/formal/BRV32P-VP.md",
    "doc/formal/fig/vp_bugs.svg",

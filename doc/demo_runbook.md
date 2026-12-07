@@ -132,5 +132,5 @@ Everything shown above is committed or reproducible without the board:
 - Board evidence: [board_bringup.md](board_bringup.md) (counts equal the simulation), [kem_demo.md](kem_demo.md) (cycle counts
   and the model comparison), [secure_boot.md](secure_boot.md) (good and tampered logs, photographs), [board_soak.md](board_soak.md)
   (the soak figures and the bug), [stft_demo.md](stft_demo.md) (the capture), [constant_time.md](constant_time.md) (the cycle study).
-- The requirement ids and the evidence behind each are in [specification.md](specification.md), including what is not met
-  (REQ-FPGA-2: 100 MHz) and what is still pending.
+- The requirement ids and the evidence behind each are in [specification.md](specification.md), including what is only partly met
+  and what is still pending.
