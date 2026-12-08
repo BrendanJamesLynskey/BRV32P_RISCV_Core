@@ -1,6 +1,6 @@
 {
  "date": "2026-12-08",
- "commit": "8f7e102",
+ "commit": "b7d628f",
  "units": {
   "alu": {
    "tests": 2,
@@ -35,7 +35,7 @@
    "failed": 0
   },
   "timer": {
-   "tests": 2,
+   "tests": 3,
    "failed": 0
   },
   "uart": {
@@ -58,11 +58,16 @@
   }
  },
  "coverage_bins": {
-  "hit": 450,
-  "total": 450
+  "hit": 451,
+  "total": 451
  },
  "tests": {
-  "total": 42,
+  "total": 43,
   "failed": 0
+ },
+ "mutation": {
+  "mutants": 262,
+  "killed": 255,
+  "survived": 7
  }
 }
