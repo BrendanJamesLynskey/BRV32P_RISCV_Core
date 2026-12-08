@@ -45,12 +45,10 @@ def count_status():
         for ln in f:
             if ln.startswith("## Traceability"):
                 break
-            m = re.match(r"^\| REQ-([A-Z]+)-\d+ \|.*\| ([^|]+) \|\s*$", ln)
+            m = re.match(r"^\| REQ-([A-Z]+)-\d+[a-z]? \|.*\| ([^|]+) \|\s*$", ln)
             if not m:
                 continue
             area, status = m.group(1), m.group(2).strip()
-            if status.startswith("Met"):          # "Met (as scoped)" counts as Met
-                status = "Met"
             if status not in dict(STATUSES):
                 raise SystemExit(f"unknown status {status!r} in: {ln.strip()}")
             counts[area][status] += 1

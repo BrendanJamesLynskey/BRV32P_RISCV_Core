@@ -2,6 +2,8 @@
 
 Date: 6 Dec 2026. Subject: [specification.md](specification.md). The specification itself is unchanged by this review.
 
+Update, 8 Dec 2026: the owner decided every open item (1b, 2a, 3a, 4b, 5a, 6a, 7a, 8a, 9a, 10a, 11b, 12a, 13a, 14a, 15a and 16, the three new requirements and the single owner of the 50 MHz timing, all as recommended) and the edits are in the specification and in RS 1.3. The findings below are the review as written on 6 Dec; where a decision applies, the revision history at the end of `doc/specification.md` (8 Dec 2026) says what changed.
+
 ## What was checked
 
 The review is a desk read of the 82 requirement statements and their acceptance criteria in the requirement tables of `doc/specification.md` (ISA to verification, including the test harness). The traceability table and the rationale section were read for context only; the status column and the evidence were not re-checked.
