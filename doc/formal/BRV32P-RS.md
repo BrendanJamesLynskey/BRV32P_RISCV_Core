@@ -1,10 +1,10 @@
 ---
 title: BRV32P Requirements Specification
 docnum: BRV32P-RS
-revision: 1.2
-date: 2026-12-07
+revision: 1.3
+date: 2026-12-08
 status: Released
-abstract: The requirements of the BRV32P RISC-V core and its SoC, in the layout of ISO/IEC/IEEE 29148. Each of the 82 requirements has an identifier, an acceptance criterion, a verification method and a status, and the traceability table links each one to its evidence in the repository, including what ran on the FPGA board. The requirement, traceability and rationale tables are copied at build time from doc/specification.md, the maintained specification, so this document cannot disagree with it. Performance is specified by industry-standard benchmarks at the fixed 50 MHz board clock. 66 requirements are met, 9 partly met and 7 pending, and none is not met; each open one is listed with what comes next.
+abstract: The requirements of the BRV32P RISC-V core and its SoC, in the layout of ISO/IEC/IEEE 29148. Each of the 87 requirements has an identifier, an acceptance criterion, a verification method and a status, and the traceability table links each one to its evidence in the repository, including what ran on the FPGA board. The requirement, traceability and rationale tables are copied at build time from doc/specification.md, the maintained specification, so this document cannot disagree with it. Performance is specified by industry-standard benchmarks at the fixed 50 MHz board clock. 68 requirements are met, 11 partly met and 8 pending, and none is not met; each open one is listed with what comes next.
 ---
 
 ## Document control
@@ -23,6 +23,7 @@ abstract: The requirements of the BRV32P RISC-V core and its SoC, in the layout 
 | 1.0 | 2026-12-03 | First issue of the formal document set. |
 | 1.1 | 2026-12-07 | Compliance summary recounted: 65 met, 10 partly met, 0 not met, 7 pending (REQ-PERF-1, REQ-PERF-4, REQ-INT-4, REQ-FPGA-5 and REQ-VER-4 now met, from the evidence cited in `doc/specification.md`); no requirement or criterion changed. |
 | 1.2 | 2026-12-07 | REQ-SEC-5 now met: the NIST SP 800-90B tool run on raw bits from the board (`doc/entropy_source.md`); compliance summary recounted to 66 met, 9 partly met, 0 not met, 7 pending; no requirement or criterion changed. |
+| 1.3 | 2026-12-08 | The owner's decisions on the specification review of 6 Dec (`doc/specification_review.md`), all recommendations: numbered sub-criteria with one traceability row each for REQ-ISA-3, REQ-SEC-5 and REQ-SEC-6; the Privileged Architecture version named (20211203, 1.12, Machine mode); a depth of at least 12 in REQ-ISA-4; REQ-ISA-5 given a `misa` check and counted as Met (the status "Met (as scoped)" is gone); sizes and write-through added to REQ-UA-4; REQ-EXT-1b and REQ-PERF-1g split out; REQ-MEM-3, REQ-FPGA-3, REQ-SEC-7, REQ-VS-3, REQ-VS-5, REQ-VS-6, REQ-SW-4 (Linux without an MMU), REQ-PERF-4, REQ-VER-4, REQ-VER-6 and REQ-VER-7 reworded; REQ-FPGA-5 owns the 50 MHz timing and six requirements cite it; REQ-MEM-4, REQ-INT-5 and REQ-INT-6 added. Compliance summary recounted: 68 met, 11 partly met, 0 not met, 8 pending (87 requirements); no existing requirement changed status. |
 
 **Change control.** The specification in `doc/specification.md` is the controlled source of every requirement, acceptance
 criterion and status. A change to it is a reviewed commit, and the git history records each one. This document adds the
@@ -58,7 +59,7 @@ The requirements cover:
 - the verification itself: what must be checked, and how.
 
 Out of scope for this release: virtual memory, Supervisor and User modes, more than one hart, and silicon. The first
-three are stated as limits in REQ-ISA-5 and REQ-SW-4. The ASIC figures are tool estimates on open process kits, not a
+three are stated as a limit in REQ-ISA-5, with a check; REQ-SW-4 aims at Linux without an MMU. The ASIC figures are tool estimates on open process kits, not a
 tape-out.
 
 ### Product overview
@@ -86,6 +87,7 @@ extensions above.
 | Term | Meaning |
 |---|---|
 | Acceptance criterion | The observable result that decides whether a requirement is met |
+| Seeded fault | A single change to the RTL that removes or breaks one behaviour; a check is shown able to fail when it detects one (REQ-VER-4, REQ-VER-7) |
 | ACVP | NIST's Automated Cryptographic Validation Protocol; its test vectors check the ML-KEM model |
 | AXI4-Lite | The single-beat, memory-mapped subset of the AMBA AXI4 bus protocol |
 | CI | Continuous integration: the checks run automatically on every push or pull request |
@@ -101,6 +103,7 @@ extensions above.
 | ML-KEM | Module-lattice key-encapsulation mechanism, FIPS 203; ML-KEM-512 is its smallest parameter set |
 | MMIO | Memory-mapped input and output |
 | MMU | Memory-management unit |
+| nommu | Linux built without an MMU, as on small RISC-V parts |
 | OOC | Out of context: a Vivado implementation of the design alone, without the board's top level |
 | PDK | Process design kit |
 | pqm4 | The benchmarking project whose Cortex-M4 cycle counts are the ML-KEM comparison |
@@ -133,7 +136,7 @@ External standards and specifications:
 |---|---|
 | [S1] | ISO/IEC/IEEE 29148:2018, Systems and software engineering: Life cycle processes, Requirements engineering |
 | [S2] | The RISC-V Instruction Set Manual, Volume I: Unprivileged ISA |
-| [S3] | The RISC-V Instruction Set Manual, Volume II: Privileged Architecture |
+| [S3] | The RISC-V Instruction Set Manual, Volume II: Privileged Architecture, version 20211203 (1.12) |
 | [S4] | RISC-V Cryptography Extensions, Volume I: Scalar and Entropy Source Instructions, v1.0 |
 | [S5] | AMBA AXI and ACE Protocol Specification (AXI4-Lite), IHI 0022 |
 | [S6] | FIPS 203, Module-Lattice-Based Key-Encapsulation Mechanism Standard (NIST, 2024) |
@@ -198,7 +201,7 @@ and the reference models are outside the product. They are part of how each requ
 
 - **Language.** The design is Verilog-2001. SystemVerilog is used only for assertions and the UVM bench, never
   synthesised.
-- **Privilege.** Machine mode only. No MMU, no Supervisor or User mode, so no Linux on the RTL (REQ-ISA-5, REQ-SW-4).
+- **Privilege.** Machine mode only, to the RISC-V Privileged Architecture version 20211203 (1.12). No MMU, no Supervisor or User mode (REQ-ISA-5), so no kernel that needs an MMU; Linux without an MMU is the target of REQ-SW-4.
 - **One hart.** The A extension is specified for one hart with one word reservation (REQ-ISA-6).
 - **Board.** The xc7a100t's resources (REQ-FPGA-1) and the board's power rating (REQ-FPGA-3) bound the SoC, and
   every build must remain verifiable on the project's own board (REQ-FPGA-6).
@@ -230,16 +233,18 @@ result that decides it) and **Status**. Its verification method, result and evid
 ### Identifiers
 
 Identifiers have the form `REQ-<area>-<n>`. The numbers are stable: a requirement keeps its number when others are added,
-which is why REQ-VER-7 is listed before REQ-VER-6.
+which is why REQ-VER-7 is listed before REQ-VER-6. A letter after the number (REQ-PERF-1g, REQ-EXT-1b) marks a requirement split
+from the one with that number. A criterion with several parts is numbered after its requirement (3.1 to 3.8 for REQ-ISA-3), and the
+traceability table has one row for each part (REQ-ISA-3.1 and so on) under the row of the requirement.
 
 | Area | Prefix | Count | Covers |
 |---|---|---|---|
-| ISA and compliance | ISA | 6 | The instruction set, traps, formal checking of the retire stream, the A extension |
+| ISA and compliance | ISA | 8 | The instruction set, traps, formal checking of the retire stream, the A extension |
 | Micro-architecture and performance | UA | 5 | Pipeline, cycle accounting, branch prediction, caches, FENCE.I |
-| Performance on standard benchmarks | PERF | 4 | CoreMark/MHz, Embench-IoT, ML-KEM against published figures, no unrecorded slowdown |
-| Extensions | EXT | 5 | Xbrvdsp, scalar crypto, Zkt, finite fields, mod-q for ML-KEM |
-| Memory system and bus | MEM | 3 | AXI4-Lite fabric, memory map, data cache under load |
-| Interrupts, traps, CSRs and counters | INT | 4 | Interrupts, the CSR subset, the performance counters |
+| Performance on standard benchmarks | PERF | 5 | CoreMark/MHz (the limit and the goal), Embench-IoT, ML-KEM against published figures, no unrecorded slowdown |
+| Extensions | EXT | 6 | Xbrvdsp and its interrupted-MAC rule, scalar crypto, Zkt, finite fields, mod-q for ML-KEM |
+| Memory system and bus | MEM | 4 | AXI4-Lite fabric, memory map, data cache under load, peripheral registers |
+| Interrupts, traps, CSRs and counters | INT | 6 | Interrupts, the CSR subset, the performance counters, reset state, interrupt latency |
 | FPGA implementation | FPGA | 6 | Fit, the 50 MHz board clock, power, board cycle counts, timing margin, verifiable on the board |
 | ASIC estimate | ASIC | 3 | Routing on two kits; clock, area and benchmarks per kit; energy per operation |
 | Software | SW | 4 | Toolchain, FreeRTOS, a second implementation, Linux |
@@ -265,12 +270,12 @@ under each):
 
 | Area | Test | Analysis | Inspection | Demonstration |
 |---|---|---|---|---|
-| ISA | 1, 2, 3, 6 | 4, 6 | 5 | — |
+| ISA | 1, 2, 3, 5, 6 | 4, 6 | — | — |
 | UA | 1, 2, 3, 4, 5 | 3, 4 | — | — |
-| PERF | 1, 2, 3, 4 | 1, 2, 3 | — | — |
-| EXT | 1, 2, 3, 4, 5 | — | — | — |
-| MEM | 2, 3 | 1 | — | — |
-| INT | 1, 2, 3, 4 | — | — | — |
+| PERF | 1, 1g, 2, 3, 4 | 1, 1g, 2, 3 | — | — |
+| EXT | 1, 1b, 2, 3, 4, 5 | — | — | — |
+| MEM | 2, 3, 4 | 1 | — | — |
+| INT | 1, 2, 3, 4, 5, 6 | — | — | — |
 | FPGA | 4, 6 | 1, 2, 3, 5, 6 | — | 1, 6 |
 | ASIC | — | 1, 2, 3 | — | — |
 | SW | 1, 2, 3 | — | — | 4 |
@@ -283,7 +288,7 @@ under each):
 
 | Status | Meaning |
 |---|---|
-| **Met** | A measurement or proof in the repository backs it. REQ-ISA-5 reads "Met (as scoped)": a stated limit, counted as Met. |
+| **Met** | A measurement or proof in the repository backs it. A check that does not exist yet never makes a requirement Met. |
 | **Partly met** | Met in part, or checked only to a bound. The gap is stated in the traceability row and the rationale. |
 | **Not met** | The design does not meet it today. |
 | **Pending** | Specified, but not built or not run. |
@@ -372,8 +377,8 @@ ML-KEM-512 Decaps in about 9.0 ms on sky130, and about 1,976 CoreMark and Decaps
 
 ### Software
 
-Bare-metal C and assembly with the standard toolchain, FreeRTOS, and one ELF on two implementations. Linux is pending on
-an MMU and Supervisor mode, which the core does not have.
+Bare-metal C and assembly with the standard toolchain, FreeRTOS, and one ELF on two implementations. Linux without an MMU is
+pending: no kernel has been built for the core. An MMU and Supervisor mode, which the core does not have, are not required.
 
 @@table doc/specification.md "Software" 1@@
 
@@ -412,17 +417,17 @@ Requirements on the verification itself:
 
 ### Status by area
 
-Counted from the status column of the requirement tables in `doc/specification.md` on 7 December 2026, by
+Counted from the status column of the requirement tables in `doc/specification.md` on 8 December 2026, by
 `doc/formal/fig/make_rs_figs.py` (which prints the same counts when it draws Figure 2).
 
 | Area | Met | Partly met | Not met | Pending | Total |
 |---|---|---|---|---|---|
 | ISA | 7 | 1 | 0 | 0 | 8 |
 | UA | 4 | 1 | 0 | 0 | 5 |
-| PERF | 3 | 1 | 0 | 0 | 4 |
-| EXT | 5 | 0 | 0 | 0 | 5 |
-| MEM | 3 | 0 | 0 | 0 | 3 |
-| INT | 4 | 0 | 0 | 0 | 4 |
+| PERF | 4 | 1 | 0 | 0 | 5 |
+| EXT | 6 | 0 | 0 | 0 | 6 |
+| MEM | 3 | 1 | 0 | 0 | 4 |
+| INT | 4 | 1 | 0 | 1 | 6 |
 | FPGA | 5 | 1 | 0 | 0 | 6 |
 | ASIC | 2 | 1 | 0 | 0 | 3 |
 | SW | 3 | 0 | 0 | 1 | 4 |
@@ -430,21 +435,22 @@ Counted from the status column of the requirement tables in `doc/specification.m
 | VS | 0 | 0 | 0 | 6 | 6 |
 | TH | 19 | 0 | 0 | 0 | 19 |
 | VER | 7 | 1 | 0 | 0 | 8 |
-| **All** | **66** | **9** | **0** | **7** | **82** |
+| **All** | **68** | **11** | **0** | **8** | **87** |
 
-![Requirement status by area, counted from the status column of doc/specification.md (7 December 2026). A count of statuses, not a measurement.](fig/rs_compliance.svg)
+![Requirement status by area, counted from the status column of doc/specification.md (8 December 2026). A count of statuses, not a measurement.](fig/rs_compliance.svg)
 
 The core, its extensions, the bus, the test harness, the board clock and the board results are met, including the
 benchmarks on the board (REQ-PERF-1, REQ-PERF-2), the CI gate on benchmark cycles (REQ-PERF-4), the +0.5 ns timing
 margin in every board build (REQ-FPGA-5), the seeded-fault check of the directed tests (REQ-VER-4) and the entropy
 source's min-entropy measured on the board with the NIST SP 800-90B tool (REQ-SEC-5). No requirement
-is Not met. The open items fall into four groups:
+is Not met. The open items fall into five groups:
 
 - **Benchmarks.** ML-KEM Decaps meets its minimum and is short of its target (REQ-PERF-3).
 - **Bounded proofs.** Some proofs are bounded, or replace the multiplier and divider with stand-ins (REQ-ISA-4,
   REQ-UA-4, REQ-VER-2).
 - **Board measurements not yet made.** Power, leakage, the voltage sensor and the FIR audio path.
-- **Work not yet built.** Linux (an MMU) and masked Keccak.
+- **Checks not yet written.** The cache sizes and write-through (REQ-UA-4), the timer and UART register benches (REQ-MEM-4), the peripheral and cache reset values (REQ-INT-5) and the interrupt latency (REQ-INT-6).
+- **Work not yet built.** Linux without an MMU (REQ-SW-4) and masked Keccak.
 
 ### Open requirements
 
@@ -453,12 +459,15 @@ the cited document; nothing below is claimed as done.
 
 | ID | Status | Position | Next |
 |---|---|---|---|
-| REQ-ISA-4 | Partly met | riscv-formal: 115 of 115 checks pass to depth 12 to 28 in CI (3 Dec 2026). The multiplier and divider are stand-ins, and no full-depth run has been made | Next: the full-depth run, and the real multiplier and divider in the formal build ([R3]) |
-| REQ-UA-4 | Partly met | The data cache is proved for one word to a bounded depth and checked under load. The instruction cache has no proof | Next: a proof for the instruction cache, and a deeper data-cache proof |
+| REQ-ISA-4 | Partly met | riscv-formal: 115 of 115 checks pass to depth 12 to 28 in CI (3 Dec 2026), above the criterion's minimum of 12. The multiplier and divider are stand-ins, and no full-depth run has been made | Next: the full-depth run, and the real multiplier and divider in the formal build ([R3]) |
+| REQ-UA-4 | Partly met | The data cache is proved for one word to a bounded depth and checked under load. The instruction cache has no proof. The criterion's checks for the sizes and for write-through do not exist yet | Next: two small tests (a set filled past its two ways with the misses counted; the SRAM read after a store), a proof for the instruction cache, and a deeper data-cache proof |
 | REQ-PERF-3 | Partly met | ML-KEM-512 Decaps 761,315 cycles (simulation, lockstep with Spike, 8 KB I-cache and call and return prediction, 3 Dec 2026; 762,812 before call and return prediction, 800,126 with the 2 KB I-cache): under the portable-C Cortex-M4 figure of 888,653, and 1.78 times the hand-optimised 428,167 | Next: Keccak, about half of Decaps on this core |
-| REQ-FPGA-3 | Partly met | 0.287 W against the 2.0 W limit, a Vivado estimate | Next: a measurement of the board's power, which the criterion keeps separate from the estimate |
+| REQ-MEM-4 | Partly met | The GPIO block has a unit bench against a cycle model (8 of 8 mutants killed); the timer and the UART are checked through the core and on the board, with no register-level bench | Next: unit benches with models and mutants for the timer and the UART |
+| REQ-INT-5 | Partly met | The CSR file from reset equals its model; `mstatus.MPP`, `mhpmevent` and the reset `pc` are checked; the caches and the peripherals have no reset check | Next: a directed test that reads each peripheral's registers and the caches' valid bits after reset |
+| REQ-INT-6 | Pending | Interrupts are taken precisely, but the latency is not measured | Next: a directed test that measures it in three cases, and a bound set from the first measurement |
+| REQ-FPGA-3 | Partly met | 0.287 W against the 2.0 W limit, a Vivado estimate | Next: a measurement of the board's power with a USB power meter on the board's supply, which the criterion now requires beside the estimate |
 | REQ-ASIC-2 | Partly met | Clock and area reported, tool estimates, for the 2 KB I-cache build put through the chip flow (the 8 KB default has not been): sky130 88.7 MHz, 0.711 mm², about 190 kGE; ASAP7 781 MHz, 0.0111 mm² ([R6]); extrapolated CoreMark about 224 and 1,976, Decaps about 9.0 ms and 1.02 ms | Next: the ASAP7 area in kGE |
-| REQ-SW-4 | Pending | Linux boots on the QEMU model only. The A extension it needs is built | Next: an MMU, Supervisor mode and firmware to start the kernel |
+| REQ-SW-4 | Pending | Linux (with an MMU) boots on the QEMU model only; no kernel without an MMU has been built for the core. The A extension it needs is built | Next: a nommu kernel configuration, firmware to start it, and the UART and timer drivers; the pass condition is a shell prompt on the RTL's UART |
 | REQ-SEC-2 | Partly met | The audio path passes in simulation (FIR 287.2 cycles per sample plain, 89.7 with Xbrvdsp). The microphone path ran on the board in the STFT demonstration | Next: the FIR audio path on the board |
 | REQ-SEC-6 | Partly met | Masked Decaps matches the unmasked results (+29.4% cycles for the reference C, +34.7% for Xbrvdsp), with zero cycle spread. Keccak and the re-encryption are not masked | Next: masked Keccak, a masked re-encryption, and Spike lockstep of the separated build in CI |
 | REQ-SEC-7 | Partly met | Simulated assessment only (a Hamming-distance and Hamming-weight model): after share separation the masked windows pass first order, and the unmasked and broken builds fail | Next: the board capture with an external instrument on the board's supply, which needs the voltage-sensor path |
@@ -494,9 +503,9 @@ when the document is built.
 
 @@include doc/specification.md "REQ-ISA-4: proof over every instruction sequence"@@
 
-#### REQ-ISA-5: a stated limit, no MMU
+#### REQ-ISA-5: a stated limit, checked: no MMU
 
-@@include doc/specification.md "REQ-ISA-5: a stated limit, no MMU"@@
+@@include doc/specification.md "REQ-ISA-5: a stated limit, checked: no MMU"@@
 
 #### REQ-ISA-6: atomics for one hart, one reservation
 
@@ -530,9 +539,13 @@ when the document is built.
 
 @@include doc/specification.md "REQ-UA-5: stores seen by later fetches after FENCE.I"@@
 
-#### REQ-PERF-1: CoreMark per MHz
+#### REQ-PERF-1: CoreMark per MHz, the limit for the default build
 
-@@include doc/specification.md "REQ-PERF-1: CoreMark per MHz"@@
+@@include doc/specification.md "REQ-PERF-1: CoreMark per MHz, the limit for the default build"@@
+
+#### REQ-PERF-1g: CoreMark per MHz, the goal for the fastest build
+
+@@include doc/specification.md "REQ-PERF-1g: CoreMark per MHz, the goal for the fastest build"@@
 
 #### REQ-PERF-2: Embench-IoT speed and size
 
@@ -549,6 +562,10 @@ when the document is built.
 #### REQ-EXT-1: a 40-bit accumulator with 8 guard bits
 
 @@include doc/specification.md "REQ-EXT-1: a 40-bit accumulator with 8 guard bits"@@
+
+#### REQ-EXT-1b: an interrupted MAC leaves the accumulator untouched
+
+@@include doc/specification.md "REQ-EXT-1b: an interrupted MAC leaves the accumulator untouched"@@
 
 #### REQ-EXT-2: standard scalar-crypto encodings
 
@@ -578,6 +595,10 @@ when the document is built.
 
 @@include doc/specification.md "REQ-MEM-3: correct data under load, including eviction"@@
 
+#### REQ-MEM-4: GPIO, UART and timer registers
+
+@@include doc/specification.md "REQ-MEM-4: GPIO, UART and timer registers"@@
+
 #### REQ-INT-1: precise timer and UART-receive interrupts
 
 @@include doc/specification.md "REQ-INT-1: precise timer and UART-receive interrupts"@@
@@ -593,6 +614,14 @@ when the document is built.
 #### REQ-INT-4: the GPIO interrupt and nesting
 
 @@include doc/specification.md "REQ-INT-4: the GPIO interrupt and nesting"@@
+
+#### REQ-INT-5: reset state
+
+@@include doc/specification.md "REQ-INT-5: reset state"@@
+
+#### REQ-INT-6: interrupt latency in cycles
+
+@@include doc/specification.md "REQ-INT-6: interrupt latency in cycles"@@
 
 #### REQ-FPGA-1: the whole SoC fits the xc7a100t
 
@@ -642,9 +671,9 @@ when the document is built.
 
 @@include doc/specification.md "REQ-SW-3: one ELF on a second implementation"@@
 
-#### REQ-SW-4: Linux on the RTL
+#### REQ-SW-4: Linux without an MMU on the RTL
 
-@@include doc/specification.md "REQ-SW-4: Linux on the RTL"@@
+@@include doc/specification.md "REQ-SW-4: Linux without an MMU on the RTL"@@
 
 #### REQ-SEC-1: secure boot with a hardware comparison
 

@@ -331,7 +331,7 @@ def spec_html():
     """The requirement tables and the traceability table from doc/specification.md. Every evidence path must exist."""
     text = read("doc/specification.md")
     ts = tables(text)
-    cls = {"Met": "met", "Partly met": "part", "Not met": "not", "Pending": "pend", "Met (as scoped)": "met"}
+    cls = {"Met": "met", "Partly met": "part", "Not met": "not", "Pending": "pend"}
     def badge(st):
         return f'<span class="st {cls[st]}">{html_escape(st)}</span>'
     def md(c):
@@ -343,9 +343,13 @@ def spec_html():
         elif hdr == ["ID", "Verified by", "Result", "Evidence", "Board"]:
             trace = {r[0]: r for r in rows}
     ids = [r[0] for r in reqs]
+    # sub-criteria (REQ-ISA-3.1 ...) have their own traceability rows under their requirement's row
+    subs = {k: v for k, v in trace.items() if re.fullmatch(r"REQ-[A-Z]+-\d+[a-z]?\.\d+", k)}
+    trace = {k: v for k, v in trace.items() if k not in subs}
     assert len(set(ids)) == len(ids) and set(ids) == set(trace), "specification.md: every requirement needs exactly one traceability row"
+    assert all(k.rsplit(".", 1)[0] in trace for k in subs), "specification.md: a sub-criterion row has no requirement"
     rat = {}
-    for m in re.finditer(r"^### (REQ-[A-Z]+-\d+): (.+)\n\n(.+)$", text.split("\n## Rationale", 1)[-1], re.M):
+    for m in re.finditer(r"^### (REQ-[A-Z]+-\d+[a-z]?): (.+)\n\n(.+)$", text.split("\n## Rationale", 1)[-1], re.M):
         rat[m.group(1)] = (m.group(2).strip(), m.group(3).strip())
     assert set(rat) == set(ids), "specification.md: every requirement needs exactly one Rationale entry"
     counts = {}
@@ -393,8 +397,14 @@ def spec_html():
         if not t[4].startswith("—"):
             ev["board"] += 1
         tr.append(f'<tr><th scope=row><a href="#{r[0]}">{r[0]}</a></th><td>{badge(r[3])}</td><td>{md(t[1])}</td><td>{md(t[2])}</td><td><a href="{REPO_URL}/blob/main/{path}"><code>{html_escape(path)}</code></a></td><td>{board(t[4])}</td></tr>')
+        for k, st in subs.items():
+            if k.rsplit(".", 1)[0] != r[0]:
+                continue
+            spath = st[3].strip("`")
+            assert os.path.exists(os.path.join(ROOT, spath)), f"specification.md: evidence {spath} does not exist"
+            tr.append(f'<tr><th scope=row>{k}</th><td>sub-criterion</td><td>{md(st[1])}</td><td>{md(st[2])}</td><td><a href="{REPO_URL}/blob/main/{spath}"><code>{html_escape(spath)}</code></a></td><td>{board(st[4])}</td></tr>')
     tr.append("</tbody></table></div>")
-    summ = ", ".join(f"{counts[k]} {k.lower()}" for k in ("Met", "Met (as scoped)", "Partly met", "Not met", "Pending") if k in counts)
+    summ = ", ".join(f"{counts[k]} {k.lower()}" for k in ("Met", "Partly met", "Not met", "Pending") if k in counts)
     return {"{{specgroups}}": "".join(out), "{{tracetable}}": "".join(tr), "{{specsummary}}": f"{len(reqs)} requirements: {summ}",
             "{{tracesummary}}": f"{ev['covered']} of {len(reqs)} have a check with a result in this repository, {ev['pending']} are pending (specified, not yet built or run), {ev['notcov']} are not covered by any check and say so. The Board column names what ran on the real board: {ev['board']} of {len(reqs)} have board evidence, the rest a dash, meaning nothing for that requirement ran on the board"}
 

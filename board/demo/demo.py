@@ -489,7 +489,7 @@ def run_demo(d, sim, dry, yes):
 # ---- self-check --------------------------------------------------------------------------------------------------------
 
 def spec_ids():
-    return set(re.findall(r"\| (REQ-[A-Z]+-\d+) \|", open(SPEC).read()))
+    return set(re.findall(r"\| (REQ-[A-Z]+-\d+[a-z]?) \|", open(SPEC).read()))
 
 
 def referenced_files(d):
