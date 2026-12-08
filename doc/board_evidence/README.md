@@ -38,6 +38,14 @@ The STFT frame grab of 30 Nov (plain build) is `site/img/stft_capture_2026-11-30
 | `2026-12-01/harness_local_sw15_board_2026-12-01.log` | SW15 up (LOCAL) on the board: the override is stored but has no effect, and the harness reports LOCAL (REQ-TH-19). |
 | `2026-12-01/board_banner_8au32p_1600.jpg` | The board after a genuine secure boot (secboot_good built from 6907323, hash 411899a0, ROM 0x0000c32b cycles, UART logged), SW15 up: the 8AU32P banner. Rotated 180 degrees, all metadata (EXIF, GPS) removed. The site hero image. |
 
+## 8 Dec 2026 (`2026-12-08/`)
+
+| File | What it shows | Build that produced it |
+|---|---|---|
+| `harness_soak_60_after_timer_fix.log` | The soak after the timer's clear-versus-match fix (timer interrupts on the board): `soak.py --count 60 --switches 0x4000 --soft-reset --harness-poll`, SW15 down (override applied), loader at 921600 baud: 60 of 60 programs match Spike, 0 mismatch, 0 hang, 0 error, 1,409 timer interrupts taken, 1,916,187 instructions; harness counters 248 good frames, 0 bad CRC, 0 aborted, 0 false triggers. Setup slack of the build +1.737 ns (Vivado tool estimate). | `HARNESS=1 board/soak/vivado_soak.sh` from main c8c49e7, loaded into the SRAM over JTAG. |
+
+The CoreMark `-O2` run of the same day (default build, 733,268,848 ticks) is `fpga/coremark/logs/coremark_perf_it2000__O2.board.log`.
+
 ## What these files do not show
 
 * The run logs do not carry the bitstream's hash or the commit, so the build column is from the notes written at the
