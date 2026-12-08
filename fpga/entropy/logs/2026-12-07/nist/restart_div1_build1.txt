@@ -1,0 +1,7 @@
+Opening file: 'b1_restart_div1_r0.bin' (SHA-256 hash 9a9b7b3dc241ac4052e1d57889284f7c5a14d8a8fa2a3d399c1b9224536fffa1)
+Loaded 1000000 samples made up of 2 distinct 1-bit-wide symbols.
+H_I: 0.775154
+ALPHA: 5.0251553006530614e-06, X_cutoff: 652
+X_max: 1000
+
+*** Restart Sanity Check Failed ***

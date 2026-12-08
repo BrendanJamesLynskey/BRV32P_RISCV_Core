@@ -192,7 +192,7 @@ BRV32P_RISCV_Core/
 │   └── tb/                           # UART monitor and RX feeder for the testbench
 ├── fpga/coremark/                    # CoreMark on the board: build.sh (the simulation's port for the UART and 128 KB SRAM), run_board.sh (JTAG load, UART log), logs/ (see doc/industry_benchmarks.md)
 ├── fpga/embench/                     # Embench IoT on the board: run_board.sh (swap each program into a RESET_PC 0x8000_0000 board build, JTAG load, UART log); logs/ (board and same-program simulation cycles)
-├── fpga/entropy/                     # Raw-bit capture bench for the Zkr ring-oscillator source: the core's source unchanged, block-RAM capture, UART readout, restart mode; sim.sh (testbench), host/capture.py, host/analyse.py, logs/2026-12-07/ (three builds; see doc/entropy_source.md)
+├── fpga/entropy/                     # Raw-bit capture bench for the Zkr ring-oscillator source: the core's source unchanged, block-RAM capture, UART readout, restart mode; sim.sh (testbench), host/capture.py, host/analyse.py, host/run_nist.sh (the NIST SP 800-90B tool on the kept bits), logs/2026-12-07/ (three builds, nist/ outputs; see doc/entropy_source.md)
 ├── fpga/kem/                         # ML-KEM-512 key exchange over the UART: board program, host.py, UART-driving testbench (see doc/kem_demo.md)
 ├── fpga/vsensor/                     # On-die delay-line supply sensor, ring-oscillator cross-check, load-step bench, capture buffer, UART readout, host scripts (phase2_static.py runs phase 2 on the board, phase2_analyse.py prints its figures; logs/2026-12-07/ holds the data; see doc/vsensor.md)
 ├── board/stft_viewer.py, stft_frame_check.py, stft_frames.py, audio_bench.py   # STFT demo: live USB viewer, frame checker for the capture chain, stream decoder, UMC22 audio test bench (see doc/stft_demo.md)
@@ -245,7 +245,7 @@ BRV32P_RISCV_Core/
 │   ├── finite_fields.md              # Finite fields: CRCs, LFSRs, gfmul4, Reed–Solomon
 │   ├── lattice_crypto.md             # Arithmetic mod q for ML-KEM: the mq unit, NTT butterflies, test vectors
 │   ├── constant_time.md              # Is ML-KEM Decaps constant-time on the core? Measured cycles, the branch it found, a leaky teaching variant
-│   ├── entropy_source.md             # The Zkr entropy source: what the `seed` CSR guarantees and leaves to software, ring oscillators on FPGAs, health tests, first raw bits from the board (7 Dec 2026: 0.77 to 0.92 bit per sample from two of the ten SP 800-90B estimators), what is still to measure
+│   ├── entropy_source.md             # The Zkr entropy source: what the `seed` CSR guarantees and leaves to software, ring oscillators on FPGAs, health tests, raw bits from the board (7 Dec 2026: 0.566 to 0.774 bit of min-entropy per sample from the NIST SP 800-90B tool, three builds), what is still to measure
 │   ├── masked_mlkem.md               # First-order masked ML-KEM Decaps: shares, arithmetic-to-boolean decode, masks from `seed`, why pipelines break masking and the share-separation fix, cost, what is not masked, a deliberately broken mask
 │   ├── leakage_assessment.md         # Leakage assessment (TVLA) on a simulated power model of the RTL: unmasked, masked (before and after share separation) and broken-mask builds, the transition leak found and fixed, second order, model limits (simulated only)
 │   ├── fmax_study.md                 # A 10 ns Fmax measurement on the board's soak build (about 57 MHz) and a plan to raise the clock (a plan, not done)

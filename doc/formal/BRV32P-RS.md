@@ -1,10 +1,10 @@
 ---
 title: BRV32P Requirements Specification
 docnum: BRV32P-RS
-revision: 1.1
+revision: 1.2
 date: 2026-12-07
 status: Released
-abstract: The requirements of the BRV32P RISC-V core and its SoC, in the layout of ISO/IEC/IEEE 29148. Each of the 82 requirements has an identifier, an acceptance criterion, a verification method and a status, and the traceability table links each one to its evidence in the repository, including what ran on the FPGA board. The requirement, traceability and rationale tables are copied at build time from doc/specification.md, the maintained specification, so this document cannot disagree with it. Performance is specified by industry-standard benchmarks at the fixed 50 MHz board clock. 65 requirements are met, 10 partly met and 7 pending, and none is not met; each open one is listed with what comes next.
+abstract: The requirements of the BRV32P RISC-V core and its SoC, in the layout of ISO/IEC/IEEE 29148. Each of the 82 requirements has an identifier, an acceptance criterion, a verification method and a status, and the traceability table links each one to its evidence in the repository, including what ran on the FPGA board. The requirement, traceability and rationale tables are copied at build time from doc/specification.md, the maintained specification, so this document cannot disagree with it. Performance is specified by industry-standard benchmarks at the fixed 50 MHz board clock. 66 requirements are met, 9 partly met and 7 pending, and none is not met; each open one is listed with what comes next.
 ---
 
 ## Document control
@@ -22,6 +22,7 @@ abstract: The requirements of the BRV32P RISC-V core and its SoC, in the layout 
 |---|---|---|
 | 1.0 | 2026-12-03 | First issue of the formal document set. |
 | 1.1 | 2026-12-07 | Compliance summary recounted: 65 met, 10 partly met, 0 not met, 7 pending (REQ-PERF-1, REQ-PERF-4, REQ-INT-4, REQ-FPGA-5 and REQ-VER-4 now met, from the evidence cited in `doc/specification.md`); no requirement or criterion changed. |
+| 1.2 | 2026-12-07 | REQ-SEC-5 now met: the NIST SP 800-90B tool run on raw bits from the board (`doc/entropy_source.md`); compliance summary recounted to 66 met, 9 partly met, 0 not met, 7 pending; no requirement or criterion changed. |
 
 **Change control.** The specification in `doc/specification.md` is the controlled source of every requirement, acceptance
 criterion and status. A change to it is a reviewed commit, and the git history records each one. This document adds the
@@ -425,23 +426,24 @@ Counted from the status column of the requirement tables in `doc/specification.m
 | FPGA | 5 | 1 | 0 | 0 | 6 |
 | ASIC | 2 | 1 | 0 | 0 | 3 |
 | SW | 3 | 0 | 0 | 1 | 4 |
-| SEC | 3 | 4 | 0 | 0 | 7 |
+| SEC | 4 | 3 | 0 | 0 | 7 |
 | VS | 0 | 0 | 0 | 6 | 6 |
 | TH | 19 | 0 | 0 | 0 | 19 |
 | VER | 7 | 1 | 0 | 0 | 8 |
-| **All** | **65** | **10** | **0** | **7** | **82** |
+| **All** | **66** | **9** | **0** | **7** | **82** |
 
 ![Requirement status by area, counted from the status column of doc/specification.md (7 December 2026). A count of statuses, not a measurement.](fig/rs_compliance.svg)
 
 The core, its extensions, the bus, the test harness, the board clock and the board results are met, including the
 benchmarks on the board (REQ-PERF-1, REQ-PERF-2), the CI gate on benchmark cycles (REQ-PERF-4), the +0.5 ns timing
-margin in every board build (REQ-FPGA-5) and the seeded-fault check of the directed tests (REQ-VER-4). No requirement
+margin in every board build (REQ-FPGA-5), the seeded-fault check of the directed tests (REQ-VER-4) and the entropy
+source's min-entropy measured on the board with the NIST SP 800-90B tool (REQ-SEC-5). No requirement
 is Not met. The open items fall into four groups:
 
 - **Benchmarks.** ML-KEM Decaps meets its minimum and is short of its target (REQ-PERF-3).
 - **Bounded proofs.** Some proofs are bounded, or replace the multiplier and divider with stand-ins (REQ-ISA-4,
   REQ-UA-4, REQ-VER-2).
-- **Board measurements not yet made.** Power, entropy, leakage, the voltage sensor and the FIR audio path.
+- **Board measurements not yet made.** Power, leakage, the voltage sensor and the FIR audio path.
 - **Work not yet built.** Linux (an MMU) and masked Keccak.
 
 ### Open requirements
@@ -458,7 +460,6 @@ the cited document; nothing below is claimed as done.
 | REQ-ASIC-2 | Partly met | Clock and area reported, tool estimates, for the 2 KB I-cache build put through the chip flow (the 8 KB default has not been): sky130 88.7 MHz, 0.711 mm², about 190 kGE; ASAP7 781 MHz, 0.0111 mm² ([R6]); extrapolated CoreMark about 224 and 1,976, Decaps about 9.0 ms and 1.02 ms | Next: the ASAP7 area in kGE |
 | REQ-SW-4 | Pending | Linux boots on the QEMU model only. The A extension it needs is built | Next: an MMU, Supervisor mode and firmware to start the kernel |
 | REQ-SEC-2 | Partly met | The audio path passes in simulation (FIR 287.2 cycles per sample plain, 89.7 with Xbrvdsp). The microphone path ran on the board in the STFT demonstration | Next: the FIR audio path on the board |
-| REQ-SEC-5 | Partly met | The Zkr interface, the state machine and the health tests pass in simulation, and the access rules are proved. Raw bits from the ring-oscillator source on the board (7 Dec 2026, three builds): 0.77 to 0.92 bit per sample from two of the ten SP 800-90B estimators, and the restart test passes at the core's divider | Next: the NIST reference tool (all ten estimators) on the same bits, then the source inside a core build |
 | REQ-SEC-6 | Partly met | Masked Decaps matches the unmasked results (+29.4% cycles for the reference C, +34.7% for Xbrvdsp), with zero cycle spread. Keccak and the re-encryption are not masked | Next: masked Keccak, a masked re-encryption, and Spike lockstep of the separated build in CI |
 | REQ-SEC-7 | Partly met | Simulated assessment only (a Hamming-distance and Hamming-weight model): after share separation the masked windows pass first order, and the unmasked and broken builds fail | Next: the board capture with an external instrument on the board's supply, which needs the voltage-sensor path |
 | REQ-VS-1 to REQ-VS-6 | Pending | The sensor is built, simulated with a behavioural delay model, placed and timed in Vivado. Phase 2 ran once on the board (7 Dec 2026): about 18 ps per tap, but the load bench moves VCCINT by about 0.6 mV, less than one tap, so no calibration yet | Next: a larger load step (or sub-tap dithering) and phase 2 again, for the static calibration and idle noise in millivolts, then phases 3 and 4 of `doc/vsensor.md`: load steps with an external probe, then a sensor-only leakage test |

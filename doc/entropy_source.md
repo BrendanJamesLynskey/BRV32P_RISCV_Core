@@ -6,11 +6,10 @@ each part was tested, and what the board measurement still has to show. It is th
 work: masking (a later stage) needs fresh random numbers, and this is where they start.
 
 **Status.** Specified (`REQ-SEC-5` in `doc/specification.md`) before it was built. Built and tested in simulation
-against a behavioural noise model that has no entropy. The ring-oscillator source first ran on the board on
-7 December 2026, in a capture bench of its own (below). That gives **a first figure, not the required one**: two of
-the ten NIST SP 800-90B estimators, written here from the standard's text, put the raw bits at 0.77 to 0.92 bit per
-sample depending on the build. The NIST reference tool, which takes the lowest of all ten, has not been run, so the
-true figure can only be the same or lower.
+against a behavioural noise model that has no entropy. The ring-oscillator source ran on the board on 7 December 2026,
+in a capture bench of its own (below), and the NIST SP 800-90B reference tool puts its raw bits at **0.566 to 0.774
+bit of min-entropy per sample** over three builds, at the core's sampling rate. That meets the requirement's
+criterion. It is a figure for this source on one board in a bench, not yet for the source inside a core build.
 
 ## What Zkr guarantees, and what it leaves to software
 
@@ -115,11 +114,11 @@ that reason; a mutation of the decoder rule fails the proof). Spike has its own 
 the instruction stream and traps, not values. The polling tests are not run in lockstep because their loop counts
 differ from Spike's.
 
-## On the board (7 December 2026): first raw bits
+## On the board (7 December 2026): raw bits and their min-entropy
 
-All figures in this section are **board measurements** on one Nexys A7-100T, temperature neither controlled nor recorded,
-analysed by `fpga/entropy/host/analyse.py`. The entropy figures come from two of the ten SP 800-90B estimators as
-written in this repository, not from the NIST tool.
+All figures in this section are **board measurements** on one Nexys A7-100T, temperature neither controlled nor recorded.
+The first look below (`fpga/entropy/host/analyse.py`) uses two of the ten SP 800-90B estimators as written in this
+repository; the figures that count are the NIST reference tool's, in "The NIST tool" further down.
 
 **The bench.** `fpga/entropy/rtl/entropy_board.v` instantiates the core's own source, `rtl/periph/zkr_ro_source.v`,
 unchanged, at the core's board clock (50 MHz from the MMCM, `board_clk.v`). It keeps one sample every DIV clocks,
@@ -161,46 +160,72 @@ What the numbers say:
   later than that, no row or column passes the cutoff (for example build 0: highest count 612 against a cutoff of
   653), and no row equals the first. In the core this transient is covered twice over: the source samples every 64
   clocks, and the built-in self-test discards its first 1024 samples (65,536 clocks) before `seed` gives ES16.
-- **The health-test cutoffs are safe but loose.** They were set for an assumed 0.5 bit per sample. At the lowest
-  estimate measured (0.755, build 2) the SP 800-90B cutoffs at the same 2^-20 false-alarm rate would be 28 for the
-  repetition count and 682 of 1024 for the adaptive proportion, against the built 41 and 793. The built cutoffs
-  raise fewer false alarms and catch a failing source later. Tightening them needs the full estimator first.
-- **Folding works as intended on these figures.** The XOR of 4 samples (`FOLD` = 4) gives 0.985 or more on the same
-  two estimators. That is not an entropy gain to claim: if the raw bits hold less entropy than the estimators see,
-  folding hides it.
+- **Folding hides weakness from these two estimators.** The XOR of 4 samples (`FOLD` = 4) gives 0.985 or more on
+  them. That is not an entropy gain to claim: if the raw bits hold less entropy than the estimators see, folding
+  hides it. The NIST tool shows exactly that (below).
 
-**Why this is not yet the answer.** Two estimators detect bias and short-range dependence. They cannot see the
-long-range structure that the other eight (compression, the t-tuple and longest repeated substring tests, the
-predictors) look for. The rings could be locked to each other or to the supply, which would give a pattern those
-eight might catch. And no statistical test on the output can tell thermal jitter from a deterministic but
-complicated oscillation; only a model of the rings can. The data files (`fpga/entropy/logs/2026-12-07/build*/`) hold a
-DIV 64 capture and both restart captures per build, packed 8 samples per byte with the first sample in bit 0, so the
-NIST tool can be run on the same bits.
+### The NIST tool
+
+`fpga/entropy/host/run_nist.sh` runs the NIST SP 800-90B reference implementation (github.com/usnistgov/
+SP800-90B_EntropyAssessment, commit 87c104d, built locally) on the bits kept in `fpga/entropy/logs/2026-12-07/`:
+`ea_non_iid -a` on one DIV 64 capture of 2^20 samples per build, then `ea_restart` on the restart captures (the
+first 1000 rows and 1000 columns of each, as the tool expects) with that result as H_I. Its outputs are in
+`fpga/entropy/logs/2026-12-07/nist/`.
+
+| Build | MCV | Collision | Markov | Compression | t-Tuple | LRS | MultiMCW | Lag | MultiMMC | LZ78Y | Restart (DIV 64) | **Min-entropy** |
+|-------|-----|-----------|--------|-------------|---------|-----|----------|-----|----------|-------|------------------|-----------------|
+| 0 | 0.865 | 0.848 | 0.868 | **0.683** | 0.854 | 0.978 | 0.867 | 0.820 | 0.865 | 0.865 | passed, H_r 0.701, H_c 0.685 | **0.683** |
+| 1 | 0.926 | 0.893 | 0.930 | **0.775** | 0.907 | 0.946 | 0.931 | 0.995 | 0.926 | 0.926 | passed, H_r 0.794, H_c 0.774 | **0.774** |
+| 2 | 0.770 | 0.756 | 0.772 | **0.567** | 0.756 | 0.955 | 0.772 | 0.957 | 0.770 | 0.770 | passed, H_r 0.566, H_c 0.566 | **0.566** |
+
+Bits of min-entropy per raw sample (1-bit samples). The minimum is the figure SP 800-90B reports, here the
+compression estimate in every build, then lowered slightly by the restart test in builds 1 and 2. At DIV 1 the
+restart sanity check fails in all three builds, as the first look found.
+
+What follows from the tool's figures:
+- **The source meets the health tests' assumption, with a thin margin in one build.** The cutoffs (41 and 793 of
+  1024) were set for 0.5 bit per sample, and every build measured above it; build 2 by 0.066 bit. At 0.566 the
+  cutoffs at the same 2^-20 false-alarm rate would be 37 and 763, so the built ones stay valid and catch a failing
+  source a little later than they could. They stay at 0.5: a different build can land lower than build 2, and a
+  cutoff set too tight raises false alarms on a healthy source.
+- **`FOLD` need not rise.** Each ES16 value draws on 64 raw samples, so at the lowest figure it rests on about 36 bits
+  of min-entropy (64 x 0.566) for 16 output bits. Software must still condition the values before use.
+- **Folded bits.** The tool on the folded stream (4 to 1, so 262,144 samples, below the 1,000,000 the standard asks
+  for, so indicative only) gives 0.867, 0.818 and 0.799: well below the 0.985 the two estimators showed.
+- **The tool finds nothing beyond the bias.** As a control, the same tool was run on 2^20 independent bits from a
+  software generator with each build's ones fraction (0.548, 0.525, 0.585; `run_nist.sh` makes them): it gives
+  0.691, 0.771 and 0.567, within 0.01 of the board's figures, and the compression estimate is the lowest there too.
+  Even unbiased independent bits get only 0.878 from it, so the estimate is conservative for 1-bit samples. The
+  shortfall from 1 bit is the build's bias plus that conservatism; the estimators see no locking or other structure
+  in the rings' output.
+
+**What a statistical test cannot show.** No test on the output can tell thermal jitter from a deterministic but
+complicated oscillation; only a model of the rings can. The figures above bound what a predictor of these kinds
+could do, not what an attacker with a model of the rings could do. The data files hold a DIV 64 capture and both
+restart captures per build, packed 8 samples per byte with the first sample in bit 0.
 
 **Not covered by this run.** The source inside a core build (its placement differs again), the core running beside it,
 temperature, a disturbed supply, and more than one board.
 
 ## What the board measurement will need
 
-Step 1 and part of steps 2, 3 and 5 are done (above). Still to do:
+Steps 2 and 5 are done (above), and steps 1, 3 and 4 in part. Still to do:
 1. Done in a separate bench rather than a debug path in the core: raw samples (before folding and before the health
    tests) over the UART, 2^20 per capture, the divider as a variable. A core build with ``define BRV32P_ENTROPY_RO``
    has not been measured.
-2. Done for two of the ten so far (most common value and Markov, written here). Still to run: the NIST reference
-   tool, all ten estimators: the NIST SP 800-90B min-entropy estimators (most common value,
-   collision, Markov, compression, and the rest; the reported min-entropy is the smallest), run on the raw bits and on the folded
-   bits, reported per bit with the confidence caveats of the tests.
-3. Repeats: several builds (the placement changes the answer), temperatures if possible, with the core idle and with
+2. Done: the NIST reference tool, all ten non-IID estimators and the restart test, on the raw bits of three builds
+   (the folded bits indicative only, too few samples).
+3. Three builds done. Still to do: more builds (the placement changes the answer), temperatures if possible, with the core idle and with
    it busy, to see supply coupling; a run with the board's supply deliberately disturbed (for example a switching
    load) to see whether the bits follow it. Say plainly if the rings lock or follow the supply.
-4. Replace the assumed 0.5 bit per sample in the health-test cutoffs with the measured figure (with a margin), and
-   decide whether `FOLD` must rise.
+4. Decided for now: the cutoffs keep 0.5 bit per sample, below every measured figure, and `FOLD` stays 4. To revisit
+   with a core build's figure.
 5. The report states min-entropy per raw bit as measured, with N bits and the estimator list; a result that fails the
    estimators is a result, not a reason to quote the model.
 
 ## What this does not cover
 
-No entropy claim beyond the two-estimator figures above until the NIST tool has run. No conditioner or random bit generator in hardware or software yet: the
+No entropy claim beyond the measured figures above, which hold for these builds on this board. No conditioner or random bit generator in hardware or software yet: the
 masked ML-KEM stage will need a small generator seeded from `seed`. No protection against an attacker who controls
 the supply or the clock, no physical-attack analysis of the source, no `mseccfg`, and no fault injection other than
 the stuck-source test.
