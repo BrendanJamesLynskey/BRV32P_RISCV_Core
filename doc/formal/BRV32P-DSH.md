@@ -1,8 +1,8 @@
 ---
 title: BRV32P Datasheet
 docnum: BRV32P-DSH
-revision: 1.0
-date: 2026-12-03
+revision: 1.1
+date: 2026-12-08
 status: Released
 abstract: BRV32P is a 32-bit RISC-V soft core (RV32IMACB, Machine mode) with a five-stage in-order pipeline, branch prediction, an 8 KB instruction cache and a 2 KB data cache, an AXI4-Lite fabric and a small peripheral set. It implements the ratified B extension (Zba, Zbb, Zbs), Zcb and Zicond, and adds the ratified scalar-cryptography extensions (Zbkb, Zbkc, Zbkx, Zknh, Zkne, Zknd), a Zkr entropy source, and its own Xbrvdsp extension for signal processing, finite fields and ML-KEM arithmetic. This datasheet gives the features, interfaces, parameters, memory map, performance, FPGA and ASIC implementation results, security features, software support, verification status and known limitations. Every number names its source document and whether it was measured on the board, came from simulation or is a tool estimate.
 ---
@@ -32,7 +32,7 @@ abstract: BRV32P is a 32-bit RISC-V soft core (RV32IMACB, Machine mode) with a f
 <table style="font-size:8.4pt;">
 <colgroup><col style="width:23%"><col style="width:43%"><col style="width:7%"><col style="width:27%"></colgroup>
 <thead><tr><th>Key figure</th><th>Value</th><th>Type</th><th>Source</th></tr></thead><tbody>
-<tr><td>Clock on the board</td><td>50 MHz, fixed; every board build meets timing, setup slack +0.220 to +1.685 ns</td><td>Board, Tool</td><td><code>doc/board_bringup.md</code>, <code>doc/specification.md</code></td></tr>
+<tr><td>Clock on the board</td><td>50 MHz, fixed; every board build meets timing with at least +0.907 ns of setup slack (5 Dec 2026)</td><td>Board, Tool</td><td><code>doc/board_bringup.md</code>, <code>doc/specification.md</code></td></tr>
 <tr><td>FPGA, out of context</td><td>Fmax 72.7 MHz (WNS −3.75 ns, 6 Dec 2026, after three steps: the forwarding selects and the write-back value registered a cycle early, then the target matches prepared in ID; +7.1 MHz in all, the last step at the edge of the noise; one run each, a tool estimate), 65.6 MHz before them (WNS −5.24 ns, 5 Dec 2026, after the read-only CSR fix: a tie inside the noise) and before that 66.1 MHz (a characteristic; 66.0 MHz without Zcb and Zicond; 57.2 to 60.0 MHz in the builds before the counters were counted one cycle late, the same loop, whose counter end was then a 64-bit clock enable); 15,684 LUTs, 10,954 FFs, 17 DSP48, with the B extension, Zcb and Zicond and the counters counted one cycle late</td><td>Tool</td><td><code>doc/fmax_study.md</code></td></tr>
 <tr><td>CoreMark/MHz, Embench-IoT</td><td>CoreMark 2.66 per MHz (<code>-O2</code>), 3.01 (<code>-O3 -funroll-loops</code>); Embench-IoT speed 0.78 per MHz, size 1.20 (8 KB I-cache, call and return prediction); with the B extension in the compiler's flags 2.74 and 3.13, Embench 0.81; with Zcb and Zicond added 2.76 and 3.09, Embench 0.81</td><td>Sim</td><td><code>doc/industry_benchmarks.md</code></td></tr>
 <tr><td>ASIC, routed</td><td>sky130 88.7 MHz, 0.711 mm²; ASAP7 781 MHz, 0.0111 mm² (2 KB I-cache build; the 8 KB default has not been through the flow)</td><td>Tool</td><td><code>doc/asic_estimate.md</code></td></tr>
@@ -96,7 +96,7 @@ design source. **Formal**: a proof.
 | Zihpm | Supported | `mhpmcounter3`–`16` (64-bit), `mhpmevent3`–`16`, `mcountinhibit`; 15 events | `doc/performance_counters.md` |
 | Zkn: Zbkb, Zbkc, Zbkx, Zknh, Zkne, Zknd | Supported | Bit manipulation for crypto, carry-less multiply, crossbar permutes; SHA-256/512 sigma functions; AES encrypt and decrypt rounds | `doc/crypto_extensions.md` |
 | Zkt | Supported (measured) | AES on Zkne takes the same cycles for two keys and plaintexts; the listed instructions have no data-dependent stall | `doc/crypto_extensions.md` |
-| Zkr | Partial | `seed` CSR (0x015) with BIST, WAIT, ES16 and DEAD and hardware health tests; simulated only; ring-oscillator source not yet run on a board; no `mseccfg` | `doc/entropy_source.md` |
+| Zkr | Partial | `seed` CSR (0x015) with BIST, WAIT, ES16 and DEAD and hardware health tests; simulated; the ring-oscillator source ran on the board in a capture bench of its own (7 Dec 2026, min-entropy 0.566 to 0.774 bit per raw sample, SP 800-90B tool; REQ-SEC-5 Met), not yet inside a core build; no `mseccfg` | `doc/entropy_source.md` |
 | B: Zba, Zbb, Zbs | Supported | The 29 RV32 instructions, on the Zbkb logic; `misa` bit 1 set | `doc/b_extension.md` |
 | Zcb, Zicond | Supported | Zcb's eleven RV32 instructions (16-bit byte and halfword accesses, extensions, `c.not`, `c.mul`; not `c.zext.w`) and `czero.eqz`, `czero.nez` | `doc/zcb_zicond.md` |
 | Zks, F, D, V | Not supported | No floating point or vector unit | `README.md`, features |
@@ -428,7 +428,7 @@ runs above (within 0.5%) rather than the faster benchmark table. Its reference-C
 | Item | Value | Type | Source |
 |---|---|---|---|
 | Tool, part | Vivado 2025.2, xc7a100tcsg324-1 | — | `README.md`, FPGA results |
-| Board clock | 50 MHz, fixed (REQ-FPGA-2, met): every board build meets timing, setup slack +0.220 ns (soak with the dashboard) to +1.685 ns (bring-up); with Zcb, Zicond, the B extension, the 8 KB I-cache and call and return prediction the board-top build has +1.464 ns and the soak build +1.351 ns with the counters counted one cycle late, above the +0.5 ns of REQ-FPGA-5 (+1.960 and +1.079 ns without Zcb and Zicond; +1.110 and +0.263 ns without the late count; +1.540 and +0.672 ns before both), the other builds not yet rebuilt | Tool | `doc/specification.md`, `doc/board_bringup.md` |
+| Board clock | 50 MHz, fixed (REQ-FPGA-2, met): every board build meets timing with at least +0.907 ns of setup slack, above the +0.5 ns of REQ-FPGA-5 (5 Dec 2026, main f6206cd, one Vivado run per build): board top +1.238 ns, soak +1.397 ns, STFT +1.885 ns, STFT with the test harness +1.620 ns, dashboard with the test harness +1.937 ns, ML-KEM +1.238 ns, secure boot +0.907 ns | Tool | `doc/specification.md`, `doc/board_bringup.md` |
 | Fmax, out of context (a characteristic) | 72.7 MHz (WNS −3.75 ns, 6 Dec 2026, after three steps: the forwarding selects and the write-back value registered a cycle early, then the target matches prepared in ID; +7.1 MHz in all, the last step at the edge of the noise; one run each, a tool estimate), 65.6 MHz before them (WNS −5.24 ns, 5 Dec 2026, after the read-only CSR fix: a tie inside the noise) and before that 66.1 MHz (WNS −5.13 ns at a 10 ns constraint, with Zcb and Zicond on the counters counted one cycle late, 4 Dec 2026; 66.0 MHz (WNS −5.16 ns) without Zcb and Zicond, 3 Dec 2026; 58.2 MHz (WNS −7.20 ns) with the B extension before the late count; main re-run in the same session: 57.7 MHz; 8 KB I-cache and call and return prediction; 60.0 MHz before the B extension, 57.2 MHz before call and return prediction and 58.7 MHz with the 2 KB I-cache, the same path, inside the ±1.5 MHz run-to-run noise) | Tool | `README.md`, `doc/fmax_study.md` |
 | LUTs | 15,684 of 63,400 (24.7%) | Tool | `doc/fmax_study.md` |
 | Registers | 10,954 of 126,800 (8.6%) | Tool | `doc/fmax_study.md` |
@@ -492,7 +492,7 @@ sky130 and ASAP7 at its typical corner.
 | Masked Decaps | Secret shares through the products and inverse NTT, masked decode and compare; cost +29.4% (reference C, 2,222,757 cycles) and +34.7% (Xbrvdsp, 1,878,826); zero cycle spread | Sim | `doc/masked_mlkem.md` |
 | Leakage (TVLA) | In a Hamming-distance model of the RTL: the first masked build failed (largest \|t\| 18.8 and 199.3); after separating the shares in the pipeline it passes (3.9 and 3.5 against 4.5); unmasked and broken-mask builds fail; second order fails as expected (31.5) | Sim | `doc/leakage_assessment.md` |
 | Secure boot | ROM hashes the image with Zknh; the fuse block compares in hardware; the fetch gate blocks code outside the ROM until BOOTED. Board: genuine image booted, one-bit-flipped image refused; fuse block and gate properties proved with sby | Board, Sim | `doc/secure_boot.md` |
-| Zkr entropy | `seed` CSR with BIST, WAIT, ES16, DEAD; repetition-count and adaptive-proportion tests take a failed source to DEAD until reset; DEAD sticky and the access rules proved unbounded | Sim | `doc/entropy_source.md` |
+| Zkr entropy | `seed` CSR with BIST, WAIT, ES16, DEAD; repetition-count and adaptive-proportion tests take a failed source to DEAD until reset; DEAD sticky and the access rules proved unbounded; raw bits from the board measured with the SP 800-90B tool (0.566 to 0.774 bit per raw sample, 7 Dec 2026) | Sim; board measurement | `doc/entropy_source.md` |
 
 What these do not cover, stated plainly:
 
@@ -502,7 +502,7 @@ What these do not cover, stated plainly:
   has been taken. Keccak is not masked, and the message is recombined before the hashes.
 - Secure boot compares a digest, not a signature; there is no rollback protection, and the "fuse" is a build-time
   parameter, not one-time-programmable memory.
-- The Zkr ring-oscillator source has not run on a board, so no min-entropy figure exists. The ML-KEM board demo takes
+- The Zkr ring-oscillator source has a min-entropy figure from the board (0.566 to 0.774 bit per raw sample, three builds, 7 Dec 2026), measured in a capture bench of its own, not inside a core build, at one temperature and with a clean supply. The ML-KEM board demo takes
   its seeds from the host.
 
 ## Software support
@@ -513,7 +513,7 @@ What these do not cover, stated plainly:
 | Spike | Reference for lockstep, run with `--priv=m`; an Xbrvdsp model (`tools/spike_xbrvdsp/`) and a patch that keeps a single hart's LR reservation (`tools/spike_patches/`) | `README.md` |
 | QEMU | A machine model of the SoC (`-M brv32p`) in the separate repository QEMU_BRV32P; one FreeRTOS ELF gives the same result on QEMU and on the RTL (cycle counts are not compared) | `doc/rtos.md` |
 | FreeRTOS | Kernel V11.3.3 unmodified, machine-mode RISC-V port, tick from the SoC timer, DSP state saved in the context; context switch 368 cycles (268 without the DSP state), simulation; not yet run on the board | `doc/rtos.md` |
-| Linux | Boots to a shell on a Linux-capable variant of the QEMU model (stage 1); does not boot on the RTL, which has no MMU (REQ-SW-4 Pending) | `README.md`, `doc/specification.md` |
+| Linux | Boots to a shell on a Linux-capable variant of the QEMU model (stage 1); has not booted on the RTL, which has no MMU and needs none for nommu Linux; no nommu kernel has been built for the core (REQ-SW-4 Pending) | `README.md`, `doc/specification.md` |
 | Bare metal | Benchmarks, firmware and board programs in C and assembly; the board loads programs over JTAG or a UART loader | `doc/board_bringup.md`, `doc/board_soak.md` |
 
 ## Verification summary
@@ -527,7 +527,7 @@ The verification plan and its status are in **BRV32P-VP**; this is the short for
 | riscv-formal | 115 of 115 checks pass to depth 12–28; multiply and divide are stand-ins | Formal | `doc/specification.md`, REQ-ISA-4 |
 | AXI and D-cache proofs | Fabric unbounded; D-cache one tracked word to a bounded depth | Formal | `doc/verification/01-formal.md` |
 | Random programs | 40 seeds on every pull request, more nightly | Sim | `doc/verification/02-random-and-coverage.md` |
-| Unit and pyuvm benches | All pass; 376 of 376 coverage bins; 211 of 218 seeded faults killed | Sim | `doc/verification/03-cocotb-pyuvm.md` |
+| Unit and pyuvm benches | All pass; 376 of 376 coverage bins; 255 of 262 seeded faults killed | Sim | `doc/verification/03-cocotb-pyuvm.md` |
 | UVM 1.2 bench (xsim) | 56 of 56 runs; 72,086 instructions match Spike; 1,164 interrupts checked | Sim | `doc/verification/04-uvm.md` |
 | Board soak | 431,759 random programs against Spike, 21.7 billion instructions, 19.5 million interrupts; 0 mismatches outside a documented Spike reservation artefact | Board | `doc/board_soak.md` |
 
@@ -564,9 +564,9 @@ and fixed"); notable ones are in the Errata section below.
 | E7 | STFT demo: 74–75% CPU on the board against the 60% budget (`doc/stft_demo.md`, R5) | Not met | A real-input FFT, one interleaved twiddle table (`doc/stft_demo.md`) |
 | E8 | riscv-formal bounded at depth 12–28; SC.W has no formal spec; no I-cache proof | Partly met | `doc/verification/01-formal.md` |
 | E9 | The directed-test mutant claim is reproducible: 11 of 11 seeded RTL faults killed, run nightly (REQ-VER-4) | Met | — |
-| E10 | Zkr ring-oscillator source not run on a board; no min-entropy figure | Partly met | SP 800-90B estimators on board data |
+| E10 | Zkr ring-oscillator source run on the board (7 Dec 2026): min-entropy 0.566, 0.683 and 0.774 bit per raw sample over three builds (NIST SP 800-90B tool, board measurement), above the 0.5 bit the health tests assume; measured in a capture bench of its own (REQ-SEC-5) | Met | The source inside a core build, other temperatures and a disturbed supply |
 | E11 | Board power is a tool estimate only (REQ-FPGA-3) | Partly met | A board measurement |
-| E12 | Linux on the RTL (REQ-SW-4) | Pending | Needs an MMU |
+| E12 | Linux without an MMU (nommu) on the RTL (REQ-SW-4) | Pending | A nommu kernel configuration, firmware to start it, and the UART and timer drivers |
 
 #### Potential future improvements
 
@@ -577,7 +577,7 @@ In the order planned, each chosen by what it is measured to gain and kept within
    build (`doc/lattice_crypto.md`, an estimate).
 3. Memory protection and User mode (PMP or ePMP), the standard `mtime` timer and interrupt controller.
 4. A RISC-V Debug Module (GDB, OpenOCD) and RISC-V Efficient Trace over the board's Ethernet.
-5. Security evidence to standard methods: 100,000-trace leakage tests, SP 800-90B on board samples, simulated fault
+5. Security evidence to standard methods: 100,000-trace leakage tests, the SP 800-90B result for the source inside a core build (the board bench gave 0.566 to 0.774 bit per sample), simulated fault
    injection on the secure-boot and Decaps compares.
 6. Linux in stages, and a measured comparison with a vendor soft core.
 
@@ -693,3 +693,4 @@ The board build and loading procedure are in `doc/board_bringup.md`; the ten-min
 | Revision | Date | Author | Description |
 |---|---|---|---|
 | 1.0 | 2026-12-03 | Brendan Lynskey | First issue of the formal document set |
+| 1.1 | 2026-12-08 | Brendan Lynskey | Brought in line with the specification (RS 1.5). Changes since 1.0 that had no revision row: the B extension, Zcb and Zicond and `misa` 0x4080_1107; call and return prediction; the 8 KB instruction cache and the figures measured with it; Fmax and timing margins after the Fmax steps (REQ-FPGA-5 Met); the board runs of CoreMark and Embench-IoT (REQ-PERF-1 Met); the GPIO interrupt test (REQ-INT-4); the board min-entropy of the Zkr source (E10, REQ-SEC-5 Met); REQ-SW-4 worded as nommu Linux; the timer's status clear no longer loses a same-clock match |

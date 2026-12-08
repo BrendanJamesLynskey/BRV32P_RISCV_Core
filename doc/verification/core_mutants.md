@@ -23,7 +23,7 @@ survivor. The nightly workflow runs it (`.github/workflows/nightly-verif.yml`, j
 | `hw_loop_never_back` | a hardware loop never branches back: its body runs once | killed | `directed/dsp_loop`, `directed/dsp_ras_loop` |
 | `gpio_no_edge` | a GPIO input edge never sets its interrupt status | killed | `directed/gpio_irq` |
 
-The unit benches have their own mutation check, 218 faults in nine blocks (REQ-VER-7,
+The unit benches have their own mutation check, 262 faults in twelve blocks (REQ-VER-7,
 [03-cocotb-pyuvm.md](03-cocotb-pyuvm.md)); the mutants here are for the directed tests, at the level of the whole core.
 Per-extension mutant results recorded before this list was committed are in `doc/a_extension.md` (11 of 11) and the
 extension pages.

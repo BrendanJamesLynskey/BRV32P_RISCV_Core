@@ -263,8 +263,8 @@ add("timer", "tick_while_disabled", T, "assign tick = enable && (pre_cnt == pres
 add("timer", "compare_strict", T, "if (count >= compare) begin", "if (count > compare) begin", "the match comes one tick late (strictly greater)")
 add("timer", "always_reload", T, "count <= auto_reload ? 32'b0 : count;", "count <= 32'b0;", "the count reloads without the auto-reload bit")
 add("timer", "never_reload", T, "count <= auto_reload ? 32'b0 : count;", "count <= count;", "auto-reload does not reload")
-add("timer", "clear_is_set", T, "3'd4: match_flag <= match_flag & ~wdata[0];", "3'd4: match_flag <= match_flag | wdata[0];", "writing 1 to the status register sets the flag instead of clearing it")
-add("timer", "clear_by_any_write", T, "3'd4: match_flag <= match_flag & ~wdata[0];", "3'd4: match_flag <= 1'b0;", "writing 0 to the status register also clears the flag")
+add("timer", "clear_is_set", T, "3'd4: match_flag <= (match_flag & ~wdata[0]) | (tick & (count >= compare));", "3'd4: match_flag <= match_flag | wdata[0];", "writing 1 to the status register sets the flag instead of clearing it")
+add("timer", "clear_by_any_write", T, "3'd4: match_flag <= (match_flag & ~wdata[0]) | (tick & (count >= compare));", "3'd4: match_flag <= 1'b0;", "writing 0 to the status register also clears the flag")
 add("timer", "compare_reset_zero", T, "compare     <= 32'hFFFF_FFFF;", "compare     <= 32'h0;", "the compare register resets to 0, not all ones")
 add("timer", "prescaler_off_by_one", T, "if (pre_cnt >= prescaler)", "if (pre_cnt > prescaler)", "the prescaler counts one tick too many (and never wraps when lowered)")
 add("timer", "count_write_ignored", T, "3'd3: count     <= wdata;", "3'd3: ;", "the count register cannot be written")
@@ -274,6 +274,7 @@ add("timer", "read_count_is_compare", T, "3'd3: rdata = count;", "3'd3: rdata = 
 add("timer", "read_without_rd_en", T, "    if (rd_en) begin\n      case (addr[4:2])", "    if (1'b1) begin\n      case (addr[4:2])", "the register file drives rdata without a read")
 add("timer", "unused_reads_count", T, "default: rdata = 32'b0;", "default: rdata = count;", "an unused address reads the count")
 add("timer", "write_decode_alias", T, "case (addr[4:2])", "case ({1'b0, addr[3:2]})", "a write to the status register (0x10) lands on the control register (0x00)")
+add("timer", "clear_loses_match", T, "3'd4: match_flag <= (match_flag & ~wdata[0]) | (tick & (count >= compare));", "3'd4: match_flag <= match_flag & ~wdata[0];", "a clear in the same clock as a new match loses the match (the old ordering)")
 add("timer", "match_not_sticky", T, "match_flag <= 1'b1;", "match_flag <= enable & ~match_flag;", "the flag toggles on each match instead of staying set")
 
 U = "periph/uart.v"

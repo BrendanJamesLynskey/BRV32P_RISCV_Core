@@ -9,11 +9,11 @@ environment is written in SystemVerilog UVM in stage V4, so the two can be read 
 
 ```bash
 python3 -m venv v && v/bin/pip install cocotb==2.0.1 pyuvm==5.0.0 "hypothesis>=6.100,<7" pytest   # once
-v/bin/python tests/units/run_units.py              # nine unit benches, about three minutes
+v/bin/python tests/units/run_units.py              # twelve unit benches, about three minutes
 v/bin/python tests/units/run_units.py alu rvc      # some of them
 v/bin/python tests/pyuvm/run_dcache.py             # the D-cache environment, 4-set cache (frequent evictions)
 v/bin/python tests/pyuvm/run_dcache.py --sets 64   # the shipped size
-v/bin/python tests/units/mutate.py -j 3            # the mutation check, 112 seeded faults, about nine minutes
+v/bin/python tests/units/mutate.py -j 3            # the mutation check, 262 seeded faults, about 45 minutes
 ```
 
 Put Icarus from the system on the `PATH`, not the one in oss-cad-suite (the runners strip it).
@@ -56,7 +56,7 @@ path and was not made for a test's sake.
 
 ### What the benches found
 
-The GPIO bench, added on 6 Dec 2026, found one: clearing a pin's interrupt status in the same clock as another pin's edge lost the edge (fixed; its mutant `clear_drops_edge` is the old RTL). Before it, no bench found a wrong result in the RTL: the eight units matched their models on every vector, and the V1 and V2 bugs
+The GPIO bench, added on 6 Dec 2026, found one: clearing a pin's interrupt status in the same clock as another pin's edge lost the edge (fixed; its mutant `clear_drops_edge` is the old RTL). The timer bench found the same race (8 Dec 2026): clearing the match flag in the clock in which the count reaches the compare value lost the match; it is fixed in `rtl/periph/timer.v` and its mutant `clear_loses_match` is the old RTL. Before the GPIO bench, no bench found a wrong result in the RTL: the eight units matched their models on every vector, and the V1 and V2 bugs
 (the `mret` and CSR write ordering, the AXI VALID rule) are fixed. Two differences from the specification were
 found; both are now **fixed** (PR #58, bugs 4 and 5 in the top-level README), and the benches check the fixed
 behaviour:
@@ -187,7 +187,7 @@ the shipped 64 sets passes with the same coverage.
 ## 4. Mutation testing
 
 A bench that passes proves less than it seems. `tests/units/mutate.py` copies an RTL file, applies one seeded fault
-from `tests/units/mutants.py` (218 of them: a sign dropped, two bits swapped, a guard removed, a priority
+from `tests/units/mutants.py` (262 of them: a sign dropped, two bits swapped, a guard removed, a priority
 reversed, a constant changed), runs the unit's bench on the copy and records whether it failed: killed, or
 survived. The RTL in `rtl/` is never touched, and the unmutated RTL must pass first.
 
@@ -199,12 +199,15 @@ survived. The RTL in `rtl/` is never touched, and the unmutated RTL must pass fi
 | hazard | 16 | 16 | 0 | 0 | 100% |
 | decoder | 35 | 35 | 0 | 0 | 100% |
 | rvc | 26 | 26 | 0 | 0 | 100% |
-| csr | 43 | 42 | 1 | 0 | 98% |
+| csr | 44 | 43 | 1 | 0 | 98% |
 | bp | 17 | 17 | 0 | 0 | 100% |
 | dcache | 15 | 12 | 3 | 0 | 80% |
-| all | 218 | 211 | 7 | 0 | 97% |
+| gpio | 8 | 8 | 0 | 0 | 100% |
+| timer | 17 | 17 | 0 | 0 | 100% |
+| uart | 18 | 18 | 0 | 0 | 100% |
+| all | 262 | 255 | 7 | 0 | 97% |
 
-211 of 218 killed (97%), 0 invalid (4 Dec 2026, with the B extension, Zcb and Zicond, and the counters counted one cycle late: 20 Zcb and Zicond mutants and 18 CSR mutants for the pending bit, the carry and the read path; then 5 CSR mutants and 1 decoder mutant for the read-only forms that no longer write, of which one CSR mutant survives as an equivalent fault: a read of `mstatus` beside an `mret` takes the stored MPIE either way). Log: `tests/units/logs/mutation.md`, `mutation.json`.
+255 of 262 killed (97%), 0 invalid (recomputed by running `mutate.py` on 8 Dec 2026, after the timer's and the UART's 34 faults, the GPIO's 8 and the timer's same-clock fault `clear_loses_match`; the 4 Dec 2026 run was 211 of 218, with with the B extension, Zcb and Zicond, and the counters counted one cycle late: 20 Zcb and Zicond mutants and 18 CSR mutants for the pending bit, the carry and the read path; then 5 CSR mutants and 1 decoder mutant for the read-only forms that no longer write, of which one CSR mutant survives as an equivalent fault: a read of `mstatus` beside an `mret` takes the stored MPIE either way). Log: `tests/units/logs/mutation.md`, `mutation.json`.
 
 **The B extension (unit `zb`, the Zba, Zbb and Zbs instructions of `zk_unit.v`; 35 mutants, 9 more in the decoder and 1 in the CSR file).** The bench
 (`test_zb.py`) drives all 29 instructions against `refmodels.zb`, a Python model written from the bit-manipulation specification,
