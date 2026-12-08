@@ -1,7 +1,7 @@
 ---
 title: BRV32P Datasheet
 docnum: BRV32P-DSH
-revision: 1.2
+revision: 1.3
 date: 2026-12-08
 status: Released
 abstract: BRV32P is a 32-bit RISC-V soft core (RV32IMACB, Machine mode) with a five-stage in-order pipeline, branch prediction, an 8 KB instruction cache and a 2 KB data cache, an AXI4-Lite fabric and a small peripheral set. It implements the ratified B extension (Zba, Zbb, Zbs), Zcb and Zicond, and adds the ratified scalar-cryptography extensions (Zbkb, Zbkc, Zbkx, Zknh, Zkne, Zknd), a Zkr entropy source, and its own Xbrvdsp extension for signal processing, finite fields and ML-KEM arithmetic. This datasheet gives the features, interfaces, parameters, memory map, performance, FPGA and ASIC implementation results, security features, software support, verification status and known limitations. Every number names its source document and whether it was measured on the board, came from simulation or is a tool estimate.
@@ -461,7 +461,7 @@ routed layout. **Every figure in this table is a tool estimate** (`doc/asic_esti
 | Item | sky130 (130 nm) | ASAP7 (7 nm, predictive) | Type |
 |---|---|---|---|
 | Corner | TT, 25 °C, 1.80 V | FF (the flow's default) | — |
-| Standard-cell area | 0.711 mm² (76,295 cells), about 190 kGE | 0.0111 mm² (89,880 cells) | Tool estimate |
+| Standard-cell area | 0.711 mm² (76,295 cells), about 190 kGE | 0.0111 mm² (89,880 cells), about 127 kGE | Tool estimate |
 | Flip-flops | 8,373 | 8,373 | Tool estimate |
 | Constraint, worst slack | 10 ns, −1.28 ns | 1,000 ps, −280 ps | Tool estimate |
 | Clock reached | 88.7 MHz | 781 MHz | Tool estimate |
@@ -695,3 +695,4 @@ The board build and loading procedure are in `doc/board_bringup.md`; the ten-min
 | 1.0 | 2026-12-03 | Brendan Lynskey | First issue of the formal document set |
 | 1.1 | 2026-12-08 | Brendan Lynskey | Brought in line with the specification (RS 1.5). Changes since 1.0 that had no revision row: the B extension, Zcb and Zicond and `misa` 0x4080_1107; call and return prediction; the 8 KB instruction cache and the figures measured with it; Fmax and timing margins after the Fmax steps (REQ-FPGA-5 Met); the board runs of CoreMark and Embench-IoT (REQ-PERF-1 Met); the GPIO interrupt test (REQ-INT-4); the board min-entropy of the Zkr source (E10, REQ-SEC-5 Met); REQ-SW-4 worded as nommu Linux; the timer's status clear no longer loses a same-clock match |
 | 1.2 | 2026-12-08 | Brendan Lynskey | Verification table: 451 of 451 coverage bins (was 376, before the GPIO, timer and UART benches were added; RS 1.7). |
+| 1.3 | 2026-12-08 | The ASAP7 standard-cell area is stated in kGE (about 127 kGE, tool estimate); REQ-ASIC-2 is Met (RS 1.8). |

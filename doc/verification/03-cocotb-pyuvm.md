@@ -275,6 +275,10 @@ test counts, coverage bins, mutants killed, seeds passed) to the branch `nightly
 turns it into the table and chart in the site's Verification section. The history starts with the first local run;
 the first scheduled run extends it.
 
+The push and pull-request workflow `units.yml` also runs `tests/regress/check_bins.py` on the fresh coverage JSON: it fails if any
+declared bin is unhit, or if the sum (451, with the D-cache counted once) differs from the `unitbins` fact in `site/build.py`
+that the documents quote, so the figure cannot go stale again.
+
 ## 7. Exercises
 
 Stubs are in `exercises/`, answers on the `solutions/V3` branch. `pytest exercises/<name>` fails until you finish;

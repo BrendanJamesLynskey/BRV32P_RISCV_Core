@@ -1,7 +1,7 @@
 ---
 title: BRV32P Design Specification
 docnum: BRV32P-DS
-revision: 1.1
+revision: 1.2
 date: 2026-12-08
 status: Released
 abstract: The micro-architecture specification of the BRV32P core and SoC: a five-stage in-order RV32IMAC pipeline with the ratified scalar-cryptography extensions and the custom Xbrvdsp extension (multiply-accumulate, address generators, hardware loop, GF(2⁸) and ML-KEM mod-q arithmetic), two-way instruction and data caches, an AXI4-Lite fabric, SRAM, peripherals, a secure-boot fuse block, a Zkr entropy source and an in-FPGA test harness. It describes every block's function, interface, latency and the reasons for its design, with the hazard rules, memory map, register maps, encodings and CSR map, so that an engineer new to the design can understand and modify it.
@@ -13,6 +13,7 @@ abstract: The micro-architecture specification of the BRV32P core and SoC: a fiv
 |---|---|---|---|
 | 1.0 | 2026-12-03 | Brendan Lynskey | First issue of the formal document set |
 | 1.1 | 2026-12-08 | Brendan Lynskey | Brought in line with the specification (RS 1.5). Changes since 1.0 that had no revision row: the B extension, Zcb and Zicond, and `misa` 0x4080_1107; call and return prediction (BTB trained on jumps, return-address stack); the 8 KB instruction cache; unimplemented CSRs and writes to read-only CSRs trap, WFI is a no-op; Fmax and timing margins after the Fmax steps; the interrupt latency (REQ-INT-6: 2 cycles warm, bound 60, RTL simulation); the board min-entropy of the Zkr source (REQ-SEC-5 Met); REQ-SW-4 worded as nommu Linux; the timer's status clear no longer loses a same-clock match |
+| 1.2 | 2026-12-08 | The ASAP7 area is stated in kGE (about 127 kGE, tool estimate) and REQ-ASIC-2 is Met (RS 1.8). |
 
 This document is built from `doc/formal/BRV32P-DS.md` by `tools/docs/build_docs.py`. Tables marked as copied are
 inserted at build time from the extension documents named beside them, so the encodings here cannot drift from
@@ -928,14 +929,14 @@ extrapolations (cycles measured in simulation with the 2 KB I-cache, the configu
 | Constraint (measurement set-up) | 10 ns | 1,000 ps |
 | Worst slack, routed | −1.28 ns | −280 ps |
 | Clock reached, routed | **88.7 MHz** | **781 MHz** |
-| Standard-cell area | 0.711 mm² (about 190 kGE) | 0.0111 mm² (kGE not yet reported) |
+| Standard-cell area | 0.711 mm² (about 190 kGE) | 0.0111 mm² (about 127 kGE) |
 | Worst family, routed | `mem_result_wb` (the mod-q finish) | `mem_result_wb` |
 | Flip-flops | 8,373 | 8,373 |
 | Energy per ML-KEM polynomial product, reference C | 99.4 µJ | 3.42 µJ |
 | Energy per product, `mq_unit` kernels | 14.4 µJ (6.9× less) | 0.51 µJ (6.7× less) |
 | CoreMark at that clock (extrapolation: 2.53 per MHz, simulation, 2 KB I-cache build) | about 224 | about 1,976 |
 | ML-KEM-512 Decaps at that clock (extrapolation: 800,126 cycles, simulation, 2 KB I-cache build) | about 9.0 ms | about 1.02 ms |
-| REQ-ASIC-2 (clock, area and benchmarks per kit) | Partly met: clock, area and extrapolated benchmarks reported | Partly met: as sky130, area in mm² only |
+| REQ-ASIC-2 (clock, area and benchmarks per kit) | Met: clock, area (mm² and kGE) and extrapolated benchmarks reported | Met: as sky130 |
 
 The energy per product comes from switching activity recorded in simulation (98.3% of the flip-flops annotated in the
 first build) and the cycles per product of that simulation: 95,337 for the reference C and 15,902 for the kernels
@@ -1013,7 +1014,7 @@ Each open limitation, with its effect and what comes next. Requirement statuses 
 | Timing margin at the 50 MHz board clock: every board build has at least +0.5 ns, the smallest +0.907 ns (secure boot; 5 Dec 2026, one Vivado run per build; REQ-FPGA-5, **Met**) | Placement noise or a new feature on the critical path could cost the margin | Each new feature reports its effect on the slack; step 1a of [FM] continues |
 | CoreMark 2.66 per MHz at `-O2`, 3.01 at `-O3 -funroll-loops` (8 KB I-cache, call and return prediction), in simulation; on the board 2.73 and 3.12 with the B extension, validated, cycles equal to the simulation's (REQ-PERF-1, **Met**); Embench-IoT 0.78 per MHz speed (0.75 before call and return prediction, 0.59 with the 2 KB I-cache) and 1.20 size; on the board 0.807 per MHz with the B build, 19 of 19 pass (REQ-PERF-2, **Met**); a CI gate on benchmark cycles (REQ-PERF-4, **Met**) | Lost cycles in CoreMark are 32% load-use, 29% conditional-branch mispredicts, 15% multiply-use, 13% straddles, 5% jumps, calls and returns; in Embench 22% are instruction-cache misses (55% with the 2 KB I-cache); a kernel slowdown fails CI unless it is recorded | — |
 | ML-KEM-512 Decaps 761,315 cycles (8 KB I-cache and call and return prediction; 762,812 before it, 800,126 with the 2 KB I-cache): under the portable-C Cortex-M4 figure (888,653), 1.78 times the hand-optimised one (428,167) (REQ-PERF-3, **Partly met**) | Keccak is about half of Decaps on this core | Next: Keccak acceleration (see below) |
-| Chip estimate states the clock (88.7 MHz sky130, 781 MHz ASAP7), area and the extrapolated benchmarks, but not the ASAP7 area in kGE (REQ-ASIC-2, **Partly met**) | The extrapolations rest on simulated cycles and an estimated clock | Next: the ASAP7 area in kGE; slow-corner timing on sky130 and the typical corner on ASAP7 |
+| Chip estimate states the clock (88.7 MHz sky130, 781 MHz ASAP7), the area in mm² and kGE and the extrapolated benchmarks (REQ-ASIC-2, **Met**, for the 2 KB I-cache build put through the flow) | The extrapolations rest on simulated cycles and an estimated clock; the 8 KB default build has not been through the flow | Next: the default build through the flow; slow-corner timing on sky130 and the typical corner on ASAP7 |
 | A 4-entry return-address stack and a 64-entry BTB shared by branches and jumps | Calls nested deeper than 4 mispredict the outer returns; jumps take BTB entries from taken branches (CoreMark's conditional mispredicts rise from 8.9% to 10.3%) | A 128-entry BTB was measured (+0.9% CoreMark, +1,175 LUTs and +3,773 flip-flops) and not taken; the BTB in block RAM would change that trade |
 | Predictor tables and register file in flip-flops | 4,668 flip-flops on the FPGA (the predictor); 31.6% of the core's area on sky130 | Next: the tables in block RAM indexed from the next PC on the FPGA; SRAM or register-file macros on a chip |
 | No clock gating | Clock tree and register power about 80% of the ASIC core's power | Next: gate the BTB, the counters and the DSP and mod-q units when idle |

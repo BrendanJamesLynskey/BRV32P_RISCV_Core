@@ -13,7 +13,7 @@ process corner, with switching activity from simulation where stated. None is a 
 | | sky130 (130 nm) | ASAP7 (7 nm, predictive) |
 |---|---|---|
 | Kit, cells, corner | SkyWater sky130, `sky130_fd_sc_hd`, TT 25 °C 1.80 V | ASAP7 7.5-track RVT, FF corner (the flow's default for this kit) |
-| Standard-cell area | 0.711 mm² (76,295 cells; about 190,000 NAND2 equivalents) | 0.0111 mm² (89,880 cells) |
+| Standard-cell area | 0.711 mm² (76,295 cells; about 190,000 NAND2 equivalents) | 0.0111 mm² (89,880 cells; about 127,000 NAND2 equivalents) |
 | Die (45% / 40% utilisation) | 1.185 × 1.185 mm | 0.165 × 0.165 mm |
 | Flip-flops | 8,373 | 8,373 |
 | Routing | 0 DRC violations, 0 antenna violations | 0 DRC violations, 0 antenna violations |
@@ -24,6 +24,8 @@ process corner, with switching activity from simulation where stated. None is a 
 | **Energy per ML-KEM polynomial product, reference C** | **99.4 µJ** | **3.42 µJ** |
 | **Energy per product, `mq_unit` kernels** | **14.4 µJ (6.9× less)** | **0.51 µJ (6.7× less)** |
 | Leakage | 0.34 µW | 8.8 µW |
+
+The kGE figures are the standard-cell area (the `std_cell_area_um2` line of `asic/results/<kit>/summary.txt`: no fill, taps or decaps) divided by the area of the kit's NAND2 cell of drive 1, read from the library of the pinned flow image: sky130 `sky130_fd_sc_hd__nand2_1`, 3.7536 µm² (711,406 / 3.7536 = about 189.5 kGE); ASAP7 `NAND2x1_ASAP7_75t_R`, 0.08748 µm² (11,116.36 / 0.08748 = about 127.1 kGE). Tool estimates. The smaller `NAND2xp5` (0.05832 µm²) is on the flow's do-not-use list for ASAP7 and is not the unit. The ASAP7 run was on the 2 KB I-cache build, like sky130.
 
 These figures are for the core after the multiplier paths were pipelined ([fmax_study.md](fmax_study.md), step 1b); the
 first build's figures are in the before/after table below. The energy per product uses the steady-state cycles per

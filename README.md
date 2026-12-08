@@ -150,6 +150,7 @@ BRV32P_RISCV_Core/
 │   │   └── env/                      # Bare-metal test environment (riscv_test.h, link.ld)
 │   ├── directed/                     # Own tests: FENCE.I, misaligned traps, interrupts, uncached peripherals; the caches' sizes and write-through (cache_geom.S, dcache_wt.S with dcache_wt.chk), the reset state (reset_state.S), the timer interrupt latency (irq_latency.S); zb.S, zcb.S and zicond.S (every B-extension, Zcb and Zicond instruction, written by gen_zb.py and gen_zcb.py from the Python model of the specification)
 │   ├── units/                        # cocotb unit benches (ALU, B extension, divider, decoder, RV32C, hazard unit, CSR file, branch predictor, GPIO, timer, UART), reference models, mutants (test_zb.py: Zba, Zbb, Zbs)
+│   ├── regress/                      # Nightly summary, history, and check_bins.py (CI fails on an unhit coverage bin or a stale bin count)
 │   ├── formal/                       # riscv-formal wrapper and checks, run_subset.sh; insns_a (A-extension specs), insns_b.txt (the 29 B-extension instructions)
 │   ├── random/                       # Constrained-random streams in lockstep with Spike (gen_random.py: plain, AMO, calls and ZB=1 for the bitmanip block)
 │   ├── power/                        # Power from simulated activity: ML-KEM polynomial-product workload, SAIF from xsim
