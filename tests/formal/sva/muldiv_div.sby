@@ -1,0 +1,35 @@
+[tasks]
+bmc
+cover
+prove
+
+[options]
+bmc: mode bmc
+bmc: depth 34
+cover: mode cover
+cover: depth 36
+prove: mode prove
+prove: depth 3
+
+[engines]
+bmc: smtbmc bitwuzla
+cover: smtbmc bitwuzla
+prove: smtbmc yices
+
+[script]
+verilog_defaults -add -I@rtl@/pkg -I@sva@
+cover: read -formal -D MULDIV_COVER -sv muldiv_div.sv
+cover: read -formal @rtl@/core/muldiv.v
+bmc: read -formal -sv muldiv_div.sv
+bmc: read -formal @rtl@/core/muldiv.v
+prove: read -formal -sv muldiv_div_ind.sv
+prove: read -formal -D BRV32P_MULDIV_PROPS @rtl@/core/muldiv.v
+cover: prep -top muldiv_div
+bmc: prep -top muldiv_div
+prove: prep -top muldiv_div_ind
+
+[files]
+@sva@/muldiv_div.sv
+@sva@/muldiv_div_ind.sv
+@sva@/muldiv_div_props.vh
+@rtl@/core/muldiv.v

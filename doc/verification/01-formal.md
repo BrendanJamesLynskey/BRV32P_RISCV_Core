@@ -11,7 +11,11 @@ Everything runs locally with the open-source tools (`yosys`, `sby`, `boolector`,
 tests/formal/run_subset.sh            # riscv-formal, fast subset (the CI gate)
 tests/formal/run_subset.sh deep       # riscv-formal at the depths in tests/formal/brv32p/checks.cfg (hours)
 tests/formal/run_subset.sh insn_add_ch0 reg_ch0    # named checks, at the fast depths
-tests/formal/run_sva.sh               # AXI fabric and D-cache proofs
+tests/formal/run_sva.sh               # AXI fabric and D-cache proofs (named: axi_fabric dcache_flat icache_flat muldiv_div mul_select ...)
+tests/formal/cache_mutants.sh         # six seeded cache faults, each must fail the cache proofs
+tests/formal/mul_select_exhaustive.sh # the multiply's half select for every input at 12 and 16 bits (Verilator)
+REAL_MULDIV=1 tests/formal/run_subset.sh insn_mul_ch0   # a core check with the real multiplier (did not finish in 2 h)
+CFG=deep tests/formal/run_subset.sh insn_add_ch0        # a named check at the full depths of checks.cfg
 ```
 
 ## 1. Which front end reads the core
@@ -72,7 +76,10 @@ fabric are not in these proofs; they are covered in section 6. Every input (`ime
 The multiplier and divider are replaced by cheap stand-ins in formal builds (`RISCV_FORMAL_ALTOPS`, the trick
 riscv-formal's own specs use): the product is `(a + b) ^ K`, and the divider takes two cycles, not 33. These
 checks cover operand selection, control, hazards and write-back of the M extension, not the product or quotient.
-The arithmetic is covered by the ISA tests in lockstep with Spike and by the ML-KEM runs.
+The real units are covered separately, at unit level (section 6a, since 8 Dec 2026): the divider by an unbounded
+proof, the multiply's operand extension and half select by an exhaustive proof at reduced widths. Together with the
+stand-in core checks this is an argument that the real units are covered, not one proof; section 6a states it. The
+arithmetic is also covered by the ISA tests in lockstep with Spike and by the ML-KEM runs.
 
 The custom instructions have no riscv-formal spec. They retire through the same RVFI port, so the generic checks
 (`reg`, `pc_fwd`, `pc_bwd`, `causal`, `unique`) cover them. An instruction-specific check is written for one of
@@ -110,10 +117,12 @@ five stages, plus fetch, plus the stalls the assumptions allow.
 `sby` in `prove` mode adds k-induction: assume the property holds for k consecutive cycles from any state, show it
 holds at the next. If that succeeds the property holds for all time. The catch is "from any state": the checker may
 begin in a state the design never reaches, and fail. The fix is a lemma (an assertion that says why the state is
-unreachable); `abc pdr` finds such lemmas itself. The AXI fabric proof uses `abc pdr` and is unbounded; the D-cache
-proof is bounded, because its arrays defeat both.
+unreachable); `abc pdr` finds such lemmas itself. The AXI fabric proof uses `abc pdr` and is unbounded. The cache
+proofs defeated both on their own (their arrays: `abc pdr` on the I-cache had not finished after 7 minutes, and the
+D-cache BMC slowed to minutes per step), so since 8 Dec 2026 they carry hand-written lemmas, and k-induction with
+them proves both caches unbounded (section 6).
 
-## 6. SVA-style proofs on the bus and the D-cache
+## 6. SVA-style proofs on the bus and the caches
 
 Native Yosys reads only immediate asserts, so the properties are written as `always @(posedge clk) if (...) assert (...)`
 with explicit previous-cycle registers where SVA would use `$past`. No slang, no sv2v. The method is
@@ -124,15 +133,109 @@ the proof is that its own outputs do.
   READY; the slaves answer only requests that were made. Proved, unbounded (`abc pdr`) and BMC to depth 30: VALID and
   payload stay until READY on AR, AW and W of both slaves; each address or data beat is offered once; one slave and one
   channel at a time; a response goes to the master that asked; BREADY and RREADY only on a master's behalf.
-- `tests/formal/sva/dcache_flat.sv`, `dcache` against a flat memory model of one tracked word (an anyconst address).
-  Claim: any load that completes at that word returns what memory holds there, with the store still in the write
-  buffer applied on top, for any interleaving of loads and stores of any width, fills and drains. Bounded to
-  depth 11 (a full line fill, then a hit; a write-miss fill, then a read), 2 sets, peripheral window excluded.
-  Depth 14 was started and did not finish in 25 minutes.
+- `tests/formal/sva/dcache_flat.sby`, `dcache` against a flat memory model of one tracked word. Claim: any load that
+  completes at that word returns what memory holds there, with the store still in the write buffer applied on top,
+  for any interleaving of loads and stores of any width, fills and drains; peripheral window excluded.
+- `tests/formal/sva/icache_flat.sby`, `icache` against a flat memory model of one tracked word. Claim: any fetch that
+  completes at that word returns what memory holds there, unless memory has changed there since the last `FENCE.I`
+  (the cache's `invalidate`) or reset: the ISA's rule for instruction fetch after a store. Memory may change in any
+  cycle (a store from the data side), resets may come in any cycle, and the tag and data arrays start with any
+  contents. The core's side is assumed as `brv32p_core.v` drives it: a fetch that is not ready is held, at the same
+  address, and `FENCE.I` is not taken while a fetch is stalled (`fencei_take = !mem_stall && ...`).
+
+**One tracked word, at a symbolic address.** The address (`f_A`) and the memory word are `anyconst`: the solver
+chooses them, so a proof holds for every address and every value at once; it is the standard way to prove a memory
+property without a model of the whole memory. What one tracked word does not cover is an interaction between two
+words that does not show at either of them; a cache keeps the words of a line independent, so none is expected,
+but it is not proved.
+
+**Unbounded, by k-induction with lemmas.** The model, the claim and the lemmas are in `icache_flat_props.vh` and
+`dcache_flat_props.vh`, included at the end of each cache module under a define that only the formal scripts set
+(`BRV32P_ICACHE_PROPS`, `BRV32P_DCACHE_PROPS`; nothing is added to a build). They sit inside the module because the
+lemmas name the arrays, and the native front end has no hierarchical references. The lemmas say:
+
+- a fill (and, in the D-cache, an uncached access) belongs to the request the core is still holding, with the same
+  address, and in the D-cache the write buffer is empty during a fill;
+- no line is valid in both ways of a set, and a fill never refills a line held in the other way;
+- every valid copy of the tracked word equals memory (in the D-cache, memory with the buffered store applied; in the
+  I-cache, unless memory has changed since the last `FENCE.I`), except in the way being filled;
+- the words of the tracked line already filled, and the I-cache's critical word, are memory's;
+- in the I-cache, in the idle state the block-RAM output registers of a valid way hold the arrays at the address
+  looked up.
+
+With them `sby` `prove` (smtbmc with Yices, k = 4) passes for 2 and 4 sets in each cache, in seconds. The 8 KB
+I-cache (256 sets) and the 2 KB D-cache (64 sets) themselves did not finish: 12 and 25 minutes, then stopped (the
+reset and `FENCE.I` loops over every set's valid bits grow with the sets). The argument that 2 and 4 sets stand for
+the real sizes: the set count changes only the width of the index and the number of copies of per-set state, the
+lemmas are written for the tracked word's set alone, and the proof passes unchanged from 2 to 4 sets; it is an
+argument, not a proof of the 64- and 256-set builds.
+
+**Checks of the checks.** Each proof also runs as BMC (I-cache depth 16, D-cache depth 11, both 2 sets) and the
+I-cache has a cover task (the tracked word fetched twice, step 7; the new value fetched after a change and a
+`FENCE.I`, step 13), so the claim is reachable and not vacuous. Six seeded faults, three per cache, each fail the
+claim in BMC and the induction (8 Dec 2026, logs in `tests/formal/logs/cache_mutants.txt`): in the I-cache, way 1
+compared with way 0's tag, the invalidate in the idle state dropped, the critical word taken one word late; in the
+D-cache, a store hit not written into the line, the store after a write-miss fill dropped, the store written into
+the other way.
+
+## 6a. The real multiplier and divider
+
+The core checks use stand-ins for the product and the quotient (section 3). The real units were tried in the core
+checks and then proved on their own (8 Dec 2026).
+
+**Tried first: the core checks with the real units.** `REAL_MULDIV=1 tests/formal/run_subset.sh insn_mul_ch0` builds
+the core without `RISCV_FORMAL_ALTOPS`. At the CI depth (12) `insn_mul` had not finished after 2 hours (budget
+reached; see section 7). The division checks were not run this way: the real divider takes 33 cycles, so at depth 12
+no division retires and the check would pass without checking anything; the depth a real division needs (above 45)
+is further out of reach. One more finding on the way: riscv-formal's own specifications of DIV and REM (the
+non-stand-in branch of `insns/insn_div.v` and `insn_rem.v`) write `$signed(rs1) / $signed(rs2)` inside a `?:`
+whose other arms are unsigned, so Verilog evaluates the division unsigned (REM of `0x40000000` by -1 gave
+`0x40000000`, not 0). The unit proof below computes the signed quotient and remainder in separate signed wires.
+
+**The divider, unbounded** (`tests/formal/sva/muldiv_div.sby`, task `prove`; lemmas in `muldiv_div_props.vh`,
+included in `muldiv.v` under `BRV32P_MULDIV_PROPS`). A direct bounded proof against the solver's own division did
+not finish (`muldiv_div.sv` at depth 36: the first cycle with a result, step 34, was still running after 30
+minutes). The unbounded proof avoids multiplication and division in what the solver sees. A ghost register `P` adds
+the divisor, shifted to its place, for each quotient bit the divider sets, so after the last step `P` is the
+quotient times the divisor by construction. k-induction (k = 3, Yices, 8 s) proves, for any operands and any
+interleaving of start, hold and kill:
+
+- after k steps, the k dividend bits consumed equal `P + R`, with `R` below the divisor (divisor not 0), and the
+  quotient bits so far are in the low k bits;
+- at the end, the dividend equals `P + R` with `R` below the divisor; the result is the quotient or the remainder,
+  negated by the RISC-V rule (the quotient takes the sign of `rs1 XOR rs2`, the remainder the sign of `rs1`), and a
+  division by zero and the overflow case (`-2^31 / -1`) give the ISA's values.
+
+That the quotient is then `floor(dividend / divisor)` is the division theorem (`n = q*d + r` with `0 <= r < d` has
+one solution): mathematics, not part of the machine proof. The same file's `bmc` task checks the unit's protocol to
+depth 34 (busy from the start until the result, no result before 32 steps, a held result stays) and its `cover`
+task reaches a signed division's result (step 34). Four seeded faults (the remainder's sign from `rs2`, the restoring
+step keeping a negative trial, division by zero giving 0, one step short) each make the proof fail.
+
+**The multiply** (`tests/formal/sva/mul_select.sv`). The core multiplies in MEM with the Verilog `*` operator on the
+operands extended by one bit (the sign, or 0 for an unsigned operand) and takes the low or the high half. The
+operator is the language's own multiplication, so what can be wrong is the extension and the half; the
+proof obligation is that these give MUL, MULH, MULHSU and MULHU as riscv-formal's specifications define them. At 32
+bits no solver finishes it (two different multipliers must be shown equal; 10 bits already took more than 5
+minutes). The expressions are width-generic, so: proved at 8 bits (`mul_select.sby`, bitwuzla, 18 s), and simulated
+for every operand pair and all four operations at 12 and 16 bits (`tests/formal/mul_select_exhaustive.sh`,
+Verilator: 67,108,864 and 17,179,869,184 inputs, no mismatch). `tests/formal/check_mul_copy.py` fails if the core's
+four multiply lines change without the copy in `mul_select.sv`, and a copy with MULHSU's `rs2` sign-extended
+fails the 8-bit check on 32,640 of 262,144 inputs. The 32-bit claim is an argument from these, not a proof.
+
+**What covers the real units, and what kind of claim it is.** In the formal build only two things change
+(`RISCV_FORMAL_ALTOPS` in `muldiv.v` and `brv32p_core.v`): the divider's step count (`DIV_LAST`, 2 against 32) with
+its result, and the multiply's result expression. The divider's control (start, busy, hold, kill, valid) and operand
+capture are the same code in both builds. So: the core checks with stand-ins prove that the pipeline selects the
+operands, stalls, forwards and writes back an M instruction correctly whatever the unit returns and however long a
+division takes up to the stand-in's latency; the unit proofs prove that the real units return the ISA's result. The
+composition is an argument, labelled as one: no single proof covers the core with the real units, and the core
+checks have not seen a 33-cycle division (the pipeline's handling of a longer `busy` is the same signal held longer,
+which the divider bench and the lockstep ISA tests exercise).
 
 ## 7. Results
 
-All results are in `tests/formal/logs/`; the SVA-style runs were on 28 Nov 2026 and the riscv-formal run on 3 Dec 2026, with oss-cad-suite 2026-11-12 (Yosys 0.70, boolector).
+All results are in `tests/formal/logs/`; the riscv-formal run was on 3 Dec 2026 and the SVA-style runs on 8 Dec 2026 (28 Nov before the cache and divider proofs), with oss-cad-suite 2026-11-12 (Yosys 0.70, boolector, Yices, bitwuzla), the version CI pins.
 
 **riscv-formal, CI subset as of 3 Dec 2026, with the B extension, Zcb and Zicond: 115 of 115 checks pass** (run again after Zcb and Zicond changed the RV32C expander, `zk_unit` and added `insn_ex`: the same 115 pass; riscv-formal has no specification for Zcb or Zicond, so the list is unchanged) (`riscv_formal_fast_results.txt`; each check's sby last line is in
 `riscv_formal_fast_sby_last_lines.txt`). The 115 are 109 instruction checks (the 70 of RV32I, M and C, the 10 specs of LR and the nine AMOs, and the 29 of the
@@ -153,16 +256,37 @@ were the 70 instruction checks and the six above; the CI gate was 86 checks with
 Limits that apply to the B checks as to the rest: the decoder does not trap on a reserved encoding next to a B instruction (a word with an unassigned `funct7` runs as the base instruction its
 `funct3` names), and the specification of riscv-formal describes only what the encodings it recognises must do, so a reserved encoding is not checked; riscv-formal has no specification for SC.W.
 
-The full-depth run (`run_subset.sh deep`: `insn` 20, `reg` 25, `pc_fwd` and `pc_bwd` 30, `liveness` 40) was **not run**
-in this stage.
+The full-depth run (`run_subset.sh deep`: `insn` 20, `reg` 25, `pc_fwd`, `pc_bwd`, `causal` and `unique` 30,
+`liveness` 40 with MAXWAIT 3) was **not run**. "Full depth" here is the depths of `checks.cfg`: riscv-formal's own
+guidance gives no numbers, only the cover check as the way to find the depth a core needs, and these depths were
+chosen from the pipeline (section 5). A sample on 8 Dec 2026 sized it: `insn_add` took 160 s at depth 12 and 598 s
+(peak 2.7 GB) at depth 20, so the 109 instruction checks alone are about 18 solver-hours, and the whole run about 20
+or more; at the two solver jobs this machine allows that is more than a night. It is planned as shards (for example
+a manually started workflow with a matrix of about a dozen jobs under GitHub's six-hour limit).
+
+**Real multiplier in the core check** (`REAL_MULDIV=1`, `insn_mul_ch0`, depth 12): steps 0 to 11 clean in 14 s, then the assertion at step 12 had not finished when the 2-hour budget ran out (7,200 s, peak 1.3 GB; 8 Dec 2026).
 
 **SVA-style proofs** (`sva_results.txt`):
 
 | Proof | Engine and depth | Result | Time |
 |---|---|---|---|
-| AXI fabric, VALID/READY and routing | `abc pdr`, unbounded | pass | 15 s |
-| AXI fabric, same properties | BMC, 30 | pass | 6 s |
-| D-cache against a flat memory, one word | BMC, 11 | pass | 4 min 28 s |
+| AXI fabric, VALID/READY and routing | `abc pdr`, unbounded | pass | 14 s |
+| AXI fabric, same properties | BMC, 30 | pass | 10 s |
+| D-cache against a flat memory, one word at any address | k-induction (Yices, k = 4), unbounded, 2 sets / 4 sets | pass | 9 s / 8 s |
+| D-cache, same claim | BMC, 11, 2 sets | pass | 9 min 26 s (4 min 28 s on 28 Nov) |
+| I-cache against a flat memory, one word at any address | k-induction (Yices, k = 4), unbounded, 2 sets / 4 sets | pass | 2 s / 3 s |
+| I-cache, same claim | BMC, 16, 2 sets; cover (steps 7 and 13) | pass | 3 min 27 s; 4 s |
+| Divider (real) against the RISC-V rules | k-induction (Yices, k = 3), unbounded | pass | 8 s |
+| Divider, protocol | BMC, 34; cover (a signed division's result, step 34) | pass | 6 s; 1 s |
+| Multiply, extension and half select | BMC (bitwuzla) at 8 bits | pass | 15 s |
+| Multiply, same | exhaustive simulation (Verilator) at 12 / 16 bits: 67,108,864 / 17,179,869,184 inputs | no mismatch | 25 s with the build / 906 s |
+
+Times are wall clock on the shared i7-3770, one solver task at a time. Tried and not finished (each stopped at the
+time given; `tests/formal/logs/real_units_and_depth.txt`): `abc pdr` on the I-cache without lemmas (frame 6 after
+7 minutes); the I-cache BMC without lemmas past step 16 (step 17 over 5 minutes); k-induction at the built sizes,
+256 I-cache sets (12 minutes) and 64 D-cache sets (25 minutes); the divider against the solver's own `/` and `%`,
+BMC 36 (step 34, the first result, over 30 minutes); the multiply identity at 32 bits (bitwuzla, stopped after about
+4 minutes), 10 bits (over 5 minutes) and 12 bits (over 19 minutes).
 
 The same fabric properties on the unfixed fabric fail in BMC (step 4): the second AW/W beat and the AR withdrawn
 before READY (section 8; README, "Found by formal verification").

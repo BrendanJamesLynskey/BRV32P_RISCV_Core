@@ -1,0 +1,13 @@
+[options]
+mode bmc
+depth 1
+
+[engines]
+smtbmc bitwuzla
+
+[script]
+read -formal -D MUL_W=8 -sv mul_select.sv
+prep -top mul_select
+
+[files]
+@sva@/mul_select.sv

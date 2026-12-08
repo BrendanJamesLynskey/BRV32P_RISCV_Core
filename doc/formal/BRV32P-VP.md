@@ -1,7 +1,7 @@
 ---
 title: BRV32P Verification Plan
 docnum: BRV32P-VP
-revision: 1.2
+revision: 1.3
 date: 2026-12-08
 status: Released
 abstract: How the BRV32P RV32IMAC core and SoC are verified, and what the evidence shows. It sets out the verification strategy and its layers (Spike lockstep, riscv-formal and SVA proofs, constrained-random programs with functional coverage, cocotb and pyuvm unit benches, a UVM 1.2 environment, mutation testing, a board soak and side-channel checks), the environments, the testpoints and coverage model, the staged sign-off criteria V1 to V4 with their status, the results, the regression, and the gaps that remain with the plan for each.
@@ -13,7 +13,8 @@ abstract: How the BRV32P RV32IMAC core and SoC are verified, and what the eviden
 |---|---|---|---|
 | 1.0 | 2026-12-03 | Brendan Lynskey | First issue of the formal document set |
 | 1.1 | 2026-12-08 | Brendan Lynskey | Coverage-bin figure recomputed after the GPIO, timer and UART benches were added: 451 of 451 bins (395 unit, 56 cache; was 376), 43 of 43 tests (was 37); K6 and the unit-bench row of the coverage model. The seeded-fault gate for the directed tests (REQ-VER-4) is repaired and passes again. |
-| 1.2 | 2026-12-08 | Eleven unit benches (was eight, and six in the section on them), with the five added benches tabled and the bin counts of the others brought up to date; `units.yml` runs the new coverage-bin check (`tests/regress/check_bins.py`), which fails on an unhit bin or a figure that differs from the sum (RS 1.8). |
+| 1.2 | 2026-12-08 | Brendan Lynskey | Eleven unit benches (was eight, and six in the section on them), with the five added benches tabled and the bin counts of the others brought up to date; `units.yml` runs the new coverage-bin check (`tests/regress/check_bins.py`), which fails on an unhit bin or a figure that differs from the sum (RS 1.8). |
+| 1.3 | 2026-12-08 | Brendan Lynskey | Formal proofs (brief 06): the I-cache against a flat memory; both cache proofs unbounded by k-induction with lemmas (2 and 4 sets); the real divider unbounded and the multiply's extension and half select at reduced widths, at unit level; SVA table and gaps G2, G3 and G6 updated |
 
 This plan is built from the repository by `tools/docs/build_docs.py`. The requirement tables, the test-plan tables
 and the sign-off table are copied in at build time from `doc/specification.md` and `doc/verification/testplan.md`,
@@ -124,7 +125,7 @@ each independent of the RTL in a different way:
   a bug shared by both readings of the specification; riscv-formal, which reads the ISA from its own specs, is
   the cross-check for that.
 - **riscv-formal** expresses the ISA as properties on RVFI. It is also third-party. Its limits are stated: the
-  multiplier and divider are stand-ins (`RISCV_FORMAL_ALTOPS`), the proof is bounded, and the RTL is proved with its
+  multiplier and divider are stand-ins (`RISCV_FORMAL_ALTOPS`; the real units are proved separately, at unit level), the proof is bounded, and the RTL is proved with its
   asynchronous resets rewritten to synchronous ones (`01-formal.md`, section 1).
 - **The Python models** of the unit benches are written from the specification tables, not transliterated from the
   RTL (`03-cocotb-pyuvm.md`, section 1). Where the RTL makes a choice the specification leaves open, the bench says
@@ -175,7 +176,10 @@ follow the protocol, the block's own outputs are proved.
 | Proof | Engine and depth | Claim |
 |---|---|---|
 | AXI fabric | `abc pdr`, unbounded; BMC 30 | `axi_fabric_props.sv`: VALID and payload held until READY on AR, AW, W; each beat offered once; responses routed to the requester |
-| D-cache vs flat memory | BMC 11 | `dcache_flat.sv`: any completed load of one tracked word returns what memory holds, with the buffered store applied, for any interleaving |
+| D-cache vs flat memory | k-induction, unbounded (2 and 4 sets); BMC 11 | `dcache_flat.sby`: any completed load of one tracked word, at any address, returns what memory holds, with the buffered store applied, for any interleaving |
+| I-cache vs flat memory | k-induction, unbounded (2 and 4 sets); BMC 16; cover | `icache_flat.sby`: any completed fetch of one tracked word returns what memory holds, unless memory changed there since the last `FENCE.I` or reset; fills, invalidation and resets at any time |
+| Divider (real, 33 cycles) | k-induction, unbounded; BMC 34 (protocol); cover | `muldiv_div.sby`: the result is the RISC-V quotient or remainder for any operands, with division by zero and overflow; floor division follows by the division theorem |
+| Multiply operand extension and half select | BMC at 8 bits; exhaustive simulation at 12 and 16 bits | `mul_select.sv`: MUL, MULH, MULHSU, MULHU as riscv-formal defines them; 32 bits argued from these |
 | Fuses, gate, Zkr | unbounded, in CI (`ci-formal.yml`) | the gate and fuse rules; Zkr's sticky `DEAD` state and seed access rules |
 | mod-q finish (`mq_finish.sby`) | exhaustive over 2⁴⁹ inputs | the rewritten pipelined finish equals the series form (`doc/fmax_study.md`) |
 
@@ -437,11 +441,11 @@ board. Each local result is committed with its log and named as local wherever i
 | ID | Gap | Risk | Next |
 |---|---|---|---|
 | G1 | No code coverage; no commercial simulator (xsim Basic licence refuses `xcrg`) | Unreached RTL is invisible except through surviving mutants | Next: collect line and toggle coverage with Verilator `--coverage` on the ISA and random regressions, and report the unreached lines |
-| G2 | riscv-formal full-depth run not made; D-cache proof bounded at 11 | A fault deeper than the bound is not excluded by proof | Next: run `run_subset.sh deep` once and commit the log; add induction lemmas to the D-cache proof |
-| G3 | Multiplier and divider arithmetic not proved (stand-ins in formal) | An arithmetic fault in an untested operand pair | Covered today by lockstep, the divider bench and ML-KEM runs. Next: a word-level equivalence proof of the pipelined multiplier against `a*b` |
+| G2 | riscv-formal full-depth run not made (the cache proofs are unbounded since 8 Dec 2026, at 2 and 4 sets) | A fault deeper than the bound is not excluded by proof | Next: the full-depth run (`run_subset.sh deep`), about 20 solver-hours by a sample (`insn_add` 160 s at depth 12, 598 s at depth 20, 8 Dec 2026), to be run in shards; and a 32-bit multiply proof |
+| G3 | Core checks use stand-ins for the product and quotient; the real units are proved at unit level (divider unbounded; multiply extension and half select at 8 bits, exhaustive at 12 and 16), and the composition is an argument | A 32-bit multiply fault that does not show at 16 bits; a pipeline fault that needs the real 33-cycle division | Covered also by lockstep, the divider bench and ML-KEM runs. Next: a 32-bit multiply proof (the core check `insn_mul` with the real multiplier did not finish in 2 hours) |
 | G4 | SC.W has no riscv-formal spec | Its result depends on the reservation, which the retire-stream specs do not model | Covered today by `rv32ua`, the `amo_*` tests, random AMO streams and the soak. Next: a spec with a reservation model |
 | G5 | CSR checks `csrw`, `csrc_*` and the `imem`/`dmem` checks not run | CSR side effects proved only by test | Next: per-CSR RVFI ports |
-| G6 | I-cache: no proof and no environment of its own | Fill and invalidate races (one was found by review: FENCE.I during a fill) | Next: the D-cache flat-memory proof pattern applied to the I-cache, and a pyuvm agent for it |
+| G6 | I-cache: proved against a flat memory since 8 Dec 2026 (unbounded, 2 and 4 sets), but no simulation environment of its own | A fault seen only at the built size (256 sets), or one outside the proof's core-side assumptions | Next: a pyuvm agent for it |
 | G7 | Closed 6 Dec 2026: `directed/gpio_irq` runs in the ISA suite in CI (REQ-INT-4 Met) | — | — |
 | G8 | UVM bench is local only, coverage 104 of 126 | Interrupt checking is not repeated on each change | Next: generator constraints for the 22 holes; a nightly run on a machine with Vivado |
 | G9 | riscv-dv not in CI | Generator blind spots of the in-house generator are not cross-checked | Next: the drafted nightly pygen batch of about ten programs |

@@ -1,0 +1,35 @@
+# Brief 06 solver attempts, 8 Dec 2026 (oss-cad-suite 2026-11-12, i7-3770 shared, one or two solver jobs at a time).
+# Lines copied from the run log (start/end, wall clock, peak memory of the job's scope where measured).
+# Clean-RTL results of the committed proofs are in sva_results.txt; seeded faults in cache_mutants.txt (caches) and below (divider).
+2026-12-08 21:20:57 GMT end icache_flat v1 smoke (stopped by me): cover PASS (steps 7, 13); BMC reached step 16 clean (17 unfinished after 5 min, boolector); abc pdr at frame 6 after 7 min, no result; restructured harness for k-induction
+2026-12-08 21:36:54 GMT stopped icache_flat prove256 (yices, 256 sets): basecase and induction step 3 unfinished after 12 min
+2026-12-08 21:37:19 GMT start muldiv_div bmc (T=7200s)
+2026-12-08 21:37:59 GMT start muldiv_div bmc (T=7200s)
+2026-12-08 21:54:25 GMT stopped dcache_flat prove64 (yices, 64 sets, k=4): basecase unfinished after 25 min; induction step not reached a result
+2026-12-08 21:54:25 GMT start riscv-formal insn_mul_ch0 real multiplier (REAL_MULDIV=1, depth 12, budget 2 h)
+2026-12-08 21:54:53 GMT start riscv-formal insn_mul_ch0 real multiplier (REAL_MULDIV=1, depth 12, budget 2 h; first start failed on a relative OUT)
+2026-12-08 22:08:14 GMT stopped muldiv_div bmc (bitwuzla, depth 36, real divider vs spec / and %): steps 0-33 clean in 5 s, step 34 (first completed division) unfinished after 30 min; peak 538 MiB
+2026-12-08 22:08:14 GMT start muldiv_div prove (T=3600s)
+2026-12-08 22:08:22 GMT end muldiv_div prove: summary: engine_0 did not produce any traces summary: successful proof by k-induction. DONE (PASS, rc=0) ; 8.03 s wall, peak scope memory 33 MiB
+2026-12-08 22:08:29 GMT start muldiv_div prove (T=600s)
+2026-12-08 22:08:30 GMT end muldiv_div prove, seeded fault V1 (remainder sign from rs2): summary: counterexample trace [basecase]: muldiv_div_prove/engine_0/trace.vcd summary:   failed assertion muldiv_div_ind.dut._witness_.check_muldiv_div_props_vh_53_assert_105 at muldiv_div_props.vh:53.3-53.99 step 2 DONE (FAIL, rc=2) ; 0.55 s wall, peak scope memory 0 MiB
+2026-12-08 22:08:30 GMT start muldiv_div prove (T=600s)
+2026-12-08 22:08:31 GMT end muldiv_div prove, seeded fault V2 (restoring step keeps a negative trial): summary:   failed assertion muldiv_div_ind.dut._witness_.check_muldiv_div_props_vh_56_assert_116 at muldiv_div_props.vh:56.29-56.55 summary:   failed assertion muldiv_div_ind.dut._witness_.check_muldiv_div_props_vh_61_assert_127 at muldiv_div_props.vh:61.4-61.47 DONE (UNKNOWN, rc=4) ; 0.99 s wall, peak scope memory 0 MiB
+2026-12-08 22:08:31 GMT start muldiv_div prove (T=600s)
+2026-12-08 22:08:32 GMT end muldiv_div prove, seeded fault V3 (division by zero gives 0): summary: counterexample trace [induction]: muldiv_div_prove/engine_0/trace_induct.vcd summary:   failed assertion muldiv_div_ind.dut._witness_.check_muldiv_div_props_vh_62_assert_131 at muldiv_div_props.vh:62.22-62.71 DONE (UNKNOWN, rc=4) ; 0.79 s wall, peak scope memory 0 MiB
+2026-12-08 22:08:32 GMT start muldiv_div prove (T=600s)
+2026-12-08 22:08:33 GMT end muldiv_div prove, seeded fault V4 (one step short): summary: counterexample trace [induction]: muldiv_div_prove/engine_0/trace_induct.vcd summary:   failed assertion muldiv_div_ind.dut._witness_.check_muldiv_div_props_vh_61_assert_127 at muldiv_div_props.vh:61.4-61.47 DONE (UNKNOWN, rc=4) ; 0.80 s wall, peak scope memory 0 MiB
+2026-12-08 22:12:45 GMT start mul_select w8 w12 w16 (T=1800s)
+2026-12-08 22:31:50 GMT mul_select: w8 PASS in 18 s (bitwuzla); w12 unfinished after 19 min, stopped; w16 not started. Earlier (22:09) the same identity at 32 bits (bitwuzla) unfinished after ~4 min, stopped
+2026-12-08 22:31:50 GMT start mul_select w10 (T=1200s)
+2026-12-08 22:41:58 GMT mul_select w10 unfinished after 5 min (killed with the tool call at 10 min)
+2026-12-08 22:42:17 GMT start mul_select exhaustive Verilator W=8 12
+2026-12-08 22:42:17 GMT end mul_select exhaustive W=8 12 (build failed: a comment read as a Verilator pragma; fixed, rerun before 22:43: W=8 262144 and W=12 67108864 inputs, 0 mismatches, 25.5 s with the build)
+2026-12-08 22:43:10 GMT start mul_select exhaustive Verilator W=16
+2026-12-08 22:58:16 GMT end mul_select exhaustive W=16: W=16: 17179869184 inputs checked, 0 mismatches 905.80 s wall, 331024 KB 
+2026-12-08 22:58:27 GMT start deep-depth timing sample: insn_add_ch0 at depth 20 (CFG=deep, IMEM_REGISTERED=1, budget 2 h)
+2026-12-08 23:08:26 GMT end deep sample insn_add_ch0 depth 20: riscv-formal insn_add_ch0: 1/1 checks pass (results: build/formal/deep1/riscv-formal-run/cores/brv32p/results.txt)  599.27 s wall, peak 2698 MiB
+2026-12-08 23:08:39 GMT start timing baseline insn_add_ch0 at CI depth 12
+2026-12-08 23:11:20 GMT end baseline insn_add_ch0 depth 12: 0:02:40 (160)
+2026-12-08 23:54:54 GMT end riscv-formal insn_mul_ch0 with the real multiplier (REAL_MULDIV=1, depth 12): steps 0-11 clean in 14 s, step 12 unfinished at the 2-hour budget (timeout 7200 s), peak 1344 MiB
+

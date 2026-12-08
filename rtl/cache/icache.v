@@ -189,4 +189,10 @@ module icache #(
     end
   end
 
+  // Formal only (tests/formal/sva/icache_flat.sby): the flat-memory model,
+  // the claim and the inductive invariants. Never defined in a build.
+`ifdef BRV32P_ICACHE_PROPS
+`include "icache_flat_props.vh"
+`endif
+
 endmodule

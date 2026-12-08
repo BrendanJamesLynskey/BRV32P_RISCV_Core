@@ -163,4 +163,10 @@ module muldiv (
     end
   end
 
+  // Formal only (tests/formal/sva/muldiv_div.sby, task prove): the lemmas of
+  // the unbounded divider proof. Never defined in a build.
+`ifdef BRV32P_MULDIV_PROPS
+`include "muldiv_div_props.vh"
+`endif
+
 endmodule
