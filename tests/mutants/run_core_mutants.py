@@ -42,8 +42,8 @@ def run(m):
     shutil.copytree(os.path.join(ROOT, "scripts"), os.path.join(w, "scripts"))
     p = os.path.join(w, "rtl", m["file"])
     s = open(p).read()
-    if s.count(m["old"]) != 1:
-        return m, "invalid", f"old text found {s.count(m['old'])} times", []
+    if s.count(m["old"]) != m.get("count", 1):
+        return m, "invalid", f"old text found {s.count(m['old'])} times, expected {m.get('count', 1)}", []
     open(p, "w").write(s.replace(m["old"], m["new"]))
     tests = sorted("directed/" + os.path.basename(t)[:-2] for t in glob.glob(os.path.join(ROOT, "tests", "directed", "*.S")))
     log = os.path.join(OUT, m["id"] + ".log")

@@ -1,7 +1,7 @@
 ---
 title: BRV32P Datasheet
 docnum: BRV32P-DSH
-revision: 1.1
+revision: 1.2
 date: 2026-12-08
 status: Released
 abstract: BRV32P is a 32-bit RISC-V soft core (RV32IMACB, Machine mode) with a five-stage in-order pipeline, branch prediction, an 8 KB instruction cache and a 2 KB data cache, an AXI4-Lite fabric and a small peripheral set. It implements the ratified B extension (Zba, Zbb, Zbs), Zcb and Zicond, and adds the ratified scalar-cryptography extensions (Zbkb, Zbkc, Zbkx, Zknh, Zkne, Zknd), a Zkr entropy source, and its own Xbrvdsp extension for signal processing, finite fields and ML-KEM arithmetic. This datasheet gives the features, interfaces, parameters, memory map, performance, FPGA and ASIC implementation results, security features, software support, verification status and known limitations. Every number names its source document and whether it was measured on the board, came from simulation or is a tool estimate.
@@ -527,7 +527,7 @@ The verification plan and its status are in **BRV32P-VP**; this is the short for
 | riscv-formal | 115 of 115 checks pass to depth 12–28; multiply and divide are stand-ins | Formal | `doc/specification.md`, REQ-ISA-4 |
 | AXI and D-cache proofs | Fabric unbounded; D-cache one tracked word to a bounded depth | Formal | `doc/verification/01-formal.md` |
 | Random programs | 40 seeds on every pull request, more nightly | Sim | `doc/verification/02-random-and-coverage.md` |
-| Unit and pyuvm benches | All pass; 376 of 376 coverage bins; 255 of 262 seeded faults killed | Sim | `doc/verification/03-cocotb-pyuvm.md` |
+| Unit and pyuvm benches | All pass; 451 of 451 coverage bins; 255 of 262 seeded faults killed | Sim | `doc/verification/03-cocotb-pyuvm.md` |
 | UVM 1.2 bench (xsim) | 56 of 56 runs; 72,086 instructions match Spike; 1,164 interrupts checked | Sim | `doc/verification/04-uvm.md` |
 | Board soak | 431,759 random programs against Spike, 21.7 billion instructions, 19.5 million interrupts; 0 mismatches outside a documented Spike reservation artefact | Board | `doc/board_soak.md` |
 
@@ -694,3 +694,4 @@ The board build and loading procedure are in `doc/board_bringup.md`; the ten-min
 |---|---|---|---|
 | 1.0 | 2026-12-03 | Brendan Lynskey | First issue of the formal document set |
 | 1.1 | 2026-12-08 | Brendan Lynskey | Brought in line with the specification (RS 1.5). Changes since 1.0 that had no revision row: the B extension, Zcb and Zicond and `misa` 0x4080_1107; call and return prediction; the 8 KB instruction cache and the figures measured with it; Fmax and timing margins after the Fmax steps (REQ-FPGA-5 Met); the board runs of CoreMark and Embench-IoT (REQ-PERF-1 Met); the GPIO interrupt test (REQ-INT-4); the board min-entropy of the Zkr source (E10, REQ-SEC-5 Met); REQ-SW-4 worded as nommu Linux; the timer's status clear no longer loses a same-clock match |
+| 1.2 | 2026-12-08 | Brendan Lynskey | Verification table: 451 of 451 coverage bins (was 376, before the GPIO, timer and UART benches were added; RS 1.7). |
