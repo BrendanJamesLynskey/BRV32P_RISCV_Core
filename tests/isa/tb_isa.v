@@ -19,6 +19,16 @@
 //                      ("slti zero, zero, n", tests/bench/bench.h) retires:
 //                      cycles per benchmark without the pipeline trace,
 //                      which is too large for a multi-million-cycle run
+//   +sramchk=<file>    optional: at the test's final store to tohost, read the SRAM array directly (not through the
+//                      caches) and compare words with the file's lines "<byte address hex> <expected word hex>"
+//                      (tests/directed/dcache_wt.chk, REQ-UA-4 check 4.4: write-through). A mismatch fails the run
+//   +irqlat=<file>     optional: the latency of every timer interrupt (REQ-INT-6): one line per interrupt,
+//                      "irq <case> <take> <fetch> <retire>" with the cycles counted from the cycle the timer's
+//                      match flag first drives mip.MTIP (cycle 0): <take> the first cycle the core's irq_take is high (the
+//                      interrupt is chosen at the instruction in EX; the redirect itself waits while MEM is held),
+//                      <fetch> the cycle the first instruction of the handler is delivered by the instruction
+//                      cache to the pipeline, <retire> the cycle it retires; <case> is the last BENCH_MARK(n)
+//                      retired. tests/bench/check_irq_latency.py reads the file
 //   +gpio_loop         optional: loop the GPIO outputs back to the inputs, so a
 //                      program can make its own input edges (directed/gpio_irq)
 //   +stats=<file>      optional: at each BENCH_MARK(n) write the running
@@ -241,6 +251,80 @@ module tb_isa;
 `include "tests/leakage/leak_probe.vh"
 `endif
 
+  // Reset state of the caches (REQ-INT-5): no valid line when reset is released
+  integer rs_s, rs_w, rs_ic, rs_dc;
+  task check_reset_caches;
+  begin
+    rs_ic = 0; rs_dc = 0;
+    for (rs_s = 0; rs_s < `IC.SETS; rs_s = rs_s + 1)
+      for (rs_w = 0; rs_w < 2; rs_w = rs_w + 1)
+        if (`IC.valid_mem[rs_s][rs_w] !== 1'b0) rs_ic = rs_ic + 1;
+    for (rs_s = 0; rs_s < `DC.SETS; rs_s = rs_s + 1)
+      for (rs_w = 0; rs_w < 2; rs_w = rs_w + 1)
+        if (`DC.valid_mem[rs_s][rs_w] !== 1'b0) rs_dc = rs_dc + 1;
+    if (rs_ic != 0 || rs_dc != 0) begin
+      $display("RESULT FAIL 0 cycles 0 retired caches hold valid lines after reset (instruction %0d, data %0d)", rs_ic, rs_dc);
+      $finish;
+    end
+  end
+  endtask
+
+  // +sramchk=<file>: words of the SRAM array that must hold the stored values behind the caches (REQ-UA-4, write-through)
+  reg [8*512-1:0] sramchk_file;
+  integer sramchk_fd, sramchk_n, sramchk_bad, sramchk_r;
+  reg [31:0] sramchk_addr, sramchk_want, sramchk_got;
+  task check_sram;
+  begin
+    sramchk_n = 0; sramchk_bad = 0;
+    if ($value$plusargs("sramchk=%s", sramchk_file)) begin
+      sramchk_fd = $fopen(sramchk_file, "r");
+      if (sramchk_fd == 0) begin
+        sramchk_bad = 1;
+        $display("sramchk: cannot open %0s", sramchk_file);
+      end else begin
+        sramchk_r = $fscanf(sramchk_fd, "%h %h\n", sramchk_addr, sramchk_want);
+        while (sramchk_r == 2) begin
+          sramchk_got = dut.u_sram.mem[(sramchk_addr & 32'h0000_7FFF) >> 2];
+          sramchk_n = sramchk_n + 1;
+          if (sramchk_got !== sramchk_want) begin
+            sramchk_bad = sramchk_bad + 1;
+            $display("sramchk: SRAM word at 0x%08h holds 0x%08h, expected 0x%08h", sramchk_addr, sramchk_got, sramchk_want);
+          end
+          sramchk_r = $fscanf(sramchk_fd, "%h %h\n", sramchk_addr, sramchk_want);
+        end
+        $fclose(sramchk_fd);
+        if (sramchk_n == 0) begin sramchk_bad = 1; $display("sramchk: no words in %0s", sramchk_file); end
+        else if (sramchk_bad == 0) $display("sramchk: %0d SRAM words match the stores", sramchk_n);
+      end
+    end
+  end
+  endtask
+
+  // +irqlat=<file>: timer interrupt latency (REQ-INT-6). State 0: waiting for MTIP to rise; 1: waiting for the take in EX;
+  // 2: waiting for the handler's first instruction to be delivered; 3: waiting for it to retire. Sampled on the falling
+  // edge, when the cycle's registers and combinational control have settled (the convention of the pipeline trace).
+  reg [8*512-1:0] irqlat_file;
+  integer irqlat_fd, irq_cyc, irq_st, irq_t0, irq_tt, irq_tf, irq_case;
+  reg        irq_q;
+  reg [31:0] irq_vec;
+  initial begin
+    irqlat_fd = 0; irq_cyc = 0; irq_st = 0; irq_case = 0; irq_q = 0; irq_vec = 0;
+    if ($value$plusargs("irqlat=%s", irqlat_file)) irqlat_fd = $fopen(irqlat_file, "w");
+  end
+  always @(negedge clk) if (rst_n && irqlat_fd != 0) begin
+    irq_cyc = irq_cyc + 1;
+    if (`CORE.retire_valid && `CORE.retire_insn[19:0] == 20'h02013) irq_case = `CORE.retire_insn[31:20];
+    // not a case statement: MTIP reaches irq_take combinationally, so the rise and the take can be the same cycle
+    if (irq_st == 0 && dut.timer_irq && !irq_q) begin irq_t0 = irq_cyc; irq_st = 1; end
+    if (irq_st == 1 && `CORE.irq_take) begin irq_tt = irq_cyc; irq_vec = `CORE.mtvec_out; irq_st = 2; end
+    else if (irq_st == 2 && `CORE.fetch_valid && !`CORE.imem_stall && `CORE.pc_if == irq_vec) begin irq_tf = irq_cyc; irq_st = 3; end
+    else if (irq_st == 3 && `CORE.retire_valid && `CORE.retire_pc == irq_vec) begin
+      $fwrite(irqlat_fd, "irq %0d %0d %0d %0d\n", irq_case, irq_tt - irq_t0, irq_tf - irq_t0, irq_cyc - irq_t0);
+      irq_st = 0;
+    end
+    irq_q = dut.timer_irq;
+  end
+
   integer pipe_cycle;
   reg pipe_dc_acc, pipe_dc_miss, pipe_dc_unc, pipe_dc_hit;
   initial pipe_cycle = 0;
@@ -282,6 +366,7 @@ module tb_isa;
     cycles  = 0;
     retired = 0;
     repeat (10) @(posedge clk);
+    check_reset_caches;
     rst_n = 1;
   end
 
@@ -307,7 +392,10 @@ module tb_isa;
       if (console_en && `CORE.retire_mem_we && `CORE.retire_mem_addr == console)
         $write("%c", `CORE.retire_mem_wdata[7:0]);
       if (`CORE.retire_mem_we && `CORE.retire_mem_addr == tohost) begin
-        if (`CORE.retire_mem_wdata == 32'd1)
+        check_sram;
+        if (`CORE.retire_mem_wdata == 32'd1 && sramchk_bad != 0)
+          $display("RESULT FAIL %0d cycles %0d retired SRAM array differs from the stores (write-through)", cycles, retired);
+        else if (`CORE.retire_mem_wdata == 32'd1)
           $display("RESULT PASS %0d cycles %0d retired", cycles, retired);
         else if (`CORE.retire_mem_wdata == ((1337 << 1) | 1))
           $display("RESULT FAIL %0d cycles %0d retired unexpected trap, mcause=%0d mepc=0x%08h",
@@ -318,6 +406,7 @@ module tb_isa;
         if (trace_fd != 0) $fclose(trace_fd);
         if (pipe_fd != 0) $fclose(pipe_fd);
         if (marks_fd != 0) $fclose(marks_fd);
+        if (irqlat_fd != 0) $fclose(irqlat_fd);
 `ifdef LEAK_PROBE
         leak_close;
 `endif

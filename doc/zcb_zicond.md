@@ -11,7 +11,7 @@ Two small standard extensions that the compiler uses directly, added on top of t
 These requirements extend the core specification ([specification.md](specification.md), REQ-ISA-8). The encodings are the standard ones
 (Zcb 1.0.0, Zicond 1.0.0); GCC emits them with `-march=..._zcb_zicond`, and Spike implements both, so lockstep needs no model of this project's own.
 Zcb needs the C extension (it has it) and, for the extensions it names, Zbb (`c.sext.b`, `c.zext.h`, `c.sext.h`: the core has B) and M (`c.mul`).
-`misa` is unchanged (`0x40001107`: Zcb and Zicond have no `misa` bit). The ISA string is
+`misa` is unchanged by them (`0x40801107` since the X bit was set on 8 Dec 2026, `0x40001107` before: Zcb and Zicond have no `misa` bit). The ISA string is
 `RV32IMACB_Zicond_Zicsr_Zifencei_Zcb_Zba_Zbb_Zbkb_Zbkc_Zbkx_Zbs_Zknd_Zkne_Zknh_Zkr_Zkt_Xbrvdsp`.
 
 ## 1. Requirements

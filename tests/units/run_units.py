@@ -28,6 +28,8 @@ UNITS = {
     "csr":        (["core/csr.v"], "csr", "test_csr"),
     "bp":         (["core/branch_predictor.v"], "branch_predictor", "test_bp"),
     "gpio":       (["periph/gpio.v"], "gpio", "test_gpio"),
+    "timer":      (["periph/timer.v"], "timer", "test_timer"),
+    "uart":       (["periph/uart.v"], "uart", "test_uart"),
 }
 
 

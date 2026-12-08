@@ -1,0 +1,15 @@
+{
+  "what": "REQ-INT-6: cycles from the cycle the timer's match flag first drives mip.MTIP (cycle 0) to the cycle the first instruction of the handler is delivered by the instruction cache to the pipeline (the 'fetch' column of the log written by tests/isa/tb_isa.v +irqlat). RTL simulation (Icarus), default SoC: 8 KB instruction cache, 2 KB data cache, 32-cycle iterative divider.",
+  "set": "2026-12-08, from the first measurement: 48 interrupts per case at compare values 100 to 163 (directed/irq_latency).",
+  "rule": "the bound is the measured worst case plus 25%, rounded up, where the latency depends on a cache fill and the bus (cases 3 to 6, 48 phases tried, not every arbitration order); where it is fixed by construction (case 1 has one value in all 48; case 2 is the divider's 33 cycles plus case 1's 2) the bound equals the measured worst case",
+  "overall_bound": 60,
+  "min_samples_per_case": 40,
+  "cases": {
+    "1": {"name": "warm pipeline, warm caches", "measured_worst": 2, "bound": 2},
+    "2": {"name": "divide in EX", "measured_worst": 35, "bound": 35},
+    "3": {"name": "data cache miss in MEM", "measured_worst": 15, "bound": 19},
+    "4": {"name": "instruction cache miss at the handler", "measured_worst": 19, "bound": 24},
+    "5": {"name": "cold handler, load miss and divide together", "measured_worst": 48, "bound": 60},
+    "6": {"name": "cold handler with stores in flight", "measured_worst": 27, "bound": 34}
+  }
+}

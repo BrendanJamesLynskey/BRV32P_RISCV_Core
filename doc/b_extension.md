@@ -16,7 +16,7 @@ implement them, so lockstep and the formal checks need no model of this project'
 | Zbs | `bclr`, `bclri`, `bext`, `bexti`, `binv`, `binvi`, `bset`, `bseti` | 8 |
 
 That is the 29 instructions of the three extensions on RV32. `zext.h` is `pack rd, rs1, x0` (the RV32 encoding), and the
-64-bit forms (`.uw`, `.w`, `slli.uw`, `add.uw`) do not exist on RV32. `misa` reads `0x40001107`: bit 1 (B) is set, with I,
+64-bit forms (`.uw`, `.w`, `slli.uw`, `add.uw`) do not exist on RV32. `misa` reads `0x40801107` (`0x40001107` before bit 23, X, was set on 8 Dec 2026): bit 1 (B) is set, with I,
 M, A and C. The ISA string, with Zcb and Zicond ([zcb_zicond.md](zcb_zicond.md)), is `RV32IMACB_Zicond_Zicsr_Zifencei_Zcb_Zba_Zbb_Zbkb_Zbkc_Zbkx_Zbs_Zknd_Zkne_Zknh_Zkr_Zkt_Xbrvdsp`
 (single-letter extensions in the canonical order I, M, A, C, B; the multi-letter ones in the alphabetical order the
 specification asks for).
@@ -33,7 +33,7 @@ They keep their one implementation; the 21 instructions of B that were not there
 | REQ-B-1 | Every Zba, Zbb and Zbs instruction executes as the bit-manipulation specification says, for every operand: shift amounts use the low five bits of `rs2`; `clz` and `ctz` of zero are 32; `min` and `max` compare signed, `minu` and `maxu` unsigned; `sext.b` and `sext.h` replicate the top bit of the byte or half; `orc.b` turns every non-zero byte into `0xFF`. | `riscv-tests` `rv32uzba`, `rv32uzbb` and `rv32uzbs` (29 tests), `tests/directed/zb.S` (every instruction on corner operands against a Python model of the specification), the unit bench `tests/units/test_zb.py`; the first three run on the core in lockstep with Spike | Met |
 | REQ-B-2 | The B instructions interact correctly with the pipeline: forwarding from EX, MEM and WB into either operand, a result used as a branch operand or a load address in the next instruction, an instruction straight behind a load (the load-use stall) or a multiply or divide, and back to back. | `zb.S` (chains and behind a load and a multiply), the random `bitmanip` block (seeds 1 to 40 each plain, with AMO and with calls), all in lockstep with Spike and the pipeline trace check | Met |
 | REQ-B-3 | The B extension does not change the result or the cycle count of code that does not use it. | The ISA and directed tests and the 40 plain random seeds (cycles and retired instructions per test, before and after); the benchmark and ML-KEM runs built without B | Met |
-| REQ-B-4 | `misa` reports B: bit 1 set, value `0x40001107`. | The CSR unit bench against its model, `tests/directed/csr_illegal.S` in lockstep (Spike with Zba, Zbb and Zbs reads the same value), a mutant that clears the bit | Met |
+| REQ-B-4 | `misa` reports B: bit 1 set, value `0x40801107` (bit 23, X, also set; it was `0x40001107` before 8 Dec 2026). | The CSR unit bench against its model, `tests/directed/csr_illegal.S` in lockstep (Spike with Zba, Zbb and Zbs reads the same value), a mutant that clears the bit | Met |
 | REQ-B-5 | The B extension keeps the timing margin of REQ-FPGA-5 on the board builds. | Vivado setup slack of the board-top and soak builds at 50 MHz | Met on the board-top and soak builds (+1.540 ns and +0.672 ns); every board build was rebuilt on 5 Dec 2026 with at least +0.5 ns, the smallest +0.907 ns (REQ-FPGA-5 Met) |
 | REQ-B-6 | The decoder routes exactly the B encodings to the extension unit: a near miss (a reserved value of `funct7`, a `clz`-group `rs2` field other than 0, 1, 2, 4 or 5) is not taken for one. | The decoder unit bench against its model: the `funct7` values of the B opcodes with every `funct3`, and all 32 values of the `rs2` field of the `clz` group | Met |
 
@@ -82,7 +82,7 @@ The unit is one cycle in EX like the rest of `zk_unit`; `clz`, `ctz` and `cpop` 
 board builds kept their margin (section 5). There is no change to the hazard unit: a B result is ready at the end of EX, so a
 dependent instruction is served by forwarding with no bubble.
 
-**`misa`** (`rtl/core/csr.v`): `0x40001107`.
+**`misa`** (`rtl/core/csr.v`): `0x40801107` (`0x40001107` until the X bit was set on 8 Dec 2026).
 
 ## 4. Choices and what is not implemented
 

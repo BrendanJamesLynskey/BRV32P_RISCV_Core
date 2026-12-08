@@ -9,7 +9,7 @@ from cocotb.triggers import ClockCycles, FallingEdge, RisingEdge, Timer
 from bench_util import Cover, EDGE32, M32
 
 MSTATUS, MIE, MTVEC, MSCRATCH, MEPC, MCAUSE, MTVAL, MIP = 0x300, 0x304, 0x305, 0x340, 0x341, 0x342, 0x343, 0x344
-MISA = 0x301     # read-only: MXL 32, extensions A, C, I, M
+MISA = 0x301     # read-only: MXL 32, extensions A, B, C, I, M and X
 MCYCLE, MINSTRET, MCYCLEH, MINSTRETH, MCOUNTINHIBIT = 0xB00, 0xB02, 0xB80, 0xB82, 0x320
 CYCLE, INSTRET, CYCLEH, INSTRETH, MHARTID, SEED = 0xC00, 0xC02, 0xC80, 0xC82, 0xF14, 0x015
 HPMC = [0xB03 + i for i in range(14)]; HPMCH = [0xB83 + i for i in range(14)]; HPME = [0x323 + i for i in range(14)]
@@ -41,7 +41,7 @@ class Model:
         if a in (MCYCLEH, CYCLEH): return r["mcycle"] >> 32
         if a in (MINSTRETH, INSTRETH): return r["minstret"] >> 32
         if a == MHARTID: return 0
-        if a == MISA: return 0x40001107
+        if a == MISA: return 0x40801107
         if a == SEED: return seed
         if a == MCOUNTINHIBIT: return r["inhibit"]
         n = a & 31

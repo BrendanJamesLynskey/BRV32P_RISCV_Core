@@ -111,6 +111,8 @@ RVTEST_CODE_BEGIN
   csrr    a0, mscratch
   bne     a0, t1, fail
   csrr    a0, misa
+  li      t2, 0xFF7FFFFF           # bit 23 (X) cleared: Spike does not set it (see lockstep.py); the full value 0x40801107
+  and     a0, a0, t2               # is checked in csr_counters_exact (no lockstep) and by the CSR unit bench
   li      t1, 0x40001107
   bne     a0, t1, fail
   csrr    a0, mstatush             # 0x310
