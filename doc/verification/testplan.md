@@ -35,7 +35,7 @@ checked yet, with the stage that will).
 |---|---|---|
 | V1 | riscv-formal on the retire stream (115 checks in the CI gate), SVA proofs of the fabric and the D-cache | [01-formal.md](01-formal.md) |
 | V2 | random programs in lockstep with Spike (40 per pull request, 300 nightly), coverage from the pipeline traces | [02-random-and-coverage.md](02-random-and-coverage.md) |
-| V3 | nine unit benches with models and bins, the D-cache pyuvm environment, mutation testing, cache events in the trace, the nightly page | [03-cocotb-pyuvm.md](03-cocotb-pyuvm.md) |
+| V3 | eleven unit benches with models and bins, the D-cache pyuvm environment, mutation testing, cache events in the trace, the nightly page | [03-cocotb-pyuvm.md](03-cocotb-pyuvm.md) |
 | V4 | SystemVerilog UVM in xsim: the interrupt agent, a per-retirement Spike comparison, the same cache environment in SV | [04-uvm.md](04-uvm.md) (local only: xsim needs Vivado) |
 
 ## 3. Sign-off

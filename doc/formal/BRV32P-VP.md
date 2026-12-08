@@ -1,7 +1,7 @@
 ---
 title: BRV32P Verification Plan
 docnum: BRV32P-VP
-revision: 1.1
+revision: 1.2
 date: 2026-12-08
 status: Released
 abstract: How the BRV32P RV32IMAC core and SoC are verified, and what the evidence shows. It sets out the verification strategy and its layers (Spike lockstep, riscv-formal and SVA proofs, constrained-random programs with functional coverage, cocotb and pyuvm unit benches, a UVM 1.2 environment, mutation testing, a board soak and side-channel checks), the environments, the testpoints and coverage model, the staged sign-off criteria V1 to V4 with their status, the results, the regression, and the gaps that remain with the plan for each.
@@ -13,6 +13,7 @@ abstract: How the BRV32P RV32IMAC core and SoC are verified, and what the eviden
 |---|---|---|---|
 | 1.0 | 2026-12-03 | Brendan Lynskey | First issue of the formal document set |
 | 1.1 | 2026-12-08 | Brendan Lynskey | Coverage-bin figure recomputed after the GPIO, timer and UART benches were added: 451 of 451 bins (395 unit, 56 cache; was 376), 43 of 43 tests (was 37); K6 and the unit-bench row of the coverage model. The seeded-fault gate for the directed tests (REQ-VER-4) is repaired and passes again. |
+| 1.2 | 2026-12-08 | Eleven unit benches (was eight, and six in the section on them), with the five added benches tabled and the bin counts of the others brought up to date; `units.yml` runs the new coverage-bin check (`tests/regress/check_bins.py`), which fails on an unhit bin or a figure that differs from the sum (RS 1.8). |
 
 This plan is built from the repository by `tools/docs/build_docs.py`. The requirement tables, the test-plan tables
 and the sign-off table are copied in at build time from `doc/specification.md` and `doc/verification/testplan.md`,
@@ -195,17 +196,22 @@ tried.
 
 ### cocotb and pyuvm unit benches, and the D-cache environment
 
-Six cocotb benches (`tests/units/`) put one block each against a Python model, with Hypothesis-drawn stimulus mixing
+Eleven cocotb benches (`tests/units/`) put one block each against a Python model, with Hypothesis-drawn stimulus mixing
 edge values and uniform draws, and declared coverage bins that fail the bench if any stays empty.
 
 | Bench | Unit | Stimulus | Bins |
 |---|---|---|---|
 | `test_alu.py` | `alu.v` | 3,100 vectors, all 11 operations, unused op codes | 23 |
 | `test_muldiv.py` | `muldiv.v` (divider) | 300 divisions, by zero, overflow, `hold`, `kill` at four points | 13 |
-| `test_decoder.py` | `decoder.v` | 4,400 words; every documented extension encoding legal and its near misses illegal | 67 |
-| `test_rvc.py` | `compressed_decoder.v` | all 49,152 compressed encodings | 28 |
-| `test_hazard.py` | `hazard_unit.v` | 7,500 vectors: forwarding, load-, mul- and CSR-use, flushes | 21 |
-| `test_csr.py` | `csr.v` | 30,000 cycles against a cycle-accurate model | 36 |
+| `test_decoder.py` | `decoder.v` | 4,400 words; every documented extension encoding legal and its near misses illegal | 87 |
+| `test_rvc.py` | `compressed_decoder.v` | all 49,152 compressed encodings | 39 |
+| `test_hazard.py` | `hazard_unit.v` | 7,500 vectors: forwarding, load-, mul- and CSR-use, flushes | 22 |
+| `test_csr.py` | `csr.v` | 30,000 cycles against a cycle-accurate model | 64 |
+| `test_zb.py` | `zk_unit.v` (B extension, Zicond) | every Zba, Zbb, Zbs and Zicond instruction against a Python model, on operand corners | 51 |
+| `test_bp.py` | `branch_predictor.v` | the default predictor (256-entry BHT, 64-entry BTB, 4-entry return stack) against a clocked model | 21 |
+| `test_gpio.py` | `gpio.v` | registers, synchroniser, rising-edge interrupt, write-1-to-clear (including an edge in the clock of a clear) against a cycle model | 18 |
+| `test_timer.py` | `timer.v` | prescaler, compare match, auto-reload, write-1-to-clear (including a clear in the clock of a match) against a cycle model | 30 |
+| `test_uart.py` | `uart.v` | 8N1 transmit, receive with good, bad-stop and glitch frames, overrun, divider 2 to 11, against a cycle model | 27 |
 
 The D-cache environment (`tests/pyuvm/`) is a UVM-structured pyuvm testbench around the real `dcache.v` behind the
 real `axi_interconnect.v`: a CPU agent with random hold, two reactive AXI4-Lite slave agents (memory, and a
@@ -416,7 +422,7 @@ every 5,000 instructions, a legal but non-deterministic behaviour, now patched f
 |---|---|---|
 | `ci.yml` | every push and pull request | ISA and directed tests in lockstep with Spike; all 49,152 compressed encodings; Zkr bench; the five branch-predictor kinds; DSP benchmarks; CPI breakdown and counters cross-check; secure boot; cache-model smoke; SoC testbenches (Verilog and cocotb); in-FPGA harness (unit, top level, one test on the simulation target); Verilator lint; site up to date; random streams, 40 seeds plain and 40 with the A extension, and covtrace with its Python cross-check; FreeRTOS on the RTL and on the QEMU model |
 | `ci-formal.yml` | push and pull request touching `rtl/` or `tests/formal/`; nightly 04:17 UTC | SVA proofs (AXI fabric, secure-boot fuse and gate, Zkr, D-cache); riscv-formal fast subset |
-| `units.yml` | push and pull request touching `rtl/`, `tests/units/`, `tests/pyuvm/` | the eight unit benches; the D-cache environment at 4 and 64 sets; exercise stubs must fail |
+| `units.yml` | push and pull request touching `rtl/`, `tests/units/`, `tests/pyuvm/` | the eleven unit benches; the D-cache environment at 4 and 64 sets; exercise stubs must fail |
 | `ci-mlkem.yml` | push and pull request touching the RTL or the benchmark sources; nightly | ML-KEM-512 in lockstep with Spike (both back ends, three Keccak variants); masked Decaps; constant-time Decaps cycles including the leaky variant that must differ |
 | `nightly-random.yml` | nightly 03:17 UTC | 300 random programs (120 blocks each) and 100 with the A extension; harness STFT check, 1000 reads under the stream, soak smoke |
 | `nightly-verif.yml` | nightly 03:47 UTC | unit benches, D-cache at two sizes, the mutation check; numbers kept on the `nightly-results` branch for the site |

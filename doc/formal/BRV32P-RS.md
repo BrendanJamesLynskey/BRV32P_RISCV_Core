@@ -1,10 +1,10 @@
 ---
 title: BRV32P Requirements Specification
 docnum: BRV32P-RS
-revision: 1.7
+revision: 1.8
 date: 2026-12-08
 status: Released
-abstract: The requirements of the BRV32P RISC-V core and its SoC, in the layout of ISO/IEC/IEEE 29148. Each of the 87 requirements has an identifier, an acceptance criterion, a verification method and a status, and the traceability table links each one to its evidence in the repository, including what ran on the FPGA board. The requirement, traceability and rationale tables are copied at build time from doc/specification.md, the maintained specification, so this document cannot disagree with it. Performance is specified by industry-standard benchmarks at the fixed 50 MHz board clock. 72 requirements are met, 8 partly met and 7 pending, and none is not met; each open one is listed with what comes next.
+abstract: The requirements of the BRV32P RISC-V core and its SoC, in the layout of ISO/IEC/IEEE 29148. Each of the 87 requirements has an identifier, an acceptance criterion, a verification method and a status, and the traceability table links each one to its evidence in the repository, including what ran on the FPGA board. The requirement, traceability and rationale tables are copied at build time from doc/specification.md, the maintained specification, so this document cannot disagree with it. Performance is specified by industry-standard benchmarks at the fixed 50 MHz board clock. 73 requirements are met, 7 partly met and 7 pending, and none is not met; each open one is listed with what comes next.
 ---
 
 ## Document control
@@ -28,6 +28,7 @@ abstract: The requirements of the BRV32P RISC-V core and its SoC, in the layout 
 | 1.5 | 2026-12-08 | The timer's clear-versus-match race fixed (a write of 1 to the status register in the clock of a new match no longer loses it; REQ-MEM-4's rationale no longer carries the limitation; the timer bench's stimulus includes that clock, with a directed test and a seeded fault of the old ordering that is killed), the mutation totals recomputed by running the flow (REQ-VER-7: 255 of 262 killed in twelve blocks, was 211 of 218; the criterion unchanged and met), and BRV32P-DS and BRV32P-DSH revised to 1.1. No requirement changes status: 72 met, 8 partly met, 0 not met, 7 pending (87 requirements). |
 | 1.6 | 2026-12-08 | Evidence only: the log of the default CoreMark build (REQ-PERF-1), committed empty before, is the full UART output of a board run with a bitstream of main 1aea143 (the timer fix built in): 733,268,848 ticks, the same as on 5 Dec 2026, validated (board measurement, 8 Dec 2026; setup slack +1.173 ns, tool estimate). No requirement changes status: 72 met, 8 partly met, 0 not met, 7 pending (87 requirements). |
 | 1.7 | 2026-12-08 | Evidence wording only: REQ-VER-5 quotes the unit-bench totals recomputed after the GPIO, timer and UART benches were added (21 tests and 451 coverage bins with the cache environment, was 15 and 376). The seeded-fault gate for the directed tests (REQ-VER-4) is repaired: its mutant of the mispredict expression applied to one of two copies of the text and was refused, so the nightly gate reported 10 of 11; it now applies to both and 11 of 11 are killed. No requirement changes status: 72 met, 8 partly met, 0 not met, 7 pending (87 requirements). |
+| 1.8 | 2026-12-08 | REQ-ASIC-2 now met: the ASAP7 area is stated in kGE, about 127 kGE (11,116.36 µm² of standard cells divided by the `NAND2x1_ASAP7_75t_R` cell, 0.08748 µm², read from the pinned flow's library; tool estimate), beside sky130's about 190 kGE; the criterion is unchanged and names no build, and the figures are for the 2 KB I-cache build put through the flow (the 8 KB default has not been). REQ-VER-5's text says eleven unit benches (was eight); a coverage-bin check in CI (`tests/regress/check_bins.py`) fails if a bin is unhit or the quoted 451 differs from the sum. Compliance summary recounted: 73 met, 7 partly met, 0 not met, 7 pending (87 requirements). |
 
 **Change control.** The specification in `doc/specification.md` is the controlled source of every requirement, acceptance
 criterion and status. A change to it is a reviewed commit, and the git history records each one. This document adds the
@@ -367,12 +368,12 @@ a tool estimate and is therefore Partly met.
 
 The same core RTL, routed on sky130 and ASAP7 with an open-source flow. All figures are tool estimates; benchmark
 times at these clocks are extrapolations (cycles measured in simulation, clock estimated). REQ-ASIC-2 asks the
-estimate to state, per kit, the clock reached, the area and the standard benchmarks at that clock, and is Partly met:
-the clock, the area and the extrapolated benchmarks are reported, and the ASAP7 area in kGE is not. The routed results
+estimate to state, per kit, the clock reached, the area and the standard benchmarks at that clock, and is Met:
+the clock, the area (in mm² and in kGE, both kits) and the extrapolated benchmarks are reported. The routed results
 ([R6], 2 Dec 2026):
 
 - sky130: 88.7 MHz (WNS −1.28 ns at a 10 ns constraint), 0.711 mm² of standard cells, about 190 kGE;
-- ASAP7: 781 MHz (WNS −280 ps at a 1,000 ps constraint), 0.0111 mm².
+- ASAP7: 781 MHz (WNS −280 ps at a 1,000 ps constraint), 0.0111 mm², about 127 kGE (11,116.36 µm² of standard cells divided by the NAND2x1 cell of the ASAP7 library, 0.08748 µm²; tool estimate).
 
 Extrapolated from the simulated cycles of the same build, which has the 2 KB I-cache (the configuration put through the chip flow; the 8 KB default has not been; an extrapolation, not a measurement of silicon): about 224 CoreMark and
 ML-KEM-512 Decaps in about 9.0 ms on sky130, and about 1,976 CoreMark and Decaps in about 1.02 ms on ASAP7.
@@ -433,13 +434,13 @@ Counted from the status column of the requirement tables in `doc/specification.m
 | MEM | 4 | 0 | 0 | 0 | 4 |
 | INT | 6 | 0 | 0 | 0 | 6 |
 | FPGA | 5 | 1 | 0 | 0 | 6 |
-| ASIC | 2 | 1 | 0 | 0 | 3 |
+| ASIC | 3 | 0 | 0 | 0 | 3 |
 | SW | 3 | 0 | 0 | 1 | 4 |
 | SEC | 4 | 3 | 0 | 0 | 7 |
 | VS | 0 | 0 | 0 | 6 | 6 |
 | TH | 19 | 0 | 0 | 0 | 19 |
 | VER | 7 | 1 | 0 | 0 | 8 |
-| **All** | **72** | **8** | **0** | **7** | **87** |
+| **All** | **73** | **7** | **0** | **7** | **87** |
 
 ![Requirement status by area, counted from the status column of doc/specification.md (8 December 2026). A count of statuses, not a measurement.](fig/rs_compliance.svg)
 
@@ -465,7 +466,6 @@ the cited document; nothing below is claimed as done.
 | REQ-ISA-4 | Partly met | riscv-formal: 115 of 115 checks pass to depth 12 to 28 in CI (3 Dec 2026), above the criterion's minimum of 12. The multiplier and divider are stand-ins, and no full-depth run has been made | Next: the full-depth run, and the real multiplier and divider in the formal build ([R3]) |
 | REQ-PERF-3 | Partly met | ML-KEM-512 Decaps 761,315 cycles (simulation, lockstep with Spike, 8 KB I-cache and call and return prediction, 3 Dec 2026; 762,812 before call and return prediction, 800,126 with the 2 KB I-cache): under the portable-C Cortex-M4 figure of 888,653, and 1.78 times the hand-optimised 428,167 | Next: Keccak, about half of Decaps on this core |
 | REQ-FPGA-3 | Partly met | 0.287 W against the 2.0 W limit, a Vivado estimate | Next: a measurement of the board's power with a USB power meter on the board's supply, which the criterion now requires beside the estimate |
-| REQ-ASIC-2 | Partly met | Clock and area reported, tool estimates, for the 2 KB I-cache build put through the chip flow (the 8 KB default has not been): sky130 88.7 MHz, 0.711 mm², about 190 kGE; ASAP7 781 MHz, 0.0111 mm² ([R6]); extrapolated CoreMark about 224 and 1,976, Decaps about 9.0 ms and 1.02 ms | Next: the ASAP7 area in kGE |
 | REQ-SW-4 | Pending | Linux (with an MMU) boots on the QEMU model only; no kernel without an MMU has been built for the core. The A extension it needs is built | Next: a nommu kernel configuration, firmware to start it, and the UART and timer drivers; the pass condition is a shell prompt on the RTL's UART |
 | REQ-SEC-2 | Partly met | The audio path passes in simulation (FIR 287.2 cycles per sample plain, 89.7 with Xbrvdsp). The microphone path ran on the board in the STFT demonstration | Next: the FIR audio path on the board |
 | REQ-SEC-6 | Partly met | Masked Decaps matches the unmasked results (+29.4% cycles for the reference C, +34.7% for Xbrvdsp), with zero cycle spread. Keccak and the re-encryption are not masked | Next: masked Keccak, a masked re-encryption, and Spike lockstep of the separated build in CI |

@@ -1,4 +1,5 @@
-# V3: the cocotb unit benches (ALU, divider, decoder, RV32C expander, hazard unit, CSR file) and the D-cache pyuvm
+# V3: the cocotb unit benches (eleven: ALU, B extension, divider, decoder, RV32C expander, hazard unit, CSR file,
+# branch predictor, GPIO, timer, UART) and the D-cache pyuvm
 # environment, on Icarus. Path filters keep this off changes that cannot affect it. The mutation check (slow) is in
 # nightly-verif.yml.
 name: Python benches
@@ -37,6 +38,8 @@ jobs:
         run: python tests/pyuvm/run_dcache.py --sets 4
       - name: D-cache environment, 64 sets (the shipped size)
         run: python tests/pyuvm/run_dcache.py --sets 64
+      - name: Coverage bins (every declared bin hit; the sum equals the figure the documents quote)
+        run: python tests/regress/check_bins.py
       - name: Exercise stubs must fail (the solutions branches prove the answers pass)
         run: |
           for d in exercises/v3e*/; do
