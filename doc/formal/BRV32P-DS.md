@@ -432,7 +432,9 @@ It is taken **at the instruction in EX**: that instruction and all younger ones 
 completes normally, and `mepc` = `pc_ex`, so nothing runs twice after MRET. It waits while EX holds a bubble, while
 the divider is busy, while MEM holds a CSR instruction (whose write the trap would otherwise override) or an
 excepting instruction, and while the pipeline is held. Interrupt latency is therefore a few cycles plus any divide
-or cache miss in progress. The lines are level-sensitive: software clears the source (GPIO status, UART read, timer
+or cache miss in progress: from the cycle `mip.MTIP` rises to the handler's first instruction being fetched it is 2 cycles with warm
+caches, 35 with a divide in EX and 15 to 19 with the handler's line not in the instruction cache, and no more than 48 in the situations
+measured, with a bound of 60 (RTL simulation, REQ-INT-6). The lines are level-sensitive: software clears the source (GPIO status, UART read, timer
 status) in the handler. There is no software interrupt (MSIP) and no interrupt controller; nesting is a software
 matter (section 13).
 
@@ -484,7 +486,7 @@ branch-resolution path off about 140 operand-register enables (64.3 → 65.7 MHz
 | Reservation | One valid bit and address bits [31:2] (a one-word granule). Set when LR leaves MEM; cleared when SC leaves MEM (success or not), on a trap and on MRET. A plain store does not clear it |
 | Atomicity | Holds because there is one hart and no other bus master: nothing else can use the D-cache port or the bus between the two phases, and interrupts are taken at EX after MEM completes. A second hart or a DMA engine would need an exclusive-access bus ([AX], section 3) |
 | Misaligned | LR raises cause 4; SC and AMOs raise cause 6 |
-| `misa` | `0x4000_1107` (MXL = 1, extensions A, B, C, I, M), read only |
+| `misa` | `0x4080_1107` (MXL = 1, extensions A, B, C, I, M, and X: non-standard extensions present), read only |
 
 ### RVC expander
 
@@ -866,7 +868,7 @@ OP is `0110011` and OP-IMM is `0010011`. No other instruction is added to the st
 |---|---|---|---|---|
 | `0x015` | `seed` | RW (must write) | | Zkr entropy source; a read-only access traps (section 6.10) |
 | `0x300` | `mstatus` | RW | 0 | Only MIE (bit 3) and MPIE (bit 7) are writable; MPP reads `0b11` |
-| `0x301` | `misa` | RO | `0x4000_1107` | RV32, A, B, C, I, M; writes ignored |
+| `0x301` | `misa` | RO | `0x4080_1107` | RV32, A, B, C, I, M, X; writes ignored |
 | `0x304` | `mie` | RW | 0 | MEIE bit 11, MTIE bit 7 are the ones with sources |
 | `0x305` | `mtvec` | RW | 0 | Direct mode only: bits [1:0] read 0 |
 | `0x320` | `mcountinhibit` | RW | 0 | Bit 0 `mcycle`, bit 2 `minstret`, bit N `mhpmcounter`N |

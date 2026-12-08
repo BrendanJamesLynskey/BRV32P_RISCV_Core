@@ -103,7 +103,7 @@ design source. **Formal**: a proof.
 | Xbrvdsp (custom-0, custom-1) | Supported | MAC/40-bit accumulator, AGU `ar0`–`ar3`, hardware loop, `sadd`/`ssub`, packed halves | `doc/dsp_extension.md` |
 | Xbrvdsp GF(2<sup>8</sup>) | Supported | `gfmul4`: four byte lanes, programmable field polynomial (`gf.cfg`) | `doc/finite_fields.md` |
 | Xbrvdsp mod q | Supported | Two 16-bit lanes, Montgomery multiply, Cooley–Tukey and Gentleman–Sande butterflies (`ctadd2`, `gsmul2`, `mqmul2`, ...) | `doc/lattice_crypto.md` |
-| Machine mode | Supported | `mstatus` (MPP reads `0b11`), `misa` = `0x40001107`, `mie`, `mip`, `mtvec` (direct mode), `mscratch`, `mepc`, `mcause`, `mtval`, `mhartid` | `rtl/core/csr.v` |
+| Machine mode | Supported | `mstatus` (MPP reads `0b11`), `misa` = `0x40801107`, `mie`, `mip`, `mtvec` (direct mode), `mscratch`, `mepc`, `mcause`, `mtval`, `mhartid` | `rtl/core/csr.v` |
 | S and U modes, Sv32, PMP | Not supported | Machine mode only: no MMU, no physical memory protection | `doc/specification.md`, REQ-ISA-5 |
 | WFI | Supported | Retires as a no-op (allowed by the privileged specification) | `doc/rtos.md` |
 | Debug (Sdext), trigger module | Not supported | No debug module; programs load through the bitstream or a UART loader | `doc/board_bringup.md` |

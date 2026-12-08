@@ -1,10 +1,10 @@
 ---
 title: BRV32P Requirements Specification
 docnum: BRV32P-RS
-revision: 1.3
+revision: 1.4
 date: 2026-12-08
 status: Released
-abstract: The requirements of the BRV32P RISC-V core and its SoC, in the layout of ISO/IEC/IEEE 29148. Each of the 87 requirements has an identifier, an acceptance criterion, a verification method and a status, and the traceability table links each one to its evidence in the repository, including what ran on the FPGA board. The requirement, traceability and rationale tables are copied at build time from doc/specification.md, the maintained specification, so this document cannot disagree with it. Performance is specified by industry-standard benchmarks at the fixed 50 MHz board clock. 68 requirements are met, 11 partly met and 8 pending, and none is not met; each open one is listed with what comes next.
+abstract: The requirements of the BRV32P RISC-V core and its SoC, in the layout of ISO/IEC/IEEE 29148. Each of the 87 requirements has an identifier, an acceptance criterion, a verification method and a status, and the traceability table links each one to its evidence in the repository, including what ran on the FPGA board. The requirement, traceability and rationale tables are copied at build time from doc/specification.md, the maintained specification, so this document cannot disagree with it. Performance is specified by industry-standard benchmarks at the fixed 50 MHz board clock. 72 requirements are met, 8 partly met and 7 pending, and none is not met; each open one is listed with what comes next.
 ---
 
 ## Document control
@@ -24,6 +24,7 @@ abstract: The requirements of the BRV32P RISC-V core and its SoC, in the layout 
 | 1.1 | 2026-12-07 | Compliance summary recounted: 65 met, 10 partly met, 0 not met, 7 pending (REQ-PERF-1, REQ-PERF-4, REQ-INT-4, REQ-FPGA-5 and REQ-VER-4 now met, from the evidence cited in `doc/specification.md`); no requirement or criterion changed. |
 | 1.2 | 2026-12-07 | REQ-SEC-5 now met: the NIST SP 800-90B tool run on raw bits from the board (`doc/entropy_source.md`); compliance summary recounted to 66 met, 9 partly met, 0 not met, 7 pending; no requirement or criterion changed. |
 | 1.3 | 2026-12-08 | The owner's decisions on the specification review of 6 Dec (`doc/specification_review.md`), all recommendations: numbered sub-criteria with one traceability row each for REQ-ISA-3, REQ-SEC-5 and REQ-SEC-6; the Privileged Architecture version named (20211203, 1.12, Machine mode); a depth of at least 12 in REQ-ISA-4; REQ-ISA-5 given a `misa` check and counted as Met (the status "Met (as scoped)" is gone); sizes and write-through added to REQ-UA-4; REQ-EXT-1b and REQ-PERF-1g split out; REQ-MEM-3, REQ-FPGA-3, REQ-SEC-7, REQ-VS-3, REQ-VS-5, REQ-VS-6, REQ-SW-4 (Linux without an MMU), REQ-PERF-4, REQ-VER-4, REQ-VER-6 and REQ-VER-7 reworded; REQ-FPGA-5 owns the 50 MHz timing and six requirements cite it; REQ-MEM-4, REQ-INT-5 and REQ-INT-6 added. Compliance summary recounted: 68 met, 11 partly met, 0 not met, 8 pending (87 requirements); no existing requirement changed status. |
+| 1.4 | 2026-12-08 | The tests RS 1.3 left owed, written and passing, and `misa` bit 23: REQ-UA-4 (cache sizes and associativity counted with the performance counters, write-through read from the SRAM array), REQ-MEM-4 (unit benches with models and seeded faults for the timer and the UART), REQ-INT-5 (the peripherals' and the caches' reset state) and REQ-INT-6 (interrupt latency measured in six situations, with a bound of 60 cycles overall and one per situation, from the first measurement, guarded in CI) each pass the criterion as written and are now Met; REQ-INT-6's criterion states a number for the first time (a new bound, RTL simulation). `misa` reads `0x40801107` (X, bit 23, set; was `0x40001107`). Compliance summary recounted: 72 met, 8 partly met, 0 not met, 7 pending (87 requirements). |
 
 **Change control.** The specification in `doc/specification.md` is the controlled source of every requirement, acceptance
 criterion and status. A change to it is a reviewed commit, and the git history records each one. This document adds the
@@ -423,11 +424,11 @@ Counted from the status column of the requirement tables in `doc/specification.m
 | Area | Met | Partly met | Not met | Pending | Total |
 |---|---|---|---|---|---|
 | ISA | 7 | 1 | 0 | 0 | 8 |
-| UA | 4 | 1 | 0 | 0 | 5 |
+| UA | 5 | 0 | 0 | 0 | 5 |
 | PERF | 4 | 1 | 0 | 0 | 5 |
 | EXT | 6 | 0 | 0 | 0 | 6 |
-| MEM | 3 | 1 | 0 | 0 | 4 |
-| INT | 4 | 1 | 0 | 1 | 6 |
+| MEM | 4 | 0 | 0 | 0 | 4 |
+| INT | 6 | 0 | 0 | 0 | 6 |
 | FPGA | 5 | 1 | 0 | 0 | 6 |
 | ASIC | 2 | 1 | 0 | 0 | 3 |
 | SW | 3 | 0 | 0 | 1 | 4 |
@@ -435,7 +436,7 @@ Counted from the status column of the requirement tables in `doc/specification.m
 | VS | 0 | 0 | 0 | 6 | 6 |
 | TH | 19 | 0 | 0 | 0 | 19 |
 | VER | 7 | 1 | 0 | 0 | 8 |
-| **All** | **68** | **11** | **0** | **8** | **87** |
+| **All** | **72** | **8** | **0** | **7** | **87** |
 
 ![Requirement status by area, counted from the status column of doc/specification.md (8 December 2026). A count of statuses, not a measurement.](fig/rs_compliance.svg)
 
@@ -443,13 +444,12 @@ The core, its extensions, the bus, the test harness, the board clock and the boa
 benchmarks on the board (REQ-PERF-1, REQ-PERF-2), the CI gate on benchmark cycles (REQ-PERF-4), the +0.5 ns timing
 margin in every board build (REQ-FPGA-5), the seeded-fault check of the directed tests (REQ-VER-4) and the entropy
 source's min-entropy measured on the board with the NIST SP 800-90B tool (REQ-SEC-5). No requirement
-is Not met. The open items fall into five groups:
+is Not met. The open items fall into four groups:
 
 - **Benchmarks.** ML-KEM Decaps meets its minimum and is short of its target (REQ-PERF-3).
 - **Bounded proofs.** Some proofs are bounded, or replace the multiplier and divider with stand-ins (REQ-ISA-4,
-  REQ-UA-4, REQ-VER-2).
+  REQ-VER-2; the data cache's proof is bounded and the instruction cache has none, which REQ-VER-2 carries).
 - **Board measurements not yet made.** Power, leakage, the voltage sensor and the FIR audio path.
-- **Checks not yet written.** The cache sizes and write-through (REQ-UA-4), the timer and UART register benches (REQ-MEM-4), the peripheral and cache reset values (REQ-INT-5) and the interrupt latency (REQ-INT-6).
 - **Work not yet built.** Linux without an MMU (REQ-SW-4) and masked Keccak.
 
 ### Open requirements
@@ -460,11 +460,7 @@ the cited document; nothing below is claimed as done.
 | ID | Status | Position | Next |
 |---|---|---|---|
 | REQ-ISA-4 | Partly met | riscv-formal: 115 of 115 checks pass to depth 12 to 28 in CI (3 Dec 2026), above the criterion's minimum of 12. The multiplier and divider are stand-ins, and no full-depth run has been made | Next: the full-depth run, and the real multiplier and divider in the formal build ([R3]) |
-| REQ-UA-4 | Partly met | The data cache is proved for one word to a bounded depth and checked under load. The instruction cache has no proof. The criterion's checks for the sizes and for write-through do not exist yet | Next: two small tests (a set filled past its two ways with the misses counted; the SRAM read after a store), a proof for the instruction cache, and a deeper data-cache proof |
 | REQ-PERF-3 | Partly met | ML-KEM-512 Decaps 761,315 cycles (simulation, lockstep with Spike, 8 KB I-cache and call and return prediction, 3 Dec 2026; 762,812 before call and return prediction, 800,126 with the 2 KB I-cache): under the portable-C Cortex-M4 figure of 888,653, and 1.78 times the hand-optimised 428,167 | Next: Keccak, about half of Decaps on this core |
-| REQ-MEM-4 | Partly met | The GPIO block has a unit bench against a cycle model (8 of 8 mutants killed); the timer and the UART are checked through the core and on the board, with no register-level bench | Next: unit benches with models and mutants for the timer and the UART |
-| REQ-INT-5 | Partly met | The CSR file from reset equals its model; `mstatus.MPP`, `mhpmevent` and the reset `pc` are checked; the caches and the peripherals have no reset check | Next: a directed test that reads each peripheral's registers and the caches' valid bits after reset |
-| REQ-INT-6 | Pending | Interrupts are taken precisely, but the latency is not measured | Next: a directed test that measures it in three cases, and a bound set from the first measurement |
 | REQ-FPGA-3 | Partly met | 0.287 W against the 2.0 W limit, a Vivado estimate | Next: a measurement of the board's power with a USB power meter on the board's supply, which the criterion now requires beside the estimate |
 | REQ-ASIC-2 | Partly met | Clock and area reported, tool estimates, for the 2 KB I-cache build put through the chip flow (the 8 KB default has not been): sky130 88.7 MHz, 0.711 mm², about 190 kGE; ASAP7 781 MHz, 0.0111 mm² ([R6]); extrapolated CoreMark about 224 and 1,976, Decaps about 9.0 ms and 1.02 ms | Next: the ASAP7 area in kGE |
 | REQ-SW-4 | Pending | Linux (with an MMU) boots on the QEMU model only; no kernel without an MMU has been built for the core. The A extension it needs is built | Next: a nommu kernel configuration, firmware to start it, and the UART and timer drivers; the pass condition is a shell prompt on the RTL's UART |
@@ -472,7 +468,7 @@ the cited document; nothing below is claimed as done.
 | REQ-SEC-6 | Partly met | Masked Decaps matches the unmasked results (+29.4% cycles for the reference C, +34.7% for Xbrvdsp), with zero cycle spread. Keccak and the re-encryption are not masked | Next: masked Keccak, a masked re-encryption, and Spike lockstep of the separated build in CI |
 | REQ-SEC-7 | Partly met | Simulated assessment only (a Hamming-distance and Hamming-weight model): after share separation the masked windows pass first order, and the unmasked and broken builds fail | Next: the board capture with an external instrument on the board's supply, which needs the voltage-sensor path |
 | REQ-VS-1 to REQ-VS-6 | Pending | The sensor is built, simulated with a behavioural delay model, placed and timed in Vivado. Phase 2 ran once on the board (7 Dec 2026): about 18 ps per tap, but the load bench moves VCCINT by about 0.6 mV, less than one tap, so no calibration yet | Next: a larger load step (or sub-tap dithering) and phase 2 again, for the static calibration and idle noise in millivolts, then phases 3 and 4 of `doc/vsensor.md`: load steps with an external probe, then a sensor-only leakage test |
-| REQ-VER-2 | Partly met | Formal checks run in CI with their depths stated. Some are bounded, and the instruction cache has no proof | Next: as REQ-ISA-4 and REQ-UA-4 |
+| REQ-VER-2 | Partly met | Formal checks run in CI with their depths stated. Some are bounded; the data cache is proved for one word to a bounded depth, and the instruction cache has no proof | Next: as REQ-ISA-4, a proof for the instruction cache, and a deeper data-cache proof |
 
 ## Traceability
 

@@ -609,7 +609,7 @@ RVTEST_CODE_BEGIN
   li      t1, 0x0
   bne     t0, t1, fail
   lw      t0, 292(s0)
-  li      t1, 0x40001107
+  li      t1, 0x40801107
   bne     t0, t1, fail
   lw      t0, 296(s0)
   li      t1, 0x1

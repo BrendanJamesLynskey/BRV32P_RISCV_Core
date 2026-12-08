@@ -27,6 +27,9 @@ STORE = re.compile(r"\bmem\s+0x([0-9a-f]+)\s+0x([0-9a-f]+)")
 # hardware performance counters) return values Spike cannot reproduce: the register write of such
 # a read is masked, on both sides. Only the instruction (pc, encoding) is compared. The same goes for the
 # identification registers mvendorid, marchid and mimpid (the core reads 0, Spike reports its own ids).
+#
+# The read of misa is compared with bit 23 (X) cleared on both sides: the core sets X (Xbrvdsp is present),
+# Spike with no custom extension loaded does not; every other bit is compared (see records() below).
 def is_counter_read(insn):
     if insn & 0x7f != 0x73 or (insn >> 12) & 7 == 0:
         return False
@@ -51,6 +54,8 @@ def records(path, start_pc):
         reg = (int(x.group(1)), int(x.group(2), 16)) if x and x.group(1) != "0" else None
         if is_counter_read(insn):
             reg = None
+        elif reg is not None and insn & 0x7f == 0x73 and (insn >> 12) & 7 != 0 and insn >> 20 == 0x301:
+            reg = (reg[0], reg[1] & ~(1 << 23))    # misa: only bit 23 (X, non-standard extensions) differs; Spike sets it for no custom extension
         s = STORE.search(rest)
         store = (int(s.group(1), 16), int(s.group(2), 16)) if s else None
         yield (pc, insn, reg, store, line.rstrip())
