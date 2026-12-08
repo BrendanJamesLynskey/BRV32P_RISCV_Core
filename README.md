@@ -561,7 +561,7 @@ larger batch nightly); the Rust crate `tools/covtrace` reports functional covera
 expander, hazard unit, CSR file, branch predictor (with the return-address stack), GPIO, timer and UART against Python models, with Hypothesis stimulus and coverage bins;
 `tests/pyuvm/run_dcache.py` runs a pyuvm environment around the D-cache and the AXI fabric (flat-memory scoreboard,
 replacement-policy model, 56 coverage bins, eviction under load with slow memory and the core holding MEM);
-`tests/units/mutate.py` seeds 218 faults to show the benches can fail (211 of them are caught; the other seven change nothing the block's pins show). CI runs the benches on every
+`tests/units/mutate.py` seeds 262 faults to show the benches can fail (255 of them are caught; the other seven change nothing the block's pins show). CI runs the benches on every
 change under `rtl/`; a nightly workflow runs the mutation check and keeps the numbers for the site. The test plan with
 its sign-off table is [`doc/verification/testplan.md`](doc/verification/testplan.md).
 
@@ -657,6 +657,12 @@ For both fixes the mtval of an illegal instruction is still 0 in this core; Spik
 | Bug | Symptom | Root cause |
 |---|---|---|
 | A GPIO status clear dropped a new edge | An interrupt on one pin was lost if its edge arrived in the clock in which software cleared another pin's status bit | The write-1-to-clear branch assigned `irq_stat & ~wdata`, overriding the same clock's `irq_stat | edge`; it now keeps the edge (set wins). The unit bench `tests/units/test_gpio.py` fails on the old RTL (status 4 where the model has 6) and its mutant `clear_drops_edge` is killed |
+
+**Found while restoring the timer bench's excluded clock** (REQ-MEM-4, 8 Dec 2026)
+
+| Bug | Symptom | Root cause |
+|---|---|---|
+| A timer status clear dropped a new match | A write of 1 to the status register in the clock in which the count reached the compare value lost that match: the flag read 0 and the interrupt was never raised (with auto-reload the next one came a period later) | The write-1-to-clear branch assigned `match_flag & ~wdata[0]` after the match had set the flag; it now keeps the match (set wins), as the GPIO does. `tests/units/test_timer.py` (`timer_clear_same_clock_as_match` and the random run, which now includes that clock) fails on the old RTL, and its mutant `clear_loses_match` is killed |
 
 The test harness had bugs of its own, also fixed:
 - image paths over 128 characters were truncated, and the run continued on an all-NOP memory;

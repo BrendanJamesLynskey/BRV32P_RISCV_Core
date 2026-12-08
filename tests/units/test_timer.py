@@ -2,9 +2,9 @@
 write-1-to-clear match flag that is the interrupt line, against a cycle model (REQ-MEM-4). Small prescaler and compare
 values, and counts written close to the compare value, so that matches, reloads, clears and writes meet often.
 
-One clock is left out of the stimulus: a write that clears the match flag in the same clock in which the count reaches
-the compare value. The RTL gives the clear the later assignment, so that match is lost (the GPIO had the same race and
-was fixed on 6 Dec 2026, REQ-INT-4); it is reported in the unit's doc, not blessed by the model."""
+A write that clears the match flag in the same clock in which the count reaches the compare value is in the stimulus:
+the new match wins and the flag stays set (set wins, as in the GPIO, fixed 6 Dec 2026, REQ-INT-4). Before 8 Dec 2026
+the clear was the later assignment and that match was lost; timer_clear_same_clock_as_match is the directed test."""
 import random
 
 import cocotb
@@ -50,15 +50,10 @@ class Model:
             elif a == 1: prescaler = i["wdata"]
             elif a == 2: compare = i["wdata"]
             elif a == 3: count = i["wdata"]
-            elif a == 4: match = self.match & ~i["wdata"] & 1
+            elif a == 4: match = (self.match & ~i["wdata"] & 1) | (1 if (tick and self.count >= self.compare) else 0)
         self.enable, self.auto, self.pre, self.count, self.match = enable, auto, pre, count, match
         self.prescaler, self.compare = prescaler, compare
         return tick
-
-
-def racy(m, i):
-    """A clear of the match flag in the clock in which the count reaches the compare value."""
-    return bool(i["wr_en"] and ((i["addr"] >> 2) & 7) == 4 and (i["wdata"] & 1) and m.tick() and m.count >= m.compare)
 
 
 @cocotb.test()
@@ -85,12 +80,48 @@ async def timer_reset_values(dut):
 
 
 @cocotb.test()
+async def timer_clear_same_clock_as_match(dut):
+    """A write of 1 to the status register in the very clock in which the count reaches the compare value must not lose
+    that match: the flag stays set (and, with the flag already set, stays set too)."""
+    cocotb.start_soon(Clock(dut.clk, 10, "ns").start())
+    for s in ("rst_n", "addr", "wr_en", "rd_en", "wdata"):
+        getattr(dut, s).value = 0
+    await ClockCycles(dut.clk, 3)
+    await FallingEdge(dut.clk)
+    dut.rst_n.value = 1
+
+    async def write(a, v):
+        dut.addr.value, dut.wdata.value, dut.wr_en.value = a, v, 1
+        await RisingEdge(dut.clk)
+        await FallingEdge(dut.clk)
+        dut.wr_en.value = 0
+
+    await write(4, 0)          # prescaler 0: a tick every clock
+    await write(8, 3)          # compare 3
+    await write(12, 2)         # count 2
+    await write(0, 1)          # enable; the count goes 2 -> 3 on the first clock after this write
+    await FallingEdge(dut.clk)
+    # count is now 3 = compare, so the next clock is the match clock; clear the flag in that same clock
+    assert int(dut.count.value) == 3 and int(dut.irq.value) == 0
+    dut.addr.value, dut.wdata.value, dut.wr_en.value = 16, 1, 1
+    await RisingEdge(dut.clk)
+    await FallingEdge(dut.clk)
+    dut.wr_en.value = 0
+    assert int(dut.irq.value) == 1, "a clear in the clock of a new match lost the match"
+    # a clear one clock later (no match in that clock if the count was held and tick still active) is the usual case:
+    # with no auto-reload the count stays at the compare value, so every clock matches; disable first, then clear
+    await write(0, 0)
+    await write(16, 1)
+    assert int(dut.irq.value) == 0, "a clear with no match in that clock must clear"
+
+
+@cocotb.test()
 async def timer_random_against_model(dut):
     cocotb.start_soon(Clock(dut.clk, 10, "ns").start())
     cov = Cover("timer")
     cov.declare("count", ["match_no_reload", "match_auto_reload", "tick_with_prescaler", "prescaler_wrap_when_lowered", "count_written_near_compare",
                           "count_above_compare", "disabled_holds_count", "match_after_reload", "match_repeats_without_clear"])
-    cov.declare("flag", ["clear_one", "write_zero_keeps", "clear_when_clear", "irq_high", "flag_cleared_by_write", "write_unused_bits_ignored"])
+    cov.declare("flag", ["clear_one", "write_zero_keeps", "clear_when_clear", "irq_high", "flag_cleared_by_write", "write_unused_bits_ignored", "clear_same_clock_as_match"])
     cov.declare("regs", ["read_ctrl", "read_prescale", "read_cmp", "read_cnt", "read_stat", "read_unused", "write_ctrl", "write_prescale",
                          "write_cmp", "write_cnt", "write_stat", "write_unused", "high_addr_bits_ignored", "ctrl_upper_bits_ignored"])
     m = Model()
@@ -113,8 +144,6 @@ async def timer_random_against_model(dut):
         elif w == 3: wd = rnd.choice([0, 0, 0, max(0, m.compare - 1) if m.compare < 1000 else 4, m.compare if m.compare < 1000 else 2, rnd.randrange(30), M])
         else: wd = rnd.choice([1, 1, 1, 0, 2, rnd.getrandbits(32) | 1, rnd.getrandbits(32) & ~1])
         i = {"addr": a, "wr_en": wr, "rd_en": rd, "wdata": wd & M}
-        if racy(m, i):
-            i["wr_en"] = 0
         for k, v in i.items():
             getattr(dut, k).value = v
         await Timer(1, "ns")
@@ -141,6 +170,7 @@ async def timer_random_against_model(dut):
             if m.match and not (i["wdata"] & 1): cov.hit("flag", "write_zero_keeps")
             if not m.match and (i["wdata"] & 1): cov.hit("flag", "clear_when_clear")
             if i["wdata"] >> 1: cov.hit("flag", "write_unused_bits_ignored")
+            if (i["wdata"] & 1) and tick and m.count >= m.compare: cov.hit("flag", "clear_same_clock_as_match")
         if m.match: cov.hit("flag", "irq_high")
         was = m.match
         m.step(i)

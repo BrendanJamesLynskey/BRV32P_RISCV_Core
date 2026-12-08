@@ -60,7 +60,8 @@ module timer (
           3'd1: prescaler <= wdata;
           3'd2: compare   <= wdata;
           3'd3: count     <= wdata;
-          3'd4: match_flag <= match_flag & ~wdata[0];
+          // W1C; a match in the same clock is kept (set wins), so a clear never loses a new match
+          3'd4: match_flag <= (match_flag & ~wdata[0]) | (tick & (count >= compare));
           default: ;
         endcase
       end
