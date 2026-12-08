@@ -58,7 +58,7 @@ def main():
     ap.add_argument("--out", default=os.path.join(HERE, "build", "mutation"))
     ap.add_argument("--only", help="a mutant id (for a rerun)")
     a = ap.parse_args()
-    OUT = a.out
+    OUT = os.path.abspath(a.out)
     os.makedirs(OUT, exist_ok=True)
     sys.path.insert(0, HERE)
     todo = [m for m in MU.M if (not a.units or m["unit"] in a.units) and (not a.only or m["id"] == a.only)]
