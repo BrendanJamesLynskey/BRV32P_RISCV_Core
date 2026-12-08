@@ -74,7 +74,7 @@ jobs:
               rv32ui/beq rv32ui/bne rv32ui/blt rv32ui/bge rv32ui/bltu rv32ui/bgeu rv32ui/jal rv32ui/jalr rv32ui/simple
           done
 
-      - name: Cache geometry test must fail on caches of another size (REQ-UA-4: the instruction cache at 128 and 512 sets, the data cache at 32 and 128)
+      - name: Cache geometry test must fail on caches of another size (REQ-UA-4, the instruction cache at 128 and 512 sets, the data cache at 32 and 128)
         run: |
           for f in -DIC_SETS_DEFAULT=128 -DIC_SETS_DEFAULT=512 -DDC_SETS_DEFAULT=32 -DDC_SETS_DEFAULT=128; do
             if IVFLAGS="$f" LOCKSTEP=0 PIPE=0 tests/isa/run_isa.sh directed/cache_geom; then echo "directed/cache_geom passes with $f: it must fail"; exit 1; fi
