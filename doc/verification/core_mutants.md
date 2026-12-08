@@ -2,10 +2,12 @@
 
 A test that passes proves little unless it would fail on a broken design. Each entry of
 [`tests/mutants/core_mutants.py`](../../tests/mutants/core_mutants.py) removes or breaks one behaviour that a directed test
-exists to check: a single text change to one RTL file. [`tests/mutants/run_core_mutants.py`](../../tests/mutants/run_core_mutants.py)
+exists to check: a single text change to one RTL file (the same change at every place the text occurs, when the entry says so). [`tests/mutants/run_core_mutants.py`](../../tests/mutants/run_core_mutants.py)
 applies each to a copy of the RTL and runs all the directed tests (`tests/isa/run_isa.sh directed/...`, in lockstep with
 Spike); a mutant is killed when at least one directed test fails. A run in which no test ran counts as an error, not a
-survivor. The nightly workflow runs it (`.github/workflows/nightly-verif.yml`, job `core-mutants`).
+survivor, and so does a mutant whose old text is not found exactly as many times as the entry declares (`count`, default 1). The nightly workflow runs it (`.github/workflows/nightly-verif.yml`, job `core-mutants`).
+
+**Result, 8 Dec 2026 (main c8c49e7 plus this change, Icarus, local run without Spike, the directed tests' own checks):** `div_guard_removed` re-run after it went invalid on 7 Dec (the reference expression added in 2d13531 matched its old text a second time): killed by `directed/btb_alias_div`, test case 3. The full gate runs in the nightly job.
 
 **Result, 6 Dec 2026 (main 41ff845 plus this change, Icarus, local run):** 11 of 11 killed.
 
@@ -14,7 +16,7 @@ survivor. The nightly workflow runs it (`.github/workflows/nightly-verif.yml`, j
 | `fencei_no_invalidate` | FENCE.I does not invalidate the I-cache: stale code runs after a patch | killed | `directed/btb_alias_div`, `directed/fence_i_fill`, `directed/fence_i_warm` |
 | `misaligned_word_no_trap` | a misaligned word load or store does not trap | killed | `directed/amo_misaligned`, `directed/amo_resv_trap`, `directed/dsp_agu`, `directed/gf`, `directed/misaligned`, `directed/mq` |
 | `trap_pc_always_ex` | an exception raised in MEM records the next instruction's PC in mepc | killed | `directed/csr_illegal`, `directed/dsp_agu`, `directed/gf`, `directed/mq`, `directed/ras_calls`, `directed/zkr_lockstep`, `directed/zkr_seed` |
-| `div_guard_removed` | a taken prediction for a divide flushes EX while the divide is in it (the board-soak bug) | killed | `directed/btb_alias_div` |
+| `div_guard_removed` | a taken prediction for a divide flushes EX while the divide is in it (the board-soak bug); the guard is removed from the design's mispredict expression and from the simulation-only reference `branch_mispredict_ref`, so that a directed test, not the reference's `MISPREDICT MISMATCH` self-check, has to catch it (`count` 2) | killed | `directed/btb_alias_div` |
 | `no_interrupts` | no interrupt is ever taken | killed | `directed/amo_resv_trap`, `directed/dsp_irq`, `directed/gpio_irq`, `directed/timer_irq` |
 | `mret_keeps_mie_clear` | MRET does not restore MIE from MPIE | killed | `directed/amo_resv_trap`, `directed/csrw_mret`, `directed/dsp_irq`, `directed/gpio_irq`, `directed/timer_irq` |
 | `mpp_reads_zero` | mstatus.MPP reads 0 instead of 0b11 (the bug found by the unit benches) | killed | `directed/csr_counters_exact`, `directed/csr_illegal`, `directed/mstatus_mpp` |

@@ -541,7 +541,7 @@ Verification asks whether the core meets its specification ([doc/specification.m
 | Benchmark cycle gate (REQ-PERF-4) | The 70 kernels of `tests/bench/run_bench.sh` against `tests/bench/cycle_baseline.json` (`check_cycles.py`, in CI): an increase, a missing kernel or a baseline raised without an `accepted` entry fails | pass |
 | Pipeline trace | Every ISA and directed test: the rebuilt pipeline matches the RTL's stage registers every cycle, and its retirements match the retire trace | all check |
 | SoC testbench + cocotb | Directed SoC program: GPIO, UART byte, caches, predictor training, ECALL | 30/30, 14/14 |
-| cocotb unit benches and pyuvm D-cache environment (V3) | ALU, B extension, divider, decoder, RV32C, hazard unit, CSR file, branch predictor against Python models; the D-cache and AXI fabric under random, eviction-storm and peripheral-bypass sequences | 15/15 and 22/22 (4 and 64 sets), 376/376 coverage bins |
+| cocotb unit benches and pyuvm D-cache environment (V3) | ALU, B extension, divider, decoder, RV32C, hazard unit, CSR file, branch predictor against Python models; the D-cache and AXI fabric under random, eviction-storm and peripheral-bypass sequences | 21/21 and 22/22 (4 and 64 sets), 451/451 coverage bins |
 | ML-KEM-512 on the core (`tests/bench/run_kem.sh`) | KeyGen, Encaps, Decaps and a rejected Decaps, reference and Xbrvdsp builds, each in lockstep with Spike and checked byte for byte against the ACVP-checked model | both match |
 | Verilator lint | `-Wall`, with four documented waivers | clean |
 
