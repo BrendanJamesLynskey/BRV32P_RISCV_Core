@@ -12,7 +12,7 @@ checked yet, with the stage that will).
 | Feature | Tests | Coverage points | Status |
 |---|---|---|---|
 | RV32I base: arithmetic, logic, shifts, compares | `rv32ui` ISA tests in lockstep with Spike; riscv-formal `insn_*` (RV32I); `tests/units/test_alu.py`, `test_decoder.py`; random `arith` and `chain` blocks | alu bench: 11 ops, 9 operand corners, 3 result classes; covtrace `value` 50 of 54 | closed |
-| M: multiply, divide | `rv32um`; riscv-formal (multiply and divide are stand-ins there); unit proofs: the divider unbounded, the multiply's extension and half select at 8 bits and exhaustively at 12 and 16 (`muldiv_div.sby`, `mul_select.sv`); `test_muldiv.py` (the divider: 33-cycle latency, `hold`, `kill`, division by zero, overflow); random `chain` | muldiv bench: 4 ops, 9 cases | partial: the 32-bit multiply is argued from smaller widths, not proved |
+| M: multiply, divide | `rv32um`; riscv-formal (multiply and divide are stand-ins there); proofs: the divider unbounded at unit level, the core's 32-bit multiply for every operand and all four operations (`muldiv_div.sby`, `mul_core.sby`; `mul_select.sv` at 8 bits and exhaustively at 12 and 16); `test_muldiv.py` (the divider: 33-cycle latency, `hold`, `kill`, division by zero, overflow); random `chain` | muldiv bench: 4 ops, 9 cases | partial: the real units are proved on their own, not inside the riscv-formal checks |
 | C: compressed | `rv32uc`; `test_rvc.py` (all 49,152 encodings); riscv-formal; random `rvc` blocks (branches into compressed code) | rvc bench: 26 instructions, 2 flags | done: all 1,633 reserved encodings must trap (the reserved-RVC-encoding bug, fixed); `test_rvc.py` and `tests/rvc_reserved/` |
 | Loads and stores, all widths | `rv32ui`; directed `misaligned`; pyuvm D-cache environment (every width, sign, partial store); random `mem` blocks | dcache env: 24 access x outcome bins, 4 sign bins | closed |
 | Branches and jumps, prediction | `rv32ui` branches under the five predictor kinds (CI); random `branch`; `tests/bench/` model of the predictors; jumps, calls and returns (2 Dec 2026): `tests/units/test_bp.py` (21 bins, 17 mutants killed), directed `ras_calls`, `dsp_ras_loop`, `ras_events`, random `call` blocks (`CALLS=1`) | covtrace `branch` 11 of 12 | closed |
@@ -44,7 +44,7 @@ A stage is signed off when every row's threshold is met; a row that is not is a 
 
 | Stage | Criterion | Threshold | Result |
 |---|---|---|---|
-| V1 | riscv-formal fast subset (CI gate: 115 checks, with the A-extension and B-extension specs) | 115 of 115 pass | 115 of 115 (depth 12 to 28; the full-depth run was not made); the 28 Nov 2026 run of `01-formal.md` was 76 of 76, before the A and B extensions |
+| V1 | riscv-formal fast subset (CI gate: 115 checks, with the A-extension and B-extension specs) | 115 of 115 pass | 115 of 115 (depth 12 to 28; at the full `checks.cfg` depths on 9 Dec 2026, 113 of 115 pass, `pc_fwd` unfinished at 30, `liveness` failing at 40); the 28 Nov 2026 run of `01-formal.md` was 76 of 76, before the A and B extensions |
 | V1 | AXI fabric SVA | pass, unbounded | pass |
 | V1 | cache SVA | pass to the stated depth | pass (one tracked word at any address, unbounded at 2 and 4 sets; I-cache and D-cache) |
 | V2 | fixed-seed random batch in lockstep | 100% of 40 seeds | 40 of 40 |

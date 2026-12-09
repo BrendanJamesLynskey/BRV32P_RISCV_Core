@@ -1,8 +1,8 @@
 ---
 title: BRV32P Requirements Specification
 docnum: BRV32P-RS
-revision: 1.9
-date: 2026-12-08
+revision: 1.10
+date: 2026-12-09
 status: Released
 abstract: The requirements of the BRV32P RISC-V core and its SoC, in the layout of ISO/IEC/IEEE 29148. Each of the 87 requirements has an identifier, an acceptance criterion, a verification method and a status, and the traceability table links each one to its evidence in the repository, including what ran on the FPGA board. The requirement, traceability and rationale tables are copied at build time from doc/specification.md, the maintained specification, so this document cannot disagree with it. Performance is specified by industry-standard benchmarks at the fixed 50 MHz board clock. 73 requirements are met, 7 partly met and 7 pending, and none is not met; each open one is listed with what comes next.
 ---
@@ -30,6 +30,7 @@ abstract: The requirements of the BRV32P RISC-V core and its SoC, in the layout 
 | 1.7 | 2026-12-08 | Evidence wording only: REQ-VER-5 quotes the unit-bench totals recomputed after the GPIO, timer and UART benches were added (21 tests and 451 coverage bins with the cache environment, was 15 and 376). The seeded-fault gate for the directed tests (REQ-VER-4) is repaired: its mutant of the mispredict expression applied to one of two copies of the text and was refused, so the nightly gate reported 10 of 11; it now applies to both and 11 of 11 are killed. No requirement changes status: 72 met, 8 partly met, 0 not met, 7 pending (87 requirements). |
 | 1.8 | 2026-12-08 | REQ-ASIC-2 now met: the ASAP7 area is stated in kGE, about 127 kGE (11,116.36 µm² of standard cells divided by the `NAND2x1_ASAP7_75t_R` cell, 0.08748 µm², read from the pinned flow's library; tool estimate), beside sky130's about 190 kGE; the criterion is unchanged and names no build, and the figures are for the 2 KB I-cache build put through the flow (the 8 KB default has not been). REQ-VER-5's text says eleven unit benches (was eight); a coverage-bin check in CI (`tests/regress/check_bins.py`) fails if a bin is unhit or the quoted 451 differs from the sum. Compliance summary recounted: 73 met, 7 partly met, 0 not met, 7 pending (87 requirements). |
 | 1.9 | 2026-12-08 | Formal evidence only, no status changed: a proof for the instruction cache against a flat memory, across fills, `FENCE.I` and reset; both cache proofs unbounded (k-induction with lemmas, 2 and 4 sets); the real divider proved unbounded and the multiply's operand extension and half select proved at 8 bits and simulated exhaustively at 12 and 16 bits, at unit level; the riscv-formal check with the real multiplier did not finish in 2 hours. REQ-ISA-4 and REQ-VER-2 stay Partly met (73 met, 7 partly met, 0 not met, 7 pending). |
+| 1.10 | 2026-12-09 | Formal evidence only, no status changed: the full-depth riscv-formal run (the `checks.cfg` depths, in shards on GitHub, run 48269119279): 113 of 115 checks pass and `pc_fwd` did not finish at depth 30 in its 335-minute limit, with `liveness` failing at depth 40 (the next retirement after an interrupt and fetch waits comes later than 30 cycles; a 50-cycle horizon passes as a diagnostic; the depth was not changed); a formal proof of the core's 32-bit multiply for MUL, MULH, MULHSU and MULHU (all operands); the caches' per-set frame lemma proved at the built sizes for tags and data, and the flat-memory proofs run at the built sizes (the D-cache is proved at its 64 sets (9 Dec 2026, about 2 h 15 min) and the 256-set I-cache did not finish in 3 hours). REQ-ISA-4 and REQ-VER-2 stay Partly met (73 met, 7 partly met, 0 not met, 7 pending). |
 
 **Change control.** The specification in `doc/specification.md` is the controlled source of every requirement, acceptance
 criterion and status. A change to it is a reviewed commit, and the git history records each one. This document adds the
@@ -453,8 +454,10 @@ is Not met. The open items fall into four groups:
 
 - **Benchmarks.** ML-KEM Decaps meets its minimum and is short of its target (REQ-PERF-3).
 - **Bounded proofs.** The riscv-formal checks are bounded and use stand-ins for the multiplier and divider
-  (REQ-ISA-4, REQ-VER-2). The real units are proved at unit level (the divider unbounded, the 32-bit multiply argued
-  from proofs at smaller widths); both caches are proved unbounded at 2 and 4 sets.
+  (REQ-ISA-4, REQ-VER-2). The real units are proved on their own (the core's 32-bit multiply for all operands, the
+  divider unbounded); both caches are proved unbounded at 2 and 4 sets. The full-depth riscv-formal run (9 Dec 2026)
+  failed one check, `liveness` at depth 40, on a horizon too short for the memory model's waits, and `pc_fwd` did
+  not finish at depth 30 in GitHub's job limit.
 - **Board measurements not yet made.** Power, leakage, the voltage sensor and the FIR audio path.
 - **Work not yet built.** Linux without an MMU (REQ-SW-4) and masked Keccak.
 
@@ -465,7 +468,7 @@ the cited document; nothing below is claimed as done.
 
 | ID | Status | Position | Next |
 |---|---|---|---|
-| REQ-ISA-4 | Partly met | riscv-formal: 115 of 115 checks pass to depth 12 to 28 in CI (3 Dec 2026), above the criterion's minimum of 12. The multiplier and divider are stand-ins in these checks; since 8 Dec 2026 the real divider is proved unbounded and the multiply's extension and half select at reduced widths, at unit level, which with the stand-in checks is an argument, not one proof. The core check with the real multiplier did not finish in 2 hours. No full-depth run has been made | Next: the full-depth run (`run_subset.sh deep`), about 20 solver-hours by a sample (`insn_add` 160 s at depth 12, 598 s at depth 20, 8 Dec 2026), to be run in shards; and a 32-bit multiply proof ([R3]) |
+| REQ-ISA-4 | Partly met | riscv-formal: 115 of 115 checks pass to depth 12 to 28 in CI (3 Dec 2026), above the criterion's minimum of 12. Full depth (the `checks.cfg` depths, 9 Dec 2026, by hand on GitHub): 113 of 115 checks pass; `pc_fwd` did not finish at depth 30 in its 335-minute limit; `liveness` at 40 with MAXWAIT 3 fails (the next retirement after an interrupt and fetch waits comes later than 30 cycles; a 50-cycle horizon passes as a diagnostic). The core's 32-bit multiply is proved for all operands and the four operations (9 Dec 2026); the divider is proved unbounded at unit level; with the stand-in core checks that is an argument, stated as one | Next: decide the liveness depth from the pipeline's worst case (or shorten the stall on a fetch wait) and run `liveness` again; finish `pc_fwd` at 30 (longer than one GitHub job allows: a local or self-hosted run); the owner's condition for Met is the 32-bit proof (done) and a full-depth run with no failures |
 | REQ-PERF-3 | Partly met | ML-KEM-512 Decaps 761,315 cycles (simulation, lockstep with Spike, 8 KB I-cache and call and return prediction, 3 Dec 2026; 762,812 before call and return prediction, 800,126 with the 2 KB I-cache): under the portable-C Cortex-M4 figure of 888,653, and 1.78 times the hand-optimised 428,167 | Next: Keccak, about half of Decaps on this core |
 | REQ-FPGA-3 | Partly met | 0.287 W against the 2.0 W limit, a Vivado estimate | Next: a measurement of the board's power with a USB power meter on the board's supply, which the criterion now requires beside the estimate |
 | REQ-SW-4 | Pending | Linux (with an MMU) boots on the QEMU model only; no kernel without an MMU has been built for the core. The A extension it needs is built | Next: a nommu kernel configuration, firmware to start it, and the UART and timer drivers; the pass condition is a shell prompt on the RTL's UART |
@@ -473,7 +476,7 @@ the cited document; nothing below is claimed as done.
 | REQ-SEC-6 | Partly met | Masked Decaps matches the unmasked results (+29.4% cycles for the reference C, +34.7% for Xbrvdsp), with zero cycle spread. Keccak and the re-encryption are not masked | Next: masked Keccak, a masked re-encryption, and Spike lockstep of the separated build in CI |
 | REQ-SEC-7 | Partly met | Simulated assessment only (a Hamming-distance and Hamming-weight model): after share separation the masked windows pass first order, and the unmasked and broken builds fail | Next: the board capture with an external instrument on the board's supply, which needs the voltage-sensor path |
 | REQ-VS-1 to REQ-VS-6 | Pending | The sensor is built, simulated with a behavioural delay model, placed and timed in Vivado. Phase 2 ran once on the board (7 Dec 2026): about 18 ps per tap, but the load bench moves VCCINT by about 0.6 mV, less than one tap, so no calibration yet | Next: a larger load step (or sub-tap dithering) and phase 2 again, for the static calibration and idle noise in millivolts, then phases 3 and 4 of `doc/vsensor.md`: load steps with an external probe, then a sensor-only leakage test |
-| REQ-VER-2 | Partly met | Formal checks run in CI with their depths stated. Since 8 Dec 2026 both caches (one tracked word at any address, 2 and 4 sets) and the divider are proved unbounded by k-induction; riscv-formal stays bounded, and the 32-bit multiply is argued from 8-bit proof and 12- and 16-bit exhaustive simulation | Next: as REQ-ISA-4; the cache proofs at the built sizes (64 and 256 sets) |
+| REQ-VER-2 | Partly met | Formal checks run in CI with their depths stated. Both caches, the divider and the AXI fabric are proved unbounded, and the core's 32-bit multiply for all operands (9 Dec 2026); riscv-formal stays bounded (12 to 28 in CI; the `checks.cfg` depths by hand, `liveness` failing at 40). The caches are proved at 2 and 4 sets; at the built sizes the D-cache is proved at its 64 sets (9 Dec 2026, about 2 h 15 min) and the 256-set I-cache did not finish in 3 hours; the per-set argument's frame step is proved at the built sizes for tags and data | Next: as REQ-ISA-4 for the liveness depth; the valid and LRU part of the frame step at the built sizes |
 
 ## Traceability
 
