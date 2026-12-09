@@ -1,0 +1,67 @@
+# The I-cache flat-memory proof at its built 256 sets, and the valid and LRU part of the per-set frame lemma at the
+# built sizes (I-cache 256 sets, D-cache 64 sets), with the valid and LRU memories mapped to flip-flops for the proof
+# (brief 08). The RTL clears every set's valid bits in a loop (reset and FENCE.I), so Yosys builds valid_mem with
+# 1,537 write ports at 256 sets (129 for the D-cache at 64); "memory_map */valid_mem */lru" followed by "opt -fast"
+# turns them into 512 (128) enabled flip-flops and a few thousand gates. memory_map is an equivalence-preserving
+# Yosys pass: the proof is about the same circuit, written without the array. Hours, so not in ci-formal.yml: run by
+# formal-full.yml (shards caches-flat-mapped and caches-frame-mapped, 3-hour cap) or by hand with TIMEOUT.
+#   fi256y   flat-memory proof, I-cache 256 sets, mapped, k-induction (Yices, k = 4, the brief 06 lemmas)
+#   fi256b   the same with bitwuzla
+#   fi256br  the same with bitwuzla, not mapped (the plain solver change)
+#   vi256    frame lemma with the valid and LRU bits, I-cache 256 sets, mapped, any state (bitwuzla, depth 1)
+#   vd64     the same for the D-cache at 64 sets
+[tasks]
+fi256y
+fi256b
+fi256br
+vi256
+vd64
+
+[options]
+mode prove
+fi256y: depth 4
+fi256b: depth 4
+fi256br: depth 4
+vi256: depth 1
+vd64: depth 1
+
+[engines]
+fi256y: smtbmc yices
+fi256b: smtbmc bitwuzla
+fi256br: smtbmc bitwuzla
+vi256: smtbmc bitwuzla
+vd64: smtbmc bitwuzla
+
+[script]
+verilog_defaults -add -I@rtl@/pkg -I@sva@
+fi256y: read -formal -D IC_SETS=256 -D BRV32P_ICACHE_PROPS -D BRV32P_CACHE_INVARIANTS -sv icache_flat.sv
+fi256y: read -formal -D BRV32P_ICACHE_PROPS -D BRV32P_CACHE_INVARIANTS @rtl@/cache/icache.v
+fi256y: prep -top icache_flat
+fi256b: read -formal -D IC_SETS=256 -D BRV32P_ICACHE_PROPS -D BRV32P_CACHE_INVARIANTS -sv icache_flat.sv
+fi256b: read -formal -D BRV32P_ICACHE_PROPS -D BRV32P_CACHE_INVARIANTS @rtl@/cache/icache.v
+fi256b: prep -top icache_flat
+fi256br: read -formal -D IC_SETS=256 -D BRV32P_ICACHE_PROPS -D BRV32P_CACHE_INVARIANTS -sv icache_flat.sv
+fi256br: read -formal -D BRV32P_ICACHE_PROPS -D BRV32P_CACHE_INVARIANTS @rtl@/cache/icache.v
+fi256br: prep -top icache_flat
+vi256: read -formal -D BRV32P_ICACHE_FRAME @rtl@/cache/icache.v
+vi256: chparam -set SETS 256 icache
+vi256: prep -top icache
+vd64: read -formal -D BRV32P_DCACHE_FRAME @rtl@/cache/dcache.v
+vd64: chparam -set SETS 64 dcache
+vd64: prep -top dcache
+fi256y: memory_map */valid_mem */lru
+fi256b: memory_map */valid_mem */lru
+vi256: memory_map */valid_mem */lru
+vd64: memory_map */valid_mem */lru
+fi256y: opt -fast
+fi256b: opt -fast
+vi256: opt -fast
+vd64: opt -fast
+
+[files]
+@sva@/icache_flat.sv
+@sva@/icache_flat_props.vh
+@sva@/icache_frame_props.vh
+@sva@/dcache_frame_props.vh
+@rtl@/cache/icache.v
+@rtl@/cache/dcache.v

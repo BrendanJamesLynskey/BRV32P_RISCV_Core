@@ -13,6 +13,9 @@
 #   reg, pc_fwd, pc_bwd, causal, unique, liveness   one check each, at most 335 min
 #   caches-built   the I-cache and D-cache flat-memory proofs (k-induction with brief 06's lemmas) at the built sizes,
 #                  256 and 64 sets, side by side, at most 3 hours (tests/formal/sva/cache_flat_built.sby)
+#   caches-flat-mapped, caches-frame-mapped   the I-cache flat proof at 256 sets and the frame lemma's valid and LRU
+#                  part at 256 / 64 sets, with the valid and LRU memories mapped to flip-flops (cache_built_mapped.sby;
+#                  brief 08), at most 3 hours
 # A check stopped by its time limit is reported as TIMEOUT (not finished at that depth), never as a pass.
 # The summary job joins the shards' results into one table (check, depth, result, time) in the run summary
 # and in the artifact formal-full-summary; counterexample traces of a failed check are in that shard's artifact.
@@ -22,7 +25,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: 'Shards to run, comma-separated (e.g. liveness or reg,causal); empty runs all 15'
+        description: 'Shards to run, comma-separated (e.g. liveness or reg,causal); empty runs all 17'
         required: false
         default: ''
 
@@ -54,6 +57,8 @@ jobs:
           - { shard: unique,   select: "unique_ch0",   jobs: 1, timeout: 20100 }
           - { shard: liveness, select: "liveness_ch0", jobs: 1, timeout: 20100 }
           - { shard: caches-built, select: "sva cache_flat_built", jobs: 2, timeout: 10800 }
+          - { shard: caches-flat-mapped, select: "sva cache_built_mapped fi256y fi256b", jobs: 2, timeout: 10800 }
+          - { shard: caches-frame-mapped, select: "sva cache_built_mapped fi256br vi256 vd64", jobs: 3, timeout: 10800 }
     env:
       RUN_SHARD: ${{ inputs.only == '' || contains(format(',{0},', inputs.only), format(',{0},', matrix.shard)) }}
     steps:
@@ -76,7 +81,9 @@ jobs:
           set -- ${{ matrix.select }}
           mkdir -p shard-out
           if [ "$1" = sva ]; then   # SVA proofs (the caches' flat-memory proofs at the built sizes): one row per sby task
-            SBY_J=${{ matrix.jobs }} TIMEOUT=${{ matrix.timeout }} OUT=$PWD/build/formal/sva tests/formal/run_sva.sh "$2" || true
+            n=$2; shift 2   # any further words: the sby tasks to run (default: all of the file's tasks)
+            SBY_TASKS="$*" SBY_J=${{ matrix.jobs }} TIMEOUT=${{ matrix.timeout }} OUT=$PWD/build/formal/sva tests/formal/run_sva.sh "$n" || true
+            set -- sva "$n"
             for l in build/formal/sva/"$2"_*/logfile.txt; do
               n=$(basename "$(dirname "$l")")
               printf '%s\t%s\t%s\t%s\t%s\n' "$n" "$(sed -n 's/^depth *//p' "build/formal/sva/$n/config.sby" | head -1)" \
