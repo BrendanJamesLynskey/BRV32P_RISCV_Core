@@ -79,9 +79,11 @@ module rvfi_wrapper (
 	end
 
 `ifdef BRV32P_FAIRNESS
-	// Bounded-latency memory system: the core is never held by the memory ports
-	// (instruction fetch not ready, or a data access not ready) for more than
-	// BRV32P_MAXWAIT cycles in a row (3 in the full run, 1 in the CI subset). Bounding each port alone is not enough: the two
+	// Bounded-latency memory system: the core is held by the memory ports
+	// (instruction fetch not ready, or a data access not ready) for fewer than
+	// BRV32P_MAXWAIT cycles in a row: mwait counts the stalled cycles and may never
+	// reach MAXWAIT, so at most 2 in a row in the full run (MAXWAIT 3) and none in the
+	// CI subset (MAXWAIT 1). Bounding each port alone is not enough: the two
 	// ready signals could alternate and never coincide, which the caches do not
 	// do (a cache holds its result while the request stays). It is an assumption
 	// about the caches, and the liveness result holds only under it.

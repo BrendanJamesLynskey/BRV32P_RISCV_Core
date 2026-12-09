@@ -1,8 +1,10 @@
 # Formal, full depth: every riscv-formal check at the depths of tests/formal/brv32p/checks.cfg
-# (insn 20, reg 25, pc_fwd/pc_bwd/causal/unique 30, liveness 40 with MAXWAIT 3), the deep run that
+# (insn 20, reg 25, pc_fwd/pc_bwd/causal/unique 30, liveness 41 with MAXWAIT 3), the deep run that
 # ci-formal.yml's fast subset stands in for. About 20 solver-hours, so it is split into shards that each
 # finish inside GitHub's 6-hour job limit, and it runs only when started by hand:
 #   Actions -> "Formal, full depth" -> Run workflow   (or: gh workflow run formal-full.yml --ref main)
+#   One or more shards only: the input "only", shard names separated by commas
+#   (gh workflow run formal-full.yml --ref main -f only=liveness); the other shards skip their steps.
 # Never on push or pull request.
 #
 # Shards (balanced from brief 06's timings: insn_add_ch0 took 599 s at depth 20 on a 4-core i7-3770, peak 2.7 GB;
@@ -18,6 +20,11 @@ name: Formal, full depth
 
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: 'Shards to run, comma-separated (e.g. liveness or reg,causal); empty runs all 15'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -47,16 +54,21 @@ jobs:
           - { shard: unique,   select: "unique_ch0",   jobs: 1, timeout: 20100 }
           - { shard: liveness, select: "liveness_ch0", jobs: 1, timeout: 20100 }
           - { shard: caches-built, select: "sva cache_flat_built", jobs: 2, timeout: 10800 }
+    env:
+      RUN_SHARD: ${{ inputs.only == '' || contains(format(',{0},', inputs.only), format(',{0},', matrix.shard)) }}
     steps:
       - uses: actions/checkout@v4
+        if: env.RUN_SHARD == 'true'
 
       - name: Install the open-source formal tools (the same pinned build as ci-formal.yml)
+        if: env.RUN_SHARD == 'true'
         uses: YosysHQ/setup-oss-cad-suite@v3
         with:
           version: '2026-11-12'
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Run the shard's checks at the checks.cfg depths
+        if: env.RUN_SHARD == 'true'
         run: |
           set -u
           # shellcheck disable=SC2086   # $names and the matrix's select are lists, split on purpose
@@ -92,7 +104,7 @@ jobs:
           cat shard-out/${{ matrix.shard }}.tsv
 
       - name: Upload the shard's results
-        if: always()
+        if: always() && env.RUN_SHARD == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: formal-full-${{ matrix.shard }}
@@ -128,8 +140,14 @@ jobs:
           cat formal-full-summary.md >> "$GITHUB_STEP_SUMMARY"
           cat formal-full-summary.md
           # the run fails if any riscv-formal check did not pass (or is missing), so the run's status is that answer;
-          # the cache proofs at built size are reported in the table and do not set it (they may not finish in 3 hours)
-          [ "$(cat shards/*.tsv | grep -c "_ch0")" -eq 115 ] && ! cat shards/*.tsv | awk -F'\t' '$1 ~ /_ch0$/ && $3 != "PASS"' | grep -q .
+          # the cache proofs at built size are reported in the table and do not set it (they may not finish in 3 hours).
+          # A run of some shards only ("only") must have every riscv-formal row it ran PASS, and at least one row.
+          if [ -z "${{ inputs.only }}" ]; then
+            [ "$(cat shards/*.tsv | grep -c "_ch0")" -eq 115 ] && ! cat shards/*.tsv | awk -F'\t' '$1 ~ /_ch0$/ && $3 != "PASS"' | grep -q .
+          else
+            echo "Shards run: ${{ inputs.only }}" | tee -a formal-full-summary.md
+            cat shards/*.tsv | grep -q . && ! cat shards/*.tsv | awk -F'\t' '$1 ~ /_ch0$/ && $3 != "PASS"' | grep -q .
+          fi
 
       - name: Upload the summary
         if: always()
