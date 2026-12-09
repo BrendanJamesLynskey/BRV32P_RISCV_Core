@@ -4,6 +4,7 @@
 #   tests/formal/run_subset.sh              fast subset: the CI gate
 #   tests/formal/run_subset.sh deep         the depths in checks.cfg (hours)
 #   tests/formal/run_subset.sh <check>...   named checks, e.g. insn_add_ch0 reg_ch0 (CFG=deep: at the deep depths)
+#   tests/formal/run_subset.sh list         print the check names and stop (CFG=deep: those of checks.cfg)
 #
 # Environment: REPO (default: this checkout), OUT (default: build/formal), OVERLAY (files copied over rtl/),
 # JOBS (parallel sby runs, default 2), TIMEOUT (seconds per check, default 1800).
@@ -66,6 +67,7 @@ fi
 python3 "$RF/checks/genchecks.py" "$cfg" > genchecks.log 2>&1 || { cat genchecks.log; exit 2; }
 case "$mode" in
   fast|deep) names=$(ls "$cfg" | grep '\.sby$' | sed 's/\.sby$//') ;;
+  list) ls "$cfg" | grep '\.sby$' | sed 's/\.sby$//'; exit 0 ;;   # the check names at these depths, one per line
   *) names="$*" ;;
 esac
 printf '%s\n' $names | xargs -P "$JOBS" -I{} sh -c "timeout $TIMEOUT sby -f $cfg/{}.sby >/dev/null 2>&1; true"
@@ -73,6 +75,15 @@ printf '%s\n' $names | xargs -P "$JOBS" -I{} sh -c "timeout $TIMEOUT sby -f $cfg
 for n in $names; do
   echo "$n $(tail -1 "$cfg/$n/logfile.txt" 2>/dev/null | sed -n 's/.*DONE (\([A-Z]*\).*/\1/p' | grep . || echo MISSING)"
 done > results.txt
+# results_detail.tsv: check, depth (the sby file's), result, wall seconds (sby's own count; empty when the
+# check was stopped by TIMEOUT), and sby's last summary line (the failed assertion and step, if any)
+for n in $names; do
+  l=$cfg/$n/logfile.txt
+  printf '%s\t%s\t%s\t%s\t%s\n' "$n" "$(sed -n 's/^depth *//p' "$cfg/$n.sby" | head -1)" \
+    "$(tail -1 "$l" 2>/dev/null | sed -n 's/.*DONE (\([A-Z]*\).*/\1/p' | grep . || echo TIMEOUT)" \
+    "$(sed -n 's/.*Elapsed clock time.*(\([0-9]*\))$/\1/p' "$l" 2>/dev/null | tail -1)" \
+    "$(grep -E 'summary: +(engine_0 \(|failed assertion|counterexample|reached)' "$l" 2>/dev/null | tail -1 | sed 's/.*summary: *//')"
+done > results_detail.tsv
 pass=$(grep -c ' PASS$' results.txt); total=$(wc -l < results.txt)
 echo "riscv-formal ${mode}: $pass/$total checks pass (results: $PWD/results.txt)"
 grep -v ' PASS$' results.txt
