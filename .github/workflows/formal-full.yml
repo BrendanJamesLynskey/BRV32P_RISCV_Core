@@ -1,8 +1,10 @@
 # Formal, full depth: every riscv-formal check at the depths of tests/formal/brv32p/checks.cfg
-# (insn 20, reg 25, pc_fwd/pc_bwd/causal/unique 30, liveness 40 with MAXWAIT 3), the deep run that
+# (insn 20, reg 25, pc_fwd/pc_bwd/causal/unique 30, liveness 41 with MAXWAIT 3), the deep run that
 # ci-formal.yml's fast subset stands in for. About 20 solver-hours, so it is split into shards that each
 # finish inside GitHub's 6-hour job limit, and it runs only when started by hand:
 #   Actions -> "Formal, full depth" -> Run workflow   (or: gh workflow run formal-full.yml --ref main)
+#   One or more shards only: the input "only", shard names separated by commas
+#   (gh workflow run formal-full.yml --ref main -f only=liveness); the other shards skip their steps.
 # Never on push or pull request.
 #
 # Shards (balanced from brief 06's timings: insn_add_ch0 took 599 s at depth 20 on a 4-core i7-3770, peak 2.7 GB;
@@ -11,6 +13,9 @@
 #   reg, pc_fwd, pc_bwd, causal, unique, liveness   one check each, at most 335 min
 #   caches-built   the I-cache and D-cache flat-memory proofs (k-induction with brief 06's lemmas) at the built sizes,
 #                  256 and 64 sets, side by side, at most 3 hours (tests/formal/sva/cache_flat_built.sby)
+#   caches-flat-mapped, caches-frame-mapped   the I-cache flat proof at 256 sets and the frame lemma's valid and LRU
+#                  part at 256 / 64 sets, with the valid and LRU memories mapped to flip-flops (cache_built_mapped.sby;
+#                  brief 08), at most 3 hours
 # A check stopped by its time limit is reported as TIMEOUT (not finished at that depth), never as a pass.
 # The summary job joins the shards' results into one table (check, depth, result, time) in the run summary
 # and in the artifact formal-full-summary; counterexample traces of a failed check are in that shard's artifact.
@@ -18,6 +23,11 @@ name: Formal, full depth
 
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: 'Shards to run, comma-separated (e.g. liveness or reg,causal); empty runs all 17'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -47,16 +57,23 @@ jobs:
           - { shard: unique,   select: "unique_ch0",   jobs: 1, timeout: 20100 }
           - { shard: liveness, select: "liveness_ch0", jobs: 1, timeout: 20100 }
           - { shard: caches-built, select: "sva cache_flat_built", jobs: 2, timeout: 10800 }
+          - { shard: caches-flat-mapped, select: "sva cache_built_mapped fi256y fi256b", jobs: 2, timeout: 10800 }
+          - { shard: caches-frame-mapped, select: "sva cache_built_mapped fi256br vi256 vd64", jobs: 3, timeout: 10800 }
+    env:
+      RUN_SHARD: ${{ inputs.only == '' || contains(format(',{0},', inputs.only), format(',{0},', matrix.shard)) }}
     steps:
       - uses: actions/checkout@v4
+        if: env.RUN_SHARD == 'true'
 
       - name: Install the open-source formal tools (the same pinned build as ci-formal.yml)
+        if: env.RUN_SHARD == 'true'
         uses: YosysHQ/setup-oss-cad-suite@v3
         with:
           version: '2026-11-12'
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Run the shard's checks at the checks.cfg depths
+        if: env.RUN_SHARD == 'true'
         run: |
           set -u
           # shellcheck disable=SC2086   # $names and the matrix's select are lists, split on purpose
@@ -64,7 +81,9 @@ jobs:
           set -- ${{ matrix.select }}
           mkdir -p shard-out
           if [ "$1" = sva ]; then   # SVA proofs (the caches' flat-memory proofs at the built sizes): one row per sby task
-            SBY_J=${{ matrix.jobs }} TIMEOUT=${{ matrix.timeout }} OUT=$PWD/build/formal/sva tests/formal/run_sva.sh "$2" || true
+            n=$2; shift 2   # any further words: the sby tasks to run (default: all of the file's tasks)
+            SBY_TASKS="$*" SBY_J=${{ matrix.jobs }} TIMEOUT=${{ matrix.timeout }} OUT=$PWD/build/formal/sva tests/formal/run_sva.sh "$n" || true
+            set -- sva "$n"
             for l in build/formal/sva/"$2"_*/logfile.txt; do
               n=$(basename "$(dirname "$l")")
               printf '%s\t%s\t%s\t%s\t%s\n' "$n" "$(sed -n 's/^depth *//p' "build/formal/sva/$n/config.sby" | head -1)" \
@@ -92,7 +111,7 @@ jobs:
           cat shard-out/${{ matrix.shard }}.tsv
 
       - name: Upload the shard's results
-        if: always()
+        if: always() && env.RUN_SHARD == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: formal-full-${{ matrix.shard }}
@@ -128,8 +147,14 @@ jobs:
           cat formal-full-summary.md >> "$GITHUB_STEP_SUMMARY"
           cat formal-full-summary.md
           # the run fails if any riscv-formal check did not pass (or is missing), so the run's status is that answer;
-          # the cache proofs at built size are reported in the table and do not set it (they may not finish in 3 hours)
-          [ "$(cat shards/*.tsv | grep -c "_ch0")" -eq 115 ] && ! cat shards/*.tsv | awk -F'\t' '$1 ~ /_ch0$/ && $3 != "PASS"' | grep -q .
+          # the cache proofs at built size are reported in the table and do not set it (they may not finish in 3 hours).
+          # A run of some shards only ("only") must have every riscv-formal row it ran PASS, and at least one row.
+          if [ -z "${{ inputs.only }}" ]; then
+            [ "$(cat shards/*.tsv | grep -c "_ch0")" -eq 115 ] && ! cat shards/*.tsv | awk -F'\t' '$1 ~ /_ch0$/ && $3 != "PASS"' | grep -q .
+          else
+            echo "Shards run: ${{ inputs.only }}" | tee -a formal-full-summary.md
+            cat shards/*.tsv | grep -q . && ! cat shards/*.tsv | awk -F'\t' '$1 ~ /_ch0$/ && $3 != "PASS"' | grep -q .
+          fi
 
       - name: Upload the summary
         if: always()

@@ -71,9 +71,11 @@ fabric are not in these proofs; they are covered in section 6. Every input (`ime
 2. For `pc_fwd`, `pc_bwd`, `reg`, `causal`, `unique` and `liveness`: the instruction memory returns the same word
    for the same address (eight words of arbitrary contents, aliased over the address space). Without it these
    checks span several instructions and "find" a pc that holds two different instructions in turn.
-3. For `liveness` only: the memory system never holds the core for more than `MAXWAIT` consecutive cycles
-   (3 in the full run, 1 in the CI subset). Each port alone is not enough: the two ready signals could alternate and
-   never coincide. This is an assumption about the caches, and the liveness result holds only under it.
+3. For `liveness` only: the memory system holds the core for fewer than `MAXWAIT` consecutive cycles. The wrapper
+   counts the cycles in which a fetch or a data access is not ready (`mwait`) and assumes the count never reaches
+   `MAXWAIT`, so at most 2 such cycles come in a row in the full run (`MAXWAIT` 3) and none in the CI subset
+   (`MAXWAIT` 1). Each port alone is not enough: the two ready signals could alternate and never coincide. This is
+   an assumption about the caches, and the liveness result holds only under it.
 
 The multiplier and divider are replaced by cheap stand-ins in formal builds (`RISCV_FORMAL_ALTOPS`, the trick
 riscv-formal's own specs use): the product is `(a + b) ^ K`, and the divider takes two cycles, not 33. These
@@ -112,9 +114,82 @@ five stages, plus fetch, plus the stalls the assumptions allow.
 - `reg`, `pc_fwd`, `pc_bwd`, `causal`, `unique`: they relate two records, so the depth is a retirement plus the next
   one plus stalls: 14 in CI, 25 to 30 in the full run.
 - `liveness`: "the next instruction retires within the depth". A divide takes three cycles, an interrupt flushes and
-  refetches, and each stall adds to it, so the horizon is long: 28 in CI (with MAXWAIT 1), 40 in the full run
-  (MAXWAIT 3). The first attempt at 14, then 20 and 24, failed: not a core bug, a horizon that was too short.
-  A trace at 20 shows an interrupt flushing a division in EX and the handler's own division starting after it.
+  refetches, and each stall adds to it, so the horizon is long: 28 in CI (with MAXWAIT 1), and in the full run
+  (MAXWAIT 3) the check at step 41 for a trigger at step 10, from the worst case derived below. The first attempts
+  at 14, 20 and 24 failed: not a core bug, a horizon that was too short. A trace at 20 shows an interrupt flushing a
+  division in EX and the handler's own division starting after it.
+
+### 5a. The liveness horizon, from the pipeline's worst case (9 Dec 2026)
+
+The owner's decision of 9 Dec 2026: the horizon is the longest time the pipeline can take between two retirements,
+worked out from the RTL, and nothing else; the RTL and `MAXWAIT` stay as they are. riscv-formal's `liveness` check
+picks an instruction whose record appears at the trigger step (10) and asserts that the next record has appeared by
+the check step. A record appears the cycle after an instruction leaves MEM (`brv32p_rvfi.vh`), and a trapping
+instruction leaves a record too, so the question is: after one instruction leaves MEM, how long until the next one
+does?
+
+**What one pipeline step costs.** Every stage moves together: a fetch that is not ready, a data access that is not
+ready, an AMO's read phase and the first MEM cycle of `mqmul2` all stall the whole pipeline (`mem_stall`), and the
+divider holds IF, ID and EX while it is busy. The wrapper allows at most 2 not-ready cycles in a row, and a not-ready
+cycle is possible whenever the core is fetching (`imem_rd`, low only in the `fetch_wait` cycle after a redirect) or
+MEM holds a load or store. So each step of the pipeline takes at most **s = 3 cycles** (2 stalls, then the cycle
+it moves), and the `fetch_wait` cycle with nothing in MEM takes exactly 1.
+
+**Each cause, from the RTL** (`brv32p_core.v`, `hazard_unit.v`, `muldiv.v`, `mq_unit.v`, `csr.v`):
+
+| Cause | What it costs | Where it can fall in the window |
+|---|---|---|
+| Fetch waits | up to 2 cycles before every step, the whole pipeline stalled | every step except a `fetch_wait` cycle with MEM empty |
+| Redirect (mispredict, MRET, FENCE.I, from EX) | ID and EX flushed; the target is fetched in the `fetch_wait` cycle, then IF | once, by the instruction that triggers: it leaves MEM one step after its redirect, in that `fetch_wait` cycle |
+| Straddle (a 32-bit instruction at pc[1] = 1) | one more fetch step, a bubble to ID | the redirect target; not the handler, because `mtvec` is written with bits 1:0 cleared (direct mode only) |
+| Divide (`RISCV_FORMAL_ALTOPS` stand-in, `DIV_LAST` = 2) | 3 cycles busy in EX (the start cycle and two counts); the count runs through stalls, so stalls overlap it | in the instruction an interrupt then flushes (the work is lost), or in the handler's first instruction |
+| Interrupt | flushes the instruction in EX; the handler at `mtvec` starts with a `fetch_wait` cycle and goes through all five stages | at most once per window: taking it clears `mstatus.MIE`, and nothing older is left to flush the handler |
+| AMO read-modify-write | one more MEM step: the read phase stalls the pipeline until the read completes, a cycle that is not a not-ready cycle, so 2 more not-ready cycles can come after it (3 cycles) | the handler's first instruction (the flushed one never reaches MEM) |
+| `mqmul2` first MEM cycle | 1 cycle (at most 1 more than a normal MEM step) | as the AMO, but smaller, so it never sets the worst case |
+| D-cache miss | a not-ready data access: counted in the 2 not-ready cycles per step (the wrapper's count covers both ports) | any step with a load or store in MEM |
+| Load-use, multiply-use, CSR-use, accumulator-use hazards | a bubble behind an older instruction | none: after the redirect and after the interrupt nothing older is in the pipeline |
+| Exception in MEM | its own record (`rvfi_trap`) ends the window | never lengthens it; and trap entry clears MIE, so an exception as the trigger allows no interrupt after it |
+
+**What can stack in one window, and what cannot.** Only two refetches fit in one window: the trigger's own redirect,
+and one interrupt. A second interrupt cannot follow (MIE is 0 in the handler until an MRET, and an MRET retires).
+Nothing can flush the handler's first instruction. A division and an AMO cannot be the same instruction, so the
+handler's first instruction adds one of them (3 cycles either way at s = 3). An exception or an interrupt at the
+trigger refetches only once, so it is shorter than the case below.
+
+**The worst case, cycle by cycle**, counting from the trigger's record (step 10):
+
+| Cycles | What happens |
+|---|---|
+| (before) | the trigger, a mispredicted branch in EX, redirects fetch; it leaves MEM in the `fetch_wait` cycle, which cannot stall |
+| 10 to 12 | the target, a 32-bit instruction at pc[1] = 1, straddles: first half (s) |
+| 13 to 15 | second half: the instruction enters ID (s) |
+| 16 to 18 | it enters EX (s) |
+| 19 to 21 | it is a division: 3 cycles busy |
+| 22 to 24 | an interrupt is taken at its next step, flushing it (s) |
+| 25 | the handler's `fetch_wait` cycle (1, cannot stall) |
+| 26 to 34 | the handler's first instruction (aligned, no straddle) to ID, EX and MEM (3s) |
+| 35 to 37 | it is an AMO: the read phase (s) |
+| 38 to 40 | the write phase; it leaves MEM at the end of step 40 (s) |
+| 41 | its record appears |
+
+So the bound is 4s + 3 + 1 + 5s = 9s + 4 = **31 cycles** with s = 3, and the check step is 10 + 31 = **41**
+(`tests/formal/brv32p/checks.cfg`: `liveness 1 10 41`), with no margin added, because the count is exact: a horizon
+one cycle shorter is broken by this very path. In general the count is 9 x MAXWAIT + 4 for the stand-in divider;
+with the CI subset's MAXWAIT 1 it is 13, inside the subset's 18-cycle horizon. (The real divider is 33 cycles, not
+3; it is not in the riscv-formal build, section 3.)
+
+**Against brief 07's failing trace** (`tests/formal/logs/formal_full_traces/liveness_ch0/`, check at step 40): it is
+this path, step for step. The trigger is a taken `c.beqz` at `0x10` (mispredicted, to `0xd2`); the instruction at
+`0xd2` straddles (its halves are in the words at `0xd0` and `0xd4`) and is a division, `div` (encoding `0x03634233`),
+busy at steps 19 to 21; the interrupt is taken at the end of step 24 and flushes it; the handler at `mtvec` `0x18`
+is `amoand.w` (`0x6033242f`), fetched at step 25 with every step stalled twice, in its read phase at steps 35 to 37
+and stalled in its write phase at steps 38 to 40. (Brief 07's reading named the flushed instruction `amoand.w`; the
+trace shows the division at `0xd2` flushed and the `amoand.w` as the handler's first instruction.) Its record would
+appear at step 41, one cycle after the old check step, which is why the check at 40 failed and why 41 is the bound.
+
+**Result.** `liveness` with the check at step 41 (sby depth 42), `MAXWAIT` 3: **pass**, 204 s, GitHub run
+48372914415 (9 Dec 2026, `formal-full.yml`, shard `liveness` alone). With the failure at 40 this shows the bound is
+tight in both directions: 30 cycles is too few, 31 is enough. The depth-60 diagnostic of brief 07 is superseded.
 
 `sby` in `prove` mode adds k-induction: assume the property holds for k consecutive cycles from any state, show it
 holds at the next. If that succeeds the property holds for all time. The catch is "from any state": the checker may
@@ -171,6 +246,27 @@ I-cache (256 sets) and the 2 KB D-cache (64 sets) themselves did not finish loca
 sizes run with a 3-hour cap in the full-depth workflow (`tests/formal/sva/cache_flat_built.sby`, shard
 `caches-built` of `formal-full.yml`); the result is in section 7.
 
+**At the built sizes, with the valid and LRU memories mapped (9 Dec 2026, brief 08).** What made the built sizes slow
+is the loops: the RTL clears every set's valid bits in a `for` loop on reset and on `FENCE.I`, and Yosys turns each
+loop iteration into a write port, so the I-cache's `valid_mem` has 1,537 write ports at 256 sets (the D-cache's 129
+at 64), which the solver sees as a chain of array stores every cycle. `tests/formal/sva/cache_built_mapped.sby` adds
+`memory_map */valid_mem */lru` and `opt -fast` to the proof script: an equivalence-preserving Yosys pass that writes
+the same memories as 512 (128) enabled flip-flops and a few thousand gates. The RTL is unchanged; the proof is about
+the same circuit without the array. With that, the flat-memory claim (the same lemmas, k-induction, k = 4) passes for
+the **I-cache at its built 256 sets** in 34 s with Yices and 36 s with bitwuzla (GitHub), and the frame lemma's
+**valid and LRU part passes at the built sizes**, 256 I-cache and 64 D-cache sets (bitwuzla, depth 1, any state;
+43 s and 2 s on GitHub).
+Locally all three take about a minute and a half each on the shared i7-3770, with Yosys's mapping at a peak of
+3.6 GB. They run in `ci-formal.yml` (about 2 minutes). Seven seeded faults (`tests/formal/cache_mutants.sh mapped`,
+log `tests/formal/logs/cache_mutants_mapped.txt`) each stop the task they target from passing: in the I-cache, way 1
+compared with way 0's tag, the invalidate in the idle state dropped, the critical word one word late (the flat proof);
+a valid bit and an LRU bit written into the neighbouring set (the frame lemma); in the D-cache, a valid bit and an LRU
+bit written into the neighbouring set (the frame lemma). One gives a counterexample from reset within the depth
+(FAIL); six fail the induction step (UNKNOWN), which for the frame lemma, a claim about any state, is a counterexample
+to it, and for the flat proof matches the earlier faults, whose BMC at 2 sets gives the trace. The plain solver change works too, more slowly:
+bitwuzla on the I-cache at 256 sets without the mapping passes in 1,394 s (about 23 minutes; Yices had not finished
+in 3 hours). All five tasks: GitHub run 48373809987, 9 Dec 2026.
+
 **The per-set argument, and the part of it that is proved.** Why a proof at 2 and 4 sets stands for 64 and 256:
 
 1. *Frame (proved at the built sizes).* `tests/formal/sva/cache_frame.sby` (lemmas in `icache_frame_props.vh` and
@@ -180,9 +276,8 @@ sizes run with a 3-hour cap in the full-depth workflow (`tests/formal/sva/cache_
    memory is involved. It passes at 256 I-cache and 64 D-cache sets in about 10 s each (bitwuzla, 9 Dec 2026). The
    same lemma with the valid and LRU bits (as they were, or cleared by a reset or `FENCE.I`, which clear every set
    alike) passes at 2 sets; at the built sizes that part did not finish in 7 to 8 minutes in three forms (a symbolic
-   set, every set at once, the arrays flattened) and was stopped, so for the valid and LRU bits it is read from the
-   RTL: they are written only at `set` (the fill's last word, a hit's LRU update) and in the reset and invalidate
-   loops, which write every set the same value. Three seeded faults (`tests/formal/cache_mutants.sh frame`: an
+   set, every set at once, the arrays flattened) on 9 Dec, and passes since the valid and LRU memories are mapped to
+   flip-flops in the proof script (`cache_built_mapped.sby`, above). Three seeded faults (`tests/formal/cache_mutants.sh frame`: an
    I-cache tag and a D-cache data word written into the neighbouring set, an I-cache valid bit set in the
    neighbouring set) each fail the tasks they should (`tests/formal/logs/cache_mutants.txt`).
 2. *The shared state does not look at other sets (argument).* Besides the arrays, each cache has one copy of its
@@ -197,9 +292,10 @@ sizes run with a 3-hour cap in the full-depth workflow (`tests/formal/sva/cache_
    uses does not reach the tracked set. The proof at 2 sets therefore covers what the
    tracked set sees at any set count, and the proof at 4 sets passing unchanged is a check of that.
 
-Step 1 is a machine proof at the built sizes (for the tags and data); steps 2 and 3 are an argument, labelled as
-one. The 64-set D-cache no longer needs it: its claim is proved directly at that size (section 7). For the 256-set
-I-cache it is what there is.
+Step 1 is a machine proof at the built sizes, for the tags and data and (since 9 Dec 2026, with the memories mapped)
+for the valid and LRU bits; steps 2 and 3 are an argument, labelled as one. Neither cache needs the argument any more:
+the D-cache's claim is proved directly at its 64 sets and the I-cache's at its 256 sets (above and section 7). It is
+kept as the explanation of why the small proofs carry over.
 
 **Checks of the checks.** Each proof also runs as BMC (I-cache depth 16, D-cache depth 11, both 2 sets) and the
 I-cache has a cover task (the tracked word fetched twice, step 7; the new value fetched after a change and a
@@ -305,7 +401,7 @@ Limits that apply to the B checks as to the rest: the decoder does not trap on a
 `funct3` names), and the specification of riscv-formal describes only what the encodings it recognises must do, so a reserved encoding is not checked; riscv-formal has no specification for SC.W.
 
 **riscv-formal at full depth** (the depths of `checks.cfg`: `insn` 20, `reg` 25, `pc_fwd`, `pc_bwd`, `causal` and
-`unique` 30, `liveness` 40 with MAXWAIT 3; "full depth" means these depths: riscv-formal's own guidance gives no
+`unique` 30, `liveness` 40 with MAXWAIT 3, 41 since the derivation of section 5a; "full depth" means these depths: riscv-formal's own guidance gives no
 numbers, only the cover check as the way to find the depth a core needs, and these were chosen from the pipeline,
 section 5). Run on 9 Dec 2026 by `.github/workflows/formal-full.yml` (started by hand; run 48269119279 at `8ff416a`),
 in 14 shards on GitHub's 4-core runners with the pinned oss-cad-suite: eight shards of 13 or 14 instruction checks,
@@ -313,20 +409,15 @@ four at a time, and one shard each for the six other checks. The joined table is
 `tests/formal/logs/formal_full_2026-12-09.md`. Result: **113 of the 115 checks pass at those depths; `liveness` fails (below), and `pc_fwd` did not finish within its 335-minute cap (one check cannot be split further, so it is recorded as not finished at depth 30). `reg` passed in 2 h 55 min, `causal` in 21 min, `pc_bwd` and `unique` in under a minute; the 109 instruction checks took 20.4 solver-hours together**. Instruction checks took 4 to 40 minutes each
 (`insn_jal` the longest, 2,389 s).
 
-**The `liveness` failure** (a finding; trace in `tests/formal/logs/formal_full_traces/liveness_ch0/`). The check
-picks an instruction that retires at step 10 and asserts that the next one retires by step 40. In the
-counterexample the instruction at step 10 is a taken `c.beqz` to `0xd2`; then every fetch waits two or three cycles
-(the assumption allows up to three stalled cycles in a row, and any number of such runs), an `amoand.w` at `0xd2` is
-flushed by an external interrupt taken at step 23, the handler at `mtvec` (`0x18`) is fetched with the same waits,
-and at step 40 its first instruction is in MEM, held by the pipeline-wide stall of the next fetch. Nothing is lost
-or repeated in the trace; the next retirement is simply later than 30 cycles. A diagnostic run with the check moved
-to step 60 (a 50-cycle horizon; local, 448 s, not part of the evidence and not a change to `checks.cfg`) passes. So
-the core retires within 50 cycles under this memory model but not always within 30: the depth in `checks.cfg` is too
-short for MAXWAIT 3 with interrupts, or the global stall on a fetch wait makes the core slower to retire than the
-depth assumed. Which to change (the depth, with a bound derived from the pipeline, or the stall) is open; the depth
-was not changed to make the check pass.
+**The `liveness` failure at 40, and the horizon now** (trace in `tests/formal/logs/formal_full_traces/liveness_ch0/`).
+The check picked an instruction that retires at step 10 and asserted that the next one retires by step 40. The trace
+is the worst case of section 5a: a mispredicted `c.beqz`, a straddling division at its target flushed by an interrupt
+after its three busy cycles, and the handler's `amoand.w`, every step stalled twice; that record would appear at step
+41. Nothing is lost or repeated. On the owner's decision of 9 Dec 2026 the check step is now 41, the derived bound
+with no margin (section 5a), and `liveness` passes there (GitHub run 48372914415, 204 s). The depth-60 diagnostic run
+of brief 07 is superseded by the derivation.
 
-**The cache proofs at the built sizes** (shard `caches-built`, 3-hour cap, both side by side): the D-cache at its built 64 sets passes (k-induction, Yices, k = 4, 8,093 s, about 2 h 15 min); the I-cache at its built 256 sets did not finish in the 3-hour cap (stopped by the time limit, no result). So the D-cache claim is proved unbounded at the size it is built; for the I-cache the per-set argument of section 6 stands.
+**The cache proofs at the built sizes** (shard `caches-built`, 3-hour cap, both side by side): the D-cache at its built 64 sets passes (k-induction, Yices, k = 4, 8,093 s, about 2 h 15 min); the I-cache at its built 256 sets did not finish in the 3-hour cap (stopped by the time limit, no result). So the D-cache claim is proved unbounded at the size it is built. The I-cache at 256 sets is proved since 9 Dec 2026 (brief 08) with its valid and LRU memories mapped to flip-flops in the proof script: 34 s with Yices, 36 s with bitwuzla (GitHub run 48373809987, shard `caches-flat-mapped`; section 6). Both caches' claims are now proved unbounded at the sizes they are built.
 
 **Real multiplier in the core check** (`REAL_MULDIV=1`, `insn_mul_ch0`, depth 12): steps 0 to 11 clean in 14 s, then the assertion at step 12 had not finished when the 2-hour budget ran out (7,200 s, peak 1.3 GB; 8 Dec 2026).
 
@@ -346,6 +437,9 @@ was not changed to make the check pass.
 | D-cache against a flat memory at its built 64 sets (9 Dec, GitHub) | k-induction (Yices, k = 4), unbounded | pass | 8,093 s |
 | I-cache against a flat memory at its built 256 sets (9 Dec, GitHub) | k-induction (Yices, k = 4) | not finished | 3-hour cap |
 | Caches, per-set frame: tags and data at the built sizes; with valid and LRU at 2 sets (9 Dec) | k-induction, depth 1, any state (bitwuzla) | pass | 9 to 10 s; 7 to 8 s |
+| I-cache against a flat memory at its built 256 sets, valid and LRU memories mapped (9 Dec, brief 08) | k-induction (Yices, k = 4; bitwuzla agrees) | pass | 34 s (bitwuzla 36 s), GitHub; about 1.5 min locally |
+| I-cache against a flat memory at its built 256 sets, not mapped (9 Dec, brief 08) | k-induction (bitwuzla, k = 4) | pass | 1,394 s, GitHub |
+| Caches, per-set frame with the valid and LRU bits at the built sizes, 256 I-cache / 64 D-cache sets, mapped (9 Dec, brief 08) | k-induction, depth 1, any state (bitwuzla) | pass | 43 s / 2 s, GitHub |
 | Multiply, extension and half select | BMC (bitwuzla) at 8 bits | pass | 15 s |
 | Multiply, same | exhaustive simulation (Verilator) at 12 / 16 bits: 67,108,864 / 17,179,869,184 inputs | no mismatch | 25 s with the build / 906 s |
 

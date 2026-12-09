@@ -1,7 +1,7 @@
 ---
 title: BRV32P Datasheet
 docnum: BRV32P-DSH
-revision: 1.5
+revision: 1.6
 date: 2026-12-09
 status: Released
 abstract: BRV32P is a 32-bit RISC-V soft core (RV32IMACB, Machine mode) with a five-stage in-order pipeline, branch prediction, an 8 KB instruction cache and a 2 KB data cache, an AXI4-Lite fabric and a small peripheral set. It implements the ratified B extension (Zba, Zbb, Zbs), Zcb and Zicond, and adds the ratified scalar-cryptography extensions (Zbkb, Zbkc, Zbkx, Zknh, Zkne, Zknd), a Zkr entropy source, and its own Xbrvdsp extension for signal processing, finite fields and ML-KEM arithmetic. This datasheet gives the features, interfaces, parameters, memory map, performance, FPGA and ASIC implementation results, security features, software support, verification status and known limitations. Every number names its source document and whether it was measured on the board, came from simulation or is a tool estimate.
@@ -524,7 +524,7 @@ The verification plan and its status are in **BRV32P-VP**; this is the short for
 | Layer | Result | Type | Source |
 |---|---|---|---|
 | ISA and directed tests, lockstep | 187 of 187, 3 not applicable (instruction by instruction: pc, encoding, register write, store; main's CI, 6 Dec 2026) | Sim | `tests/isa/run_isa.sh`, verification |
-| riscv-formal | 115 of 115 checks pass to depth 12–28 in CI; at the full `checks.cfg` depths (9 Dec 2026) 113 of 115 pass, `pc_fwd` unfinished at 30, `liveness` fails at 40; multiply and divide are stand-ins there, the real units proved on their own (the core's 32-bit multiply for all operands, the divider unbounded) | Formal | `doc/specification.md`, REQ-ISA-4 |
+| riscv-formal | 115 of 115 checks pass to depth 12–28 in CI; at the full `checks.cfg` depths (9 Dec 2026) 113 of 115 pass and `pc_fwd` is unfinished at 30; `liveness`, failing at 40, passes at its derived horizon of 41; multiply and divide are stand-ins there, the real units proved on their own (the core's 32-bit multiply for all operands, the divider unbounded) | Formal | `doc/specification.md`, REQ-ISA-4 |
 | AXI and cache proofs | Fabric unbounded; I-cache and D-cache against a flat memory, one tracked word at any address, unbounded (k-induction, 2 and 4 sets) | Formal | `doc/verification/01-formal.md` |
 | Random programs | 40 seeds on every pull request, more nightly | Sim | `doc/verification/02-random-and-coverage.md` |
 | Unit and pyuvm benches | All pass; 451 of 451 coverage bins; 255 of 262 seeded faults killed | Sim | `doc/verification/03-cocotb-pyuvm.md` |
@@ -562,7 +562,7 @@ and fixed"); notable ones are in the Errata section below.
 | E5 | Timing margin at 50 MHz was below +0.5 ns in two board builds (+0.220 ns and +0.349 ns); now every board build has at least +0.5 ns (5 Dec 2026, main f6206cd, Vivado tool estimates, one run each): board top +1.238 ns, soak +1.397 ns, STFT +1.885 ns, STFT with the test harness +1.620 ns, dashboard with the test harness +1.937 ns, ML-KEM +1.238 ns (the board top's netlist with another program) and secure boot +0.907 ns (REQ-FPGA-5) | Met | Step 1a of `doc/fmax_study.md` (the redirect part), aimed at keeping the margin |
 | E6 | CI gate on benchmark cycles (REQ-PERF-4) built; CoreMark and Embench run on the board with cycles equal to simulation (REQ-PERF-1 Met) | Met | — |
 | E7 | STFT demo: 74–75% CPU on the board against the 60% budget (`doc/stft_demo.md`, R5) | Not met | A real-input FFT, one interleaved twiddle table (`doc/stft_demo.md`) |
-| E8 | riscv-formal bounded at depth 12–28 in CI; at full depth `liveness` fails at 40 (horizon); SC.W has no formal spec; caches proved at 2 and 4 sets, the D-cache also at its built 64 sets; the 256-set I-cache did not finish in 3 hours | Partly met | `doc/verification/01-formal.md` |
+| E8 | riscv-formal bounded at depth 12–28 in CI; at full depth `pc_fwd` unfinished at 30 (`liveness` passes at its derived horizon of 41); SC.W has no formal spec; both caches proved at their built sizes (D-cache 64 sets, I-cache 256 sets) | Partly met | `doc/verification/01-formal.md` |
 | E9 | The directed-test mutant claim is reproducible: 11 of 11 seeded RTL faults killed, run nightly (REQ-VER-4) | Met | — |
 | E10 | Zkr ring-oscillator source run on the board (7 Dec 2026): min-entropy 0.566, 0.683 and 0.774 bit per raw sample over three builds (NIST SP 800-90B tool, board measurement), above the 0.5 bit the health tests assume; measured in a capture bench of its own (REQ-SEC-5) | Met | The source inside a core build, other temperatures and a disturbed supply |
 | E11 | Board power is a tool estimate only (REQ-FPGA-3) | Partly met | A board measurement |
@@ -698,3 +698,4 @@ The board build and loading procedure are in `doc/board_bringup.md`; the ten-min
 | 1.3 | 2026-12-08 | Brendan Lynskey | The ASAP7 standard-cell area is stated in kGE (about 127 kGE, tool estimate); REQ-ASIC-2 is Met (RS 1.8). |
 | 1.4 | 2026-12-08 | Brendan Lynskey | Verification rows: the I-cache proof and both cache proofs unbounded (2 and 4 sets); the real divider and the multiply's half select proved at unit level |
 | 1.5 | 2026-12-09 | Brendan Lynskey | Verification rows: the full-depth riscv-formal run (113 of 115 pass, `pc_fwd` unfinished at 30; `liveness` fails at 40), the core's 32-bit multiply proved, the cache proofs at the built sizes (RS 1.10) |
+| 1.6 | 2026-12-09 | Brendan Lynskey | Verification rows (brief 08): `liveness` passes at its derived horizon of 41 (it failed at 40); the I-cache proved at its built 256 sets; `pc_fwd` at 30 not finished |

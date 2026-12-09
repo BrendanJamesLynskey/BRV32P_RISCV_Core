@@ -380,6 +380,8 @@ tests/formal/run_sva.sh zkr             # SVA proofs: DEAD sticky, seed access r
 tests/formal/run_sva.sh mq_finish       # SVA proof: the mod-q finish equals the series form for every input
 tests/formal/run_sva.sh icache_flat dcache_flat cache_frame muldiv_div mul_core mul_select   # caches vs flat memory and the real divider (unbounded), the caches' per-set frame lemma, the core's 32-bit multiply, the multiply's half select; see doc/verification/01-formal.md
 TIMEOUT=10800 tests/formal/run_sva.sh cache_flat_built   # the cache proofs at the built sizes, 256 and 64 sets (hours; formal-full.yml runs it)
+SBY_TASKS="fi256y vi256 vd64" tests/formal/run_sva.sh cache_built_mapped   # the same at the built sizes with the valid and LRU memories mapped to flip-flops (about 2 minutes; ci-formal.yml)
+tests/formal/cache_mutants.sh mapped   # seven seeded faults, each must stop its built-size proof passing
 tests/formal/cache_mutants.sh            # six seeded cache faults, each must fail the cache proofs (frame: three for the frame lemma)
 tests/formal/mul_mutants.sh              # five seeded multiply faults, each must fail the multiply proof of its operation
 tests/power/run_saif.sh                  # switching activity (SAIF, xsim) for Vivado's power estimate; see doc/lattice_crypto.md

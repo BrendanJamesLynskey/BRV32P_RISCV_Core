@@ -355,5 +355,4 @@ table.pt.wide{min-width:760px}
 table.pt th[scope=row]{color:var(--fg);font-size:14px}
 table.pt th code{white-space:nowrap}
 .pc-svg.only-narrow{display:none}
-@media (max-width:700px){.pc-svg.only-wide{display:none}.pc-svg.only-narrow{display:block}
-  .fig:has(> .pc-svg:not(.full)){overflow-x:auto}.pc-svg:not(.full){min-width:440px}}
+@media (max-width:700px){.pc-svg.only-wide{display:none}.pc-svg.only-narrow{display:block}}
