@@ -1,8 +1,8 @@
 ---
 title: BRV32P Verification Plan
 docnum: BRV32P-VP
-revision: 1.3
-date: 2026-12-08
+revision: 1.4
+date: 2026-12-09
 status: Released
 abstract: How the BRV32P RV32IMAC core and SoC are verified, and what the evidence shows. It sets out the verification strategy and its layers (Spike lockstep, riscv-formal and SVA proofs, constrained-random programs with functional coverage, cocotb and pyuvm unit benches, a UVM 1.2 environment, mutation testing, a board soak and side-channel checks), the environments, the testpoints and coverage model, the staged sign-off criteria V1 to V4 with their status, the results, the regression, and the gaps that remain with the plan for each.
 ---
@@ -15,6 +15,7 @@ abstract: How the BRV32P RV32IMAC core and SoC are verified, and what the eviden
 | 1.1 | 2026-12-08 | Brendan Lynskey | Coverage-bin figure recomputed after the GPIO, timer and UART benches were added: 451 of 451 bins (395 unit, 56 cache; was 376), 43 of 43 tests (was 37); K6 and the unit-bench row of the coverage model. The seeded-fault gate for the directed tests (REQ-VER-4) is repaired and passes again. |
 | 1.2 | 2026-12-08 | Brendan Lynskey | Eleven unit benches (was eight, and six in the section on them), with the five added benches tabled and the bin counts of the others brought up to date; `units.yml` runs the new coverage-bin check (`tests/regress/check_bins.py`), which fails on an unhit bin or a figure that differs from the sum (RS 1.8). |
 | 1.3 | 2026-12-08 | Brendan Lynskey | Formal proofs (brief 06): the I-cache against a flat memory; both cache proofs unbounded by k-induction with lemmas (2 and 4 sets); the real divider unbounded and the multiply's extension and half select at reduced widths, at unit level; SVA table and gaps G2, G3 and G6 updated |
+| 1.4 | 2026-12-09 | Brendan Lynskey | Formal proofs (brief 07): the full-depth riscv-formal run in shards (`formal-full.yml`; 113 of 115 pass, `pc_fwd` unfinished at 30, `liveness` fails at depth 40 on its horizon); the core's 32-bit multiply proved for all operands and operations (`mul_core.sby`, five seeded faults); the caches' per-set frame lemma at the built sizes for tags and data (`cache_frame.sby`, three seeded faults) and the flat-memory proofs at the built sizes (the D-cache also at its built 64 sets; the 256-set I-cache did not finish in 3 hours) |
 
 This plan is built from the repository by `tools/docs/build_docs.py`. The requirement tables, the test-plan tables
 and the sign-off table are copied in at build time from `doc/specification.md` and `doc/verification/testplan.md`,
@@ -176,10 +177,12 @@ follow the protocol, the block's own outputs are proved.
 | Proof | Engine and depth | Claim |
 |---|---|---|
 | AXI fabric | `abc pdr`, unbounded; BMC 30 | `axi_fabric_props.sv`: VALID and payload held until READY on AR, AW, W; each beat offered once; responses routed to the requester |
-| D-cache vs flat memory | k-induction, unbounded (2 and 4 sets); BMC 11 | `dcache_flat.sby`: any completed load of one tracked word, at any address, returns what memory holds, with the buffered store applied, for any interleaving |
-| I-cache vs flat memory | k-induction, unbounded (2 and 4 sets); BMC 16; cover | `icache_flat.sby`: any completed fetch of one tracked word returns what memory holds, unless memory changed there since the last `FENCE.I` or reset; fills, invalidation and resets at any time |
+| D-cache vs flat memory | k-induction, unbounded (2 and 4 sets, and the built 64 sets: `cache_flat_built.sby`, 2 h 15 min); BMC 11 | `dcache_flat.sby`: any completed load of one tracked word, at any address, returns what memory holds, with the buffered store applied, for any interleaving |
+| I-cache vs flat memory | k-induction, unbounded (2 and 4 sets; the built 256 sets did not finish in 3 hours); BMC 16; cover | `icache_flat.sby`: any completed fetch of one tracked word returns what memory holds, unless memory changed there since the last `FENCE.I` or reset; fills, invalidation and resets at any time |
 | Divider (real, 33 cycles) | k-induction, unbounded; BMC 34 (protocol); cover | `muldiv_div.sby`: the result is the RISC-V quotient or remainder for any operands, with division by zero and overflow; floor division follows by the division theorem |
-| Multiply operand extension and half select | BMC at 8 bits; exhaustive simulation at 12 and 16 bits | `mul_select.sv`: MUL, MULH, MULHSU, MULHU as riscv-formal defines them; 32 bits argued from these |
+| Multiply, 32 bits, in the core | `prove` (any state), one task per operation, bitwuzla; Yices agrees | `mul_core.sby`: the core's own multiply lines (no stand-ins) give MUL, MULH, MULHSU, MULHU as riscv-formal defines them for all 32-bit operands; five seeded faults caught (`mul_mutants.sh`) |
+| Multiply operand extension and half select | BMC at 8 bits; exhaustive simulation at 12 and 16 bits | `mul_select.sv`: the same lines with the width a parameter (kept; the 32-bit claim now rests on `mul_core.sby`) |
+| Caches, per-set frame | k-induction, depth 1, any state; built sizes (tags and data), 2 sets (with valid and LRU) | `cache_frame.sby`: an access to another set leaves set t as it was; three seeded faults caught. The step of the per-set argument (`01-formal.md`) that is proved |
 | Fuses, gate, Zkr | unbounded, in CI (`ci-formal.yml`) | the gate and fuse rules; Zkr's sticky `DEAD` state and seed access rules |
 | mod-q finish (`mq_finish.sby`) | exhaustive over 2⁴⁹ inputs | the rewritten pipelined finish equals the series form (`doc/fmax_study.md`) |
 
@@ -362,7 +365,7 @@ The verification requirements, from the specification, with their status:
 
 @@table doc/specification.md "Verification requirements" 1@@
 
-REQ-VER-2 is partly met because the proofs are bounded and the full-depth run was not made. REQ-VER-4 is met:
+REQ-VER-2 is partly met because the riscv-formal proofs are bounded and, at the full depths (9 Dec 2026), `liveness` fails at 40. REQ-VER-4 is met:
 the directed tests kill 11 of 11 seeded RTL faults (`tests/mutants/`, run nightly); the benches' own mutation check
 (REQ-VER-7) is reproducible and is met.
 
@@ -441,7 +444,7 @@ board. Each local result is committed with its log and named as local wherever i
 | ID | Gap | Risk | Next |
 |---|---|---|---|
 | G1 | No code coverage; no commercial simulator (xsim Basic licence refuses `xcrg`) | Unreached RTL is invisible except through surviving mutants | Next: collect line and toggle coverage with Verilator `--coverage` on the ISA and random regressions, and report the unreached lines |
-| G2 | riscv-formal full-depth run not made (the cache proofs are unbounded since 8 Dec 2026, at 2 and 4 sets) | A fault deeper than the bound is not excluded by proof | Next: the full-depth run (`run_subset.sh deep`), about 20 solver-hours by a sample (`insn_add` 160 s at depth 12, 598 s at depth 20, 8 Dec 2026), to be run in shards; and a 32-bit multiply proof |
+| G2 | riscv-formal at full depth (9 Dec 2026, `formal-full.yml`): 113 of 115 pass, `pc_fwd` unfinished at 30, `liveness` fails at 40 (the next retirement comes later than 30 cycles after an interrupt and fetch waits; a 50-cycle horizon passes as a diagnostic). The cache proofs are unbounded at 2 and 4 sets; at the built sizes the D-cache also at its built 64 sets; the 256-set I-cache did not finish in 3 hours | A fault deeper than the bound is not excluded by proof; liveness is not shown within the configured horizon | Next: the liveness depth derived from the pipeline's worst case, or a shorter stall on a fetch wait, and `liveness` again |
 | G3 | Core checks use stand-ins for the product and quotient; the real units are proved at unit level (divider unbounded; multiply extension and half select at 8 bits, exhaustive at 12 and 16), and the composition is an argument | A 32-bit multiply fault that does not show at 16 bits; a pipeline fault that needs the real 33-cycle division | Covered also by lockstep, the divider bench and ML-KEM runs. Next: a 32-bit multiply proof (the core check `insn_mul` with the real multiplier did not finish in 2 hours) |
 | G4 | SC.W has no riscv-formal spec | Its result depends on the reservation, which the retire-stream specs do not model | Covered today by `rv32ua`, the `amo_*` tests, random AMO streams and the soak. Next: a spec with a reservation model |
 | G5 | CSR checks `csrw`, `csrc_*` and the `imem`/`dmem` checks not run | CSR side effects proved only by test | Next: per-CSR RVFI ports |

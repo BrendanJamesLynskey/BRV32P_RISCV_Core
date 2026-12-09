@@ -12,9 +12,11 @@ tests/formal/run_subset.sh            # riscv-formal, fast subset (the CI gate)
 tests/formal/run_subset.sh deep       # riscv-formal at the depths in tests/formal/brv32p/checks.cfg (hours)
 tests/formal/run_subset.sh insn_add_ch0 reg_ch0    # named checks, at the fast depths
 tests/formal/run_sva.sh               # AXI fabric and D-cache proofs (named: axi_fabric dcache_flat icache_flat muldiv_div mul_select ...)
-tests/formal/cache_mutants.sh         # six seeded cache faults, each must fail the cache proofs
+tests/formal/cache_mutants.sh         # six seeded cache faults, each must fail the cache proofs (frame: three for the frame lemma)
+tests/formal/mul_mutants.sh           # five seeded multiply faults, each must fail the 32-bit multiply proof of its operation
 tests/formal/mul_select_exhaustive.sh # the multiply's half select for every input at 12 and 16 bits (Verilator)
 REAL_MULDIV=1 tests/formal/run_subset.sh insn_mul_ch0   # a core check with the real multiplier (did not finish in 2 h)
+gh workflow run formal-full.yml --ref main              # riscv-formal at the full depths, in shards on GitHub (by hand)
 CFG=deep tests/formal/run_subset.sh insn_add_ch0        # a named check at the full depths of checks.cfg
 ```
 
@@ -76,8 +78,8 @@ fabric are not in these proofs; they are covered in section 6. Every input (`ime
 The multiplier and divider are replaced by cheap stand-ins in formal builds (`RISCV_FORMAL_ALTOPS`, the trick
 riscv-formal's own specs use): the product is `(a + b) ^ K`, and the divider takes two cycles, not 33. These
 checks cover operand selection, control, hazards and write-back of the M extension, not the product or quotient.
-The real units are covered separately, at unit level (section 6a, since 8 Dec 2026): the divider by an unbounded
-proof, the multiply's operand extension and half select by an exhaustive proof at reduced widths. Together with the
+The real units are covered separately (section 6a): the divider by an unbounded proof at unit level (8 Dec 2026),
+the multiply by a 32-bit proof of the core's own multiply lines for all four operations (9 Dec 2026). Together with the
 stand-in core checks this is an argument that the real units are covered, not one proof; section 6a states it. The
 arithmetic is also covered by the ISA tests in lockstep with Spike and by the ML-KEM runs.
 
@@ -164,11 +166,40 @@ lemmas name the arrays, and the native front end has no hierarchical references.
   looked up.
 
 With them `sby` `prove` (smtbmc with Yices, k = 4) passes for 2 and 4 sets in each cache, in seconds. The 8 KB
-I-cache (256 sets) and the 2 KB D-cache (64 sets) themselves did not finish: 12 and 25 minutes, then stopped (the
-reset and `FENCE.I` loops over every set's valid bits grow with the sets). The argument that 2 and 4 sets stand for
-the real sizes: the set count changes only the width of the index and the number of copies of per-set state, the
-lemmas are written for the tracked word's set alone, and the proof passes unchanged from 2 to 4 sets; it is an
-argument, not a proof of the 64- and 256-set builds.
+I-cache (256 sets) and the 2 KB D-cache (64 sets) themselves did not finish locally: 12 and 25 minutes, then stopped
+(8 Dec; the reset and `FENCE.I` loops over every set's valid bits grow with the sets). The same proofs at the built
+sizes run with a 3-hour cap in the full-depth workflow (`tests/formal/sva/cache_flat_built.sby`, shard
+`caches-built` of `formal-full.yml`); the result is in section 7.
+
+**The per-set argument, and the part of it that is proved.** Why a proof at 2 and 4 sets stands for 64 and 256:
+
+1. *Frame (proved at the built sizes).* `tests/formal/sva/cache_frame.sby` (lemmas in `icache_frame_props.vh` and
+   `dcache_frame_props.vh`, included under `BRV32P_ICACHE_FRAME` and `BRV32P_DCACHE_FRAME`): for any set `t` and in
+   every cycle, an access whose set index is not `t` leaves set `t`'s tags and data words (both ways) as they were.
+   All inputs are free and the state is any state (k-induction at depth 1), so no assumption about the core or
+   memory is involved. It passes at 256 I-cache and 64 D-cache sets in about 10 s each (bitwuzla, 9 Dec 2026). The
+   same lemma with the valid and LRU bits (as they were, or cleared by a reset or `FENCE.I`, which clear every set
+   alike) passes at 2 sets; at the built sizes that part did not finish in 7 to 8 minutes in three forms (a symbolic
+   set, every set at once, the arrays flattened) and was stopped, so for the valid and LRU bits it is read from the
+   RTL: they are written only at `set` (the fill's last word, a hit's LRU update) and in the reset and invalidate
+   loops, which write every set the same value. Three seeded faults (`tests/formal/cache_mutants.sh frame`: an
+   I-cache tag and a D-cache data word written into the neighbouring set, an I-cache valid bit set in the
+   neighbouring set) each fail the tasks they should (`tests/formal/logs/cache_mutants.txt`).
+2. *The shared state does not look at other sets (argument).* Besides the arrays, each cache has one copy of its
+   control (state, fill counter and way, fill address, critical word, write buffer), and the RTL reads the arrays
+   only at the current access's set. So what the control does next depends on the current set's contents and the
+   inputs, never on a third set's.
+3. *So the claim is per set (argument).* The flat-memory claim concerns one tracked word, in one set. By 1 and 2,
+   the other sets matter only through the accesses made to them, and those change the shared control only through
+   whether they hit or miss (and, for the D-cache, what they store); in the 2-set proof the same sequence can be
+   made in the one other set, with each hit or miss reproduced by the choice of tag (one that set holds, or one it
+   does not), since the accesses, memory and the starting contents are all free. Which way of the other set a fill
+   uses does not reach the tracked set. The proof at 2 sets therefore covers what the
+   tracked set sees at any set count, and the proof at 4 sets passing unchanged is a check of that.
+
+Step 1 is a machine proof at the built sizes (for the tags and data); steps 2 and 3 are an argument, labelled as
+one. The 64-set D-cache no longer needs it: its claim is proved directly at that size (section 7). For the 256-set
+I-cache it is what there is.
 
 **Checks of the checks.** Each proof also runs as BMC (I-cache depth 16, D-cache depth 11, both 2 sets) and the
 I-cache has a cover task (the tracked word fetched twice, step 7; the new value fetched after a change and a
@@ -212,16 +243,33 @@ depth 34 (busy from the start until the result, no result before 32 steps, a hel
 task reaches a signed division's result (step 34). Four seeded faults (the remainder's sign from `rs2`, the restoring
 step keeping a negative trial, division by zero giving 0, one step short) each make the proof fail.
 
-**The multiply** (`tests/formal/sva/mul_select.sv`). The core multiplies in MEM with the Verilog `*` operator on the
-operands extended by one bit (the sign, or 0 for an unsigned operand) and takes the low or the high half. The
-operator is the language's own multiplication, so what can be wrong is the extension and the half; the
-proof obligation is that these give MUL, MULH, MULHSU and MULHU as riscv-formal's specifications define them. At 32
-bits no solver finishes it (two different multipliers must be shown equal; 10 bits already took more than 5
-minutes). The expressions are width-generic, so: proved at 8 bits (`mul_select.sby`, bitwuzla, 18 s), and simulated
-for every operand pair and all four operations at 12 and 16 bits (`tests/formal/mul_select_exhaustive.sh`,
-Verilator: 67,108,864 and 17,179,869,184 inputs, no mismatch). `tests/formal/check_mul_copy.py` fails if the core's
-four multiply lines change without the copy in `mul_select.sv`, and a copy with MULHSU's `rs2` sign-extended
-fails the 8-bit check on 32,640 of 262,144 inputs. The 32-bit claim is an argument from these, not a proof.
+**The multiply, at 32 bits, in the core** (`tests/formal/sva/mul_core.sby`, properties in `mul_core_props.vh`,
+included at the end of `brv32p_core.v` under `BRV32P_MUL_PROPS`; 9 Dec 2026). The core multiplies in MEM with the
+Verilog `*` operator on the operands extended by one bit (the sign, or 0 for an unsigned operand) and takes the low or
+the high half. The proof reads the core's own lines (the real ones: `RISCV_FORMAL_ALTOPS` is not defined) and asserts
+that `mul_result` equals MUL, MULH, MULHSU and MULHU as riscv-formal's specifications write them, at 32 bits, for any
+`rs1_data_mem` and `rs2_data_mem` (the MEM-stage registers are free: `prove`, any state). The decomposition is a case
+split on the operation: each of four tasks cuts `md_op_mem` from the pipeline register and ties it to one operation
+(the four tasks together cover every multiply, `md_op_mem[2] = 0`). With the operation fixed, the operand extension
+is a fixed sign or zero extension, and both sides are one product of the same extended operands read at different
+widths; the solver's word-level rewriting (bitwuzla) then closes each task in 24 to 30 s, and Yices closes the same
+four in 22 to 28 s. Left as one query over all four operations, where the extension is a multiplexer on the
+operation, the same identity did not finish in 4 minutes (8 Dec), and with the operation fixed by an assumption on
+the register slice instead of a cut, MULH did not finish in 3 minutes. A bit-level route was tried too: on a copy of
+the lines with the operation a constant, `abc pdr` proves MUL at once (the low half is the same gates) but had not
+finished MULH after 10 minutes, and boolector had not finished MUL after 5 minutes. What the solver is trusted with
+is its rewriting of products of extended operands; two solvers agree.
+
+Five seeded faults (`tests/formal/mul_mutants.sh`, `tests/formal/logs/mul_mutants.txt`), one edit each to a copy of
+`brv32p_core.v`, each make exactly the tasks of the operations they break fail: MULHSU with `rs2` sign-extended
+(`mulhsu`), MULHU with `rs1` sign-extended (`mulhu`), the high half taken one bit high (`mulh`, `mulhsu`, `mulhu`),
+MULH with `rs1` zero-extended (`mulh`), MUL with bit 0 of the product dropped (`mul`). It runs in `ci-formal.yml`.
+
+The earlier unit check stays: `mul_select.sv` copies the four lines with the width as a parameter, proved at 8 bits
+(`mul_select.sby`, bitwuzla, 18 s) and simulated for every input at 12 and 16 bits
+(`tests/formal/mul_select_exhaustive.sh`, Verilator: 67,108,864 and 17,179,869,184 inputs, no mismatch);
+`tests/formal/check_mul_copy.py` fails if the core's lines change without the copy. The 32-bit claim no longer rests
+on it.
 
 **What covers the real units, and what kind of claim it is.** In the formal build only two things change
 (`RISCV_FORMAL_ALTOPS` in `muldiv.v` and `brv32p_core.v`): the divider's step count (`DIV_LAST`, 2 against 32) with
@@ -235,7 +283,7 @@ which the divider bench and the lockstep ISA tests exercise).
 
 ## 7. Results
 
-All results are in `tests/formal/logs/`; the riscv-formal run was on 3 Dec 2026 and the SVA-style runs on 8 Dec 2026 (28 Nov before the cache and divider proofs), with oss-cad-suite 2026-11-12 (Yosys 0.70, boolector, Yices, bitwuzla), the version CI pins.
+All results are in `tests/formal/logs/`; the riscv-formal CI subset was run on 3 Dec 2026 and at full depth on 9 Dec 2026, the SVA-style runs on 8 and 9 Dec 2026 (28 Nov before the cache and divider proofs), with oss-cad-suite 2026-11-12 (Yosys 0.70, boolector, Yices, bitwuzla), the version CI pins.
 
 **riscv-formal, CI subset as of 3 Dec 2026, with the B extension, Zcb and Zicond: 115 of 115 checks pass** (run again after Zcb and Zicond changed the RV32C expander, `zk_unit` and added `insn_ex`: the same 115 pass; riscv-formal has no specification for Zcb or Zicond, so the list is unchanged) (`riscv_formal_fast_results.txt`; each check's sby last line is in
 `riscv_formal_fast_sby_last_lines.txt`). The 115 are 109 instruction checks (the 70 of RV32I, M and C, the 10 specs of LR and the nine AMOs, and the 29 of the
@@ -256,13 +304,29 @@ were the 70 instruction checks and the six above; the CI gate was 86 checks with
 Limits that apply to the B checks as to the rest: the decoder does not trap on a reserved encoding next to a B instruction (a word with an unassigned `funct7` runs as the base instruction its
 `funct3` names), and the specification of riscv-formal describes only what the encodings it recognises must do, so a reserved encoding is not checked; riscv-formal has no specification for SC.W.
 
-The full-depth run (`run_subset.sh deep`: `insn` 20, `reg` 25, `pc_fwd`, `pc_bwd`, `causal` and `unique` 30,
-`liveness` 40 with MAXWAIT 3) was **not run**. "Full depth" here is the depths of `checks.cfg`: riscv-formal's own
-guidance gives no numbers, only the cover check as the way to find the depth a core needs, and these depths were
-chosen from the pipeline (section 5). A sample on 8 Dec 2026 sized it: `insn_add` took 160 s at depth 12 and 598 s
-(peak 2.7 GB) at depth 20, so the 109 instruction checks alone are about 18 solver-hours, and the whole run about 20
-or more; at the two solver jobs this machine allows that is more than a night. It is planned as shards (for example
-a manually started workflow with a matrix of about a dozen jobs under GitHub's six-hour limit).
+**riscv-formal at full depth** (the depths of `checks.cfg`: `insn` 20, `reg` 25, `pc_fwd`, `pc_bwd`, `causal` and
+`unique` 30, `liveness` 40 with MAXWAIT 3; "full depth" means these depths: riscv-formal's own guidance gives no
+numbers, only the cover check as the way to find the depth a core needs, and these were chosen from the pipeline,
+section 5). Run on 9 Dec 2026 by `.github/workflows/formal-full.yml` (started by hand; run 48269119279 at `8ff416a`),
+in 14 shards on GitHub's 4-core runners with the pinned oss-cad-suite: eight shards of 13 or 14 instruction checks,
+four at a time, and one shard each for the six other checks. The joined table is
+`tests/formal/logs/formal_full_2026-12-09.md`. Result: **113 of the 115 checks pass at those depths; `liveness` fails (below), and `pc_fwd` did not finish within its 335-minute cap (one check cannot be split further, so it is recorded as not finished at depth 30). `reg` passed in 2 h 55 min, `causal` in 21 min, `pc_bwd` and `unique` in under a minute; the 109 instruction checks took 20.4 solver-hours together**. Instruction checks took 4 to 40 minutes each
+(`insn_jal` the longest, 2,389 s).
+
+**The `liveness` failure** (a finding; trace in `tests/formal/logs/formal_full_traces/liveness_ch0/`). The check
+picks an instruction that retires at step 10 and asserts that the next one retires by step 40. In the
+counterexample the instruction at step 10 is a taken `c.beqz` to `0xd2`; then every fetch waits two or three cycles
+(the assumption allows up to three stalled cycles in a row, and any number of such runs), an `amoand.w` at `0xd2` is
+flushed by an external interrupt taken at step 23, the handler at `mtvec` (`0x18`) is fetched with the same waits,
+and at step 40 its first instruction is in MEM, held by the pipeline-wide stall of the next fetch. Nothing is lost
+or repeated in the trace; the next retirement is simply later than 30 cycles. A diagnostic run with the check moved
+to step 60 (a 50-cycle horizon; local, 448 s, not part of the evidence and not a change to `checks.cfg`) passes. So
+the core retires within 50 cycles under this memory model but not always within 30: the depth in `checks.cfg` is too
+short for MAXWAIT 3 with interrupts, or the global stall on a fetch wait makes the core slower to retire than the
+depth assumed. Which to change (the depth, with a bound derived from the pipeline, or the stall) is open; the depth
+was not changed to make the check pass.
+
+**The cache proofs at the built sizes** (shard `caches-built`, 3-hour cap, both side by side): the D-cache at its built 64 sets passes (k-induction, Yices, k = 4, 8,093 s, about 2 h 15 min); the I-cache at its built 256 sets did not finish in the 3-hour cap (stopped by the time limit, no result). So the D-cache claim is proved unbounded at the size it is built; for the I-cache the per-set argument of section 6 stands.
 
 **Real multiplier in the core check** (`REAL_MULDIV=1`, `insn_mul_ch0`, depth 12): steps 0 to 11 clean in 14 s, then the assertion at step 12 had not finished when the 2-hour budget ran out (7,200 s, peak 1.3 GB; 8 Dec 2026).
 
@@ -278,6 +342,10 @@ a manually started workflow with a matrix of about a dozen jobs under GitHub's s
 | I-cache, same claim | BMC, 16, 2 sets; cover (steps 7 and 13) | pass | 3 min 27 s; 4 s |
 | Divider (real) against the RISC-V rules | k-induction (Yices, k = 3), unbounded | pass | 8 s |
 | Divider, protocol | BMC, 34; cover (a signed division's result, step 34) | pass | 6 s; 1 s |
+| Multiply, 32 bits, the core's own lines, MUL / MULH / MULHSU / MULHU (9 Dec) | `prove`, any state, one task per operation (bitwuzla; Yices agrees) | pass | 24 to 30 s each |
+| D-cache against a flat memory at its built 64 sets (9 Dec, GitHub) | k-induction (Yices, k = 4), unbounded | pass | 8,093 s |
+| I-cache against a flat memory at its built 256 sets (9 Dec, GitHub) | k-induction (Yices, k = 4) | not finished | 3-hour cap |
+| Caches, per-set frame: tags and data at the built sizes; with valid and LRU at 2 sets (9 Dec) | k-induction, depth 1, any state (bitwuzla) | pass | 9 to 10 s; 7 to 8 s |
 | Multiply, extension and half select | BMC (bitwuzla) at 8 bits | pass | 15 s |
 | Multiply, same | exhaustive simulation (Verilator) at 12 / 16 bits: 67,108,864 / 17,179,869,184 inputs | no mismatch | 25 s with the build / 906 s |
 
@@ -286,7 +354,10 @@ time given; `tests/formal/logs/real_units_and_depth.txt`): `abc pdr` on the I-ca
 7 minutes); the I-cache BMC without lemmas past step 16 (step 17 over 5 minutes); k-induction at the built sizes,
 256 I-cache sets (12 minutes) and 64 D-cache sets (25 minutes); the divider against the solver's own `/` and `%`,
 BMC 36 (step 34, the first result, over 30 minutes); the multiply identity at 32 bits (bitwuzla, stopped after about
-4 minutes), 10 bits (over 5 minutes) and 12 bits (over 19 minutes).
+4 minutes), 10 bits (over 5 minutes) and 12 bits (over 19 minutes), all as one query over the four operations (the
+32-bit proof of 9 Dec splits it by operation). On 9 Dec: the frame lemma's valid and LRU part at the built sizes (7 to 8
+minutes in three forms, stopped); the multiply bit-level with `abc pdr` (MULH over 10 minutes) and with boolector
+(MUL over 5 minutes).
 
 The same fabric properties on the unfixed fabric fail in BMC (step 4): the second AW/W beat and the AR withdrawn
 before READY (section 8; README, "Found by formal verification").
