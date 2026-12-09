@@ -1,0 +1,8 @@
+# tests/formal/mul_mutants.sh, 9 Dec 2026 07:16 GMT (oss-cad-suite 2026-11-12; SBY_J=1; shared i7-3770)
+M1 (MULHSU: rs2 sign-extended): caught; tasks not passing: mulhsu (expected: mulhsu)
+M2 (MULHU: rs1 sign-extended): caught; tasks not passing: mulhu (expected: mulhu)
+M3 (high half taken one bit high): caught; tasks not passing: mulh mulhsu mulhu (expected: mulh mulhsu mulhu)
+M4 (MULH: rs1 zero-extended): caught; tasks not passing: mulh (expected: mulh)
+M5 (MUL: bit 0 of the product dropped): caught; tasks not passing: mul (expected: mul)
+149.56 s wall
+rc=0

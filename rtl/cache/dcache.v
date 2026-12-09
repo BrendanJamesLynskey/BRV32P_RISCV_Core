@@ -346,5 +346,9 @@ module dcache #(
 `ifdef BRV32P_DCACHE_PROPS
 `include "dcache_flat_props.vh"
 `endif
+// Formal only (tests/formal/sva/cache_frame.sby): the per-set frame lemma. Never defined in a build.
+`ifdef BRV32P_DCACHE_FRAME
+`include "dcache_frame_props.vh"
+`endif
 
 endmodule

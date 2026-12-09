@@ -220,7 +220,7 @@ BRV32P_RISCV_Core/
 ├── .github/workflows/ci.yml          # CI on every push: ISA + lockstep + pipeline trace, testbenches, lint, random streams, RTOS
 ├── .github/workflows/ci-mlkem.yml      # CI: ML-KEM-512 on the core and constant-time Decaps; nightly and when the RTL or tests/bench change
 ├── .github/workflows/ci-formal.yml      # CI: formal subset and SVA proofs; nightly and when the RTL or tests/formal change
-├── .github/workflows/formal-full.yml    # riscv-formal at the full checks.cfg depths in 14 shards; started by hand only
+├── .github/workflows/formal-full.yml    # riscv-formal at the full checks.cfg depths in 14 shards, the cache proofs at built size; started by hand only
 ├── doc/
 │   ├── BRV32P_Design_Report.md       # Detailed micro-architecture write-up
 │   ├── pipeline_trace.md             # The pipeline trace, its checking, and real diagrams
@@ -378,8 +378,9 @@ tests/leakage/run_decode_check.sh                 # the masked decode (assembly 
 tests/run_zkr_tests.sh                  # entropy source unit bench (flow, health tests, a source that dies); see doc/entropy_source.md
 tests/formal/run_sva.sh zkr             # SVA proofs: DEAD sticky, seed access rules; see doc/entropy_source.md
 tests/formal/run_sva.sh mq_finish       # SVA proof: the mod-q finish equals the series form for every input
-tests/formal/run_sva.sh icache_flat dcache_flat muldiv_div mul_core mul_select   # caches vs flat memory and the real divider (unbounded), the core's 32-bit multiply, the multiply's half select; see doc/verification/01-formal.md
-tests/formal/cache_mutants.sh            # six seeded cache faults, each must fail the cache proofs
+tests/formal/run_sva.sh icache_flat dcache_flat cache_frame muldiv_div mul_core mul_select   # caches vs flat memory and the real divider (unbounded), the caches' per-set frame lemma, the core's 32-bit multiply, the multiply's half select; see doc/verification/01-formal.md
+TIMEOUT=10800 tests/formal/run_sva.sh cache_flat_built   # the cache proofs at the built sizes, 256 and 64 sets (hours; formal-full.yml runs it)
+tests/formal/cache_mutants.sh            # six seeded cache faults, each must fail the cache proofs (frame: three for the frame lemma)
 tests/formal/mul_mutants.sh              # five seeded multiply faults, each must fail the multiply proof of its operation
 tests/power/run_saif.sh                  # switching activity (SAIF, xsim) for Vivado's power estimate; see doc/lattice_crypto.md
 tests/power/run_saif_netlist.sh          # the same from the routed netlist (funcsim, xsim), matching 59% of nets; see doc/lattice_crypto.md, Step 5c

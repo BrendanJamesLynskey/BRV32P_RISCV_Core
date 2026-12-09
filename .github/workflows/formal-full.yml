@@ -9,6 +9,8 @@
 # nothing was timed for the six non-instruction checks, which are deeper, so each has a runner to itself):
 #   insn-1 .. insn-8   the 109 instruction checks, every 8th name, 4 at a time, at most 80 min per check
 #   reg, pc_fwd, pc_bwd, causal, unique, liveness   one check each, at most 335 min
+#   caches-built   the I-cache and D-cache flat-memory proofs (k-induction with brief 06's lemmas) at the built sizes,
+#                  256 and 64 sets, side by side, at most 3 hours (tests/formal/sva/cache_flat_built.sby)
 # A check stopped by its time limit is reported as TIMEOUT (not finished at that depth), never as a pass.
 # The summary job joins the shards' results into one table (check, depth, result, time) in the run summary
 # and in the artifact formal-full-summary; counterexample traces of a failed check are in that shard's artifact.
@@ -44,6 +46,7 @@ jobs:
           - { shard: causal,   select: "causal_ch0",   jobs: 1, timeout: 20100 }
           - { shard: unique,   select: "unique_ch0",   jobs: 1, timeout: 20100 }
           - { shard: liveness, select: "liveness_ch0", jobs: 1, timeout: 20100 }
+          - { shard: caches-built, select: "sva cache_flat_built", jobs: 2, timeout: 10800 }
     steps:
       - uses: actions/checkout@v4
 
@@ -59,6 +62,19 @@ jobs:
           # shellcheck disable=SC2086   # $names and the matrix's select are lists, split on purpose
           export CFG=deep IMEM_REGISTERED=1 OUT=$PWD/build/formal
           set -- ${{ matrix.select }}
+          mkdir -p shard-out
+          if [ "$1" = sva ]; then   # SVA proofs (the caches' flat-memory proofs at the built sizes): one row per sby task
+            SBY_J=${{ matrix.jobs }} TIMEOUT=${{ matrix.timeout }} OUT=$PWD/build/formal/sva tests/formal/run_sva.sh "$2" || true
+            for l in build/formal/sva/"$2"_*/logfile.txt; do
+              n=$(basename "$(dirname "$l")")
+              printf '%s\t%s\t%s\t%s\t%s\n' "$n" "$(sed -n 's/^depth *//p' "build/formal/sva/$n/config.sby" | head -1)" \
+                "$(tail -1 "$l" | sed -n 's/.*DONE (\([A-Z]*\).*/\1/p' | grep . || echo TIMEOUT)" \
+                "$(sed -n 's/.*Elapsed clock time.*(\([0-9]*\))$/\1/p' "$l" | tail -1)" \
+                "$(grep -E 'summary: +(engine_0|successful|failed assertion|counterexample)' "$l" | tail -1 | sed 's/.*summary: *//')"
+            done > shard-out/${{ matrix.shard }}.tsv
+            cat shard-out/${{ matrix.shard }}.tsv
+            exit 0
+          fi
           if [ "$1" = insn ]; then
             names=$(tests/formal/run_subset.sh list | grep '^insn_' | awk -v k="$2" -v n="$3" '(NR - 1) % n == k - 1')
           else
@@ -67,7 +83,6 @@ jobs:
           echo "checks in this shard:" $names
           nproc; free -g
           JOBS=${{ matrix.jobs }} TIMEOUT=${{ matrix.timeout }} tests/formal/run_subset.sh $names || true
-          mkdir -p shard-out
           cp build/formal/riscv-formal-run/cores/brv32p/results_detail.tsv shard-out/${{ matrix.shard }}.tsv
           # counterexample traces of any failed check
           for d in build/formal/riscv-formal-run/cores/brv32p/checks/*/; do
@@ -99,7 +114,7 @@ jobs:
         run: |
           set -u
           {
-            echo "# riscv-formal at full depth (checks.cfg), run ${{ github.run_id }}, commit ${{ github.sha }}"
+            echo "# riscv-formal at full depth (checks.cfg) and the cache proofs at built size, run ${{ github.run_id }}, commit ${{ github.sha }}"
             echo
             echo "Depth is the sby file's (riscv-formal adds one step to the checks.cfg depth). Time is sby's wall clock on a"
             echo "GitHub ubuntu-24.04 runner; TIMEOUT means the check was stopped by its shard's time limit (not finished at that depth)."
@@ -112,8 +127,9 @@ jobs:
           } > formal-full-summary.md
           cat formal-full-summary.md >> "$GITHUB_STEP_SUMMARY"
           cat formal-full-summary.md
-          # the run fails if any check did not pass, so the run's status is the answer
-          [ "$(cat shards/*.tsv | wc -l)" -eq 115 ] && ! cat shards/*.tsv | awk -F'\t' '$3 != "PASS"' | grep -q .
+          # the run fails if any riscv-formal check did not pass (or is missing), so the run's status is that answer;
+          # the cache proofs at built size are reported in the table and do not set it (they may not finish in 3 hours)
+          [ "$(cat shards/*.tsv | grep -c "_ch0")" -eq 115 ] && ! cat shards/*.tsv | awk -F'\t' '$1 ~ /_ch0$/ && $3 != "PASS"' | grep -q .
 
       - name: Upload the summary
         if: always()

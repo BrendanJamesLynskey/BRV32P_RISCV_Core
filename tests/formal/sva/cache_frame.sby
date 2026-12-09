@@ -1,0 +1,38 @@
+# The per-set frame lemma of both caches (icache_frame_props.vh, dcache_frame_props.vh): an access to any other set
+# leaves set t as it was. At the built sizes (I-cache 256 sets as the SoC builds it, D-cache 64 sets) for the tag and
+# data arrays; at 2 sets (the size of the flat-memory proofs) for those and the valid and LRU bits. The valid and LRU
+# part at the built sizes did not finish in 10 minutes (the reset and FENCE.I loops write every set's bits), so it is
+# not a task here.
+[tasks]
+i2
+d2
+i256
+d64
+
+[options]
+mode prove
+depth 1
+
+[engines]
+smtbmc bitwuzla
+
+[script]
+verilog_defaults -add -I@rtl@/pkg -I@sva@
+i2:   read -formal -D BRV32P_ICACHE_FRAME @rtl@/cache/icache.v
+i256: read -formal -D BRV32P_ICACHE_FRAME -D BRV32P_FRAME_ARRAYS_ONLY @rtl@/cache/icache.v
+d2:   read -formal -D BRV32P_DCACHE_FRAME @rtl@/cache/dcache.v
+d64:  read -formal -D BRV32P_DCACHE_FRAME -D BRV32P_FRAME_ARRAYS_ONLY @rtl@/cache/dcache.v
+i256: chparam -set SETS 256 icache
+i2:   chparam -set SETS 2 icache
+d64:  chparam -set SETS 64 dcache
+d2:   chparam -set SETS 2 dcache
+i256: prep -top icache
+i2:   prep -top icache
+d64:  prep -top dcache
+d2:   prep -top dcache
+
+[files]
+@sva@/icache_frame_props.vh
+@sva@/dcache_frame_props.vh
+@rtl@/cache/icache.v
+@rtl@/cache/dcache.v
