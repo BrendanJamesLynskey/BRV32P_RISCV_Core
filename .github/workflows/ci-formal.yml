@@ -1,4 +1,5 @@
-# CI, formal: riscv-formal subset and the SVA proofs (about 45 minutes; the cache and divider proofs add a few). It was in ci.yml and ran on every push;
+# CI, formal: riscv-formal subset and the SVA proofs (about 45 minutes; the cache, divider and multiply proofs add a few).
+# The full-depth riscv-formal run is formal-full.yml (started by hand, about 20 solver-hours in shards). It was in ci.yml and ran on every push;
 # it now runs
 # - on every push and pull request that touches the RTL, tests/formal or this file, and
 # - every night at 04:17 UTC on main, and on request (Actions -> "CI, formal" -> Run workflow).
@@ -42,8 +43,8 @@ jobs:
           version: '2026-11-12'
           github-token: ${{ secrets.GITHUB_TOKEN }}   # authenticated API calls: the runner's shared address hits the anonymous rate limit
 
-      - name: SVA proofs (AXI fabric, both caches, the divider, secure-boot fuse/gate and the Zkr entropy source unbounded; the multiply's half select at 8 bits)
-        run: tests/formal/run_sva.sh axi_fabric dcache_flat icache_flat muldiv_div mul_select secboot zkr
+      - name: SVA proofs (AXI fabric, both caches and their per-set frame lemma, the divider, secure-boot fuse/gate and the Zkr entropy source unbounded; the core's 32-bit multiply, one task per operation; the multiply's half select at 8 bits)
+        run: tests/formal/run_sva.sh axi_fabric dcache_flat icache_flat cache_frame muldiv_div mul_core mul_select secboot zkr
 
       - name: The multiply proof's copy of the core's multiply lines is current
         run: python3 tests/formal/check_mul_copy.py

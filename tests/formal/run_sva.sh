@@ -1,6 +1,6 @@
 #!/bin/bash
 # SVA-style (immediate-assert) proofs with sby on the bus fabric, the caches and other blocks.
-#   tests/formal/run_sva.sh [name ...]      names: axi_fabric axi_fabric_deviation dcache_flat icache_flat secboot zkr mq_finish muldiv_div
+#   tests/formal/run_sva.sh [name ...]      names: axi_fabric axi_fabric_deviation dcache_flat icache_flat secboot zkr mq_finish muldiv_div mul_core cache_frame cache_flat_built
 # SBY_J=<n>: at most n sby tasks at once (default: sby's own, one per core). TIMEOUT: seconds per proof file.
 # Native Yosys front end (read -formal); same synchronous-reset copy of the RTL as run_subset.sh.
 set -u

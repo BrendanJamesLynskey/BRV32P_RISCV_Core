@@ -1,0 +1,30 @@
+# The brief 06 flat-memory proofs (icache_flat.sby, dcache_flat.sby, task prove: k-induction with the lemmas) at
+# the built sizes: I-cache 256 sets (the SoC's 8 KB), D-cache 64 sets (2 KB). Hours, so not in ci-formal.yml:
+# run by formal-full.yml (shard caches-built, 3-hour cap) or by hand with TIMEOUT.
+[tasks]
+i256
+d64
+
+[options]
+mode prove
+depth 4
+
+[engines]
+smtbmc yices
+
+[script]
+verilog_defaults -add -I@rtl@/pkg -I@sva@
+i256: read -formal -D IC_SETS=256 -D BRV32P_ICACHE_PROPS -D BRV32P_CACHE_INVARIANTS -sv icache_flat.sv
+i256: read -formal -D BRV32P_ICACHE_PROPS -D BRV32P_CACHE_INVARIANTS @rtl@/cache/icache.v
+i256: prep -top icache_flat
+d64: read -formal -D DC_SETS=64 -D BRV32P_DCACHE_PROPS -D BRV32P_CACHE_INVARIANTS -sv dcache_flat.sv
+d64: read -formal -D BRV32P_DCACHE_PROPS -D BRV32P_CACHE_INVARIANTS @rtl@/cache/dcache.v
+d64: prep -top dcache_flat
+
+[files]
+@sva@/icache_flat.sv
+@sva@/icache_flat_props.vh
+@sva@/dcache_flat.sv
+@sva@/dcache_flat_props.vh
+@rtl@/cache/icache.v
+@rtl@/cache/dcache.v

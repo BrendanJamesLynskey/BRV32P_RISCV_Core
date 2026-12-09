@@ -1,0 +1,32 @@
+[tasks]
+mul
+mulh
+mulhsu
+mulhu
+
+[options]
+mode prove
+depth 1
+
+[engines]
+smtbmc bitwuzla
+
+[script]
+verilog_defaults -add -I@rtl@/pkg -I@sva@ -DBRV32P_ENTROPY_FORMAL -DSYNTHESIS
+read -formal -D BRV32P_MUL_PROPS @rtl@/core/brv32p_core.v
+read -formal @rtl@/core/agu.v @rtl@/core/alu.v @rtl@/core/branch_predictor.v @rtl@/core/compressed_decoder.v @rtl@/core/csr.v @rtl@/core/decoder.v @rtl@/core/dsp_unit.v @rtl@/core/gf_unit.v @rtl@/core/hazard_unit.v @rtl@/core/loop_unit.v @rtl@/core/mq_unit.v @rtl@/core/mq_finish.v @rtl@/core/muldiv.v @rtl@/core/perf_events.v @rtl@/core/regfile.v @rtl@/core/zk_unit.v @rtl@/periph/zkr_entropy.v @rtl@/periph/zkr_health.v
+hierarchy -top brv32p_core
+proc
+# the case split: md_op_mem, the multiply's operation (a slice of the MEM-stage control register), is cut from its
+# register and tied to one operation per task; rs1_data_mem and rs2_data_mem stay free
+cd brv32p_core
+connect -unset md_op_mem
+mul:    connect -set md_op_mem 3'd0
+mulh:   connect -set md_op_mem 3'd1
+mulhsu: connect -set md_op_mem 3'd2
+mulhu:  connect -set md_op_mem 3'd3
+cd ..
+prep -top brv32p_core
+
+[files]
+@sva@/mul_core_props.vh

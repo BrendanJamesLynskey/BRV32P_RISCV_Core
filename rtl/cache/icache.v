@@ -194,5 +194,9 @@ module icache #(
 `ifdef BRV32P_ICACHE_PROPS
 `include "icache_flat_props.vh"
 `endif
+// Formal only (tests/formal/sva/cache_frame.sby): the per-set frame lemma. Never defined in a build.
+`ifdef BRV32P_ICACHE_FRAME
+`include "icache_frame_props.vh"
+`endif
 
 endmodule

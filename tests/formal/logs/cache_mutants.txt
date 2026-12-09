@@ -7,3 +7,9 @@ D2 (store after a write-miss fill dropped): caught; bmc: DONE (FAIL, rc=2); prov
 D3 (store written into the other way): caught; bmc: DONE (FAIL, rc=2); prove: DONE (UNKNOWN, rc=4)
 164.91 s wall
 rc=0
+
+# tests/formal/cache_mutants.sh frame, 9 Dec 2026 07:49 GMT (per-set frame lemma, cache_frame.sby; SBY_J=1)
+F1 (I-cache tag written into the neighbouring set): caught; tasks not passing: i2 i256 (expected: i2 i256)
+F2 (D-cache data written into the neighbouring set): caught; tasks not passing: d2 d64 (expected: d2 d64)
+F3 (I-cache valid bit set in the neighbouring set): caught; tasks not passing: i2 (expected: i2)
+32.67 s wall
