@@ -165,7 +165,7 @@ harness builds met timing; statuses below are for the evidence that exists.
 | ID | Requirement | Acceptance criterion | Status |
 |---|---|---|---|
 | REQ-VER-1 | Every instruction is compared with an independent reference model, on every change. | CI compares ISA tests with Spike instruction by instruction. | Met |
-| REQ-VER-2 | The retire stream and the bus are checked by proof, not only by test. | Formal checks run in CI; their depth is stated. | Partly met |
+| REQ-VER-2 | The retire stream and the bus are checked by proof, not only by test. | The riscv-formal checks pass at the full `checks.cfg` depths with no failures and no unfinished checks, in a committed run, and the caches, the bus and the arithmetic units are proved unbounded (k-induction or PDR) or for all inputs, at the built sizes or with a proved per-set argument. | Partly met |
 | REQ-VER-3 | Random programs and functional coverage, with the empty cells listed. | Forty fixed seeds match Spike; coverage tables list every empty cell. | Met |
 | REQ-VER-4 | Directed tests detect seeded faults (a seeded fault is a single change to the RTL that removes or breaks one behaviour). | Each seeded fault in the directed-test list (`tests/mutants/core_mutants.py`) fails at least one directed test. | Met |
 | REQ-VER-5 | Unit and SoC benches check blocks apart from the core. | The SoC testbench and the cocotb bench pass; each unit bench compares its block with a Python model and closes its declared coverage bins. | Met |

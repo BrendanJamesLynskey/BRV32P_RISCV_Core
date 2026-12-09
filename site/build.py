@@ -539,6 +539,40 @@ def doc_table(hdr, rows, label):
 
 
 def svg_bars(aria, groups, series, vmax, ref=None, ref_label="", W=480, LW=104):
+    """The grouped bar chart twice: labels beside the bars for wider screens, labels above the bars for phones (CSS
+    shows one), so a phone gets a chart that fits its frame with the text at a readable size."""
+    return (_svg_bars(aria, groups, series, vmax, ref, ref_label, W, LW, "pc-svg only-wide")
+            + _svg_bars_narrow(aria, groups, series, vmax, ref, ref_label))
+
+
+def _svg_bars_narrow(aria, groups, series, vmax, ref=None, ref_label="", W=360):
+    """Phone layout of svg_bars: each group's label on its own line, its bars below it at the full width."""
+    BH, GAP, LH, PAD = 11, 2, 16, 10
+    top = 20 if ref is not None else 4
+    n = len(series)
+    gh = LH + n * BH + (n - 1) * GAP + PAD
+    H = top + len(groups) * gh
+    bw = W - 46
+    x = lambda v: 1 + bw * v / vmax
+    o = [f'<svg class="pc-svg full only-narrow" viewBox="0 0 {W} {H:.0f}" role="img" aria-label="{html_escape(aria)}"><title>{html_escape(aria)}</title>']
+    if ref is not None:
+        # the reference label right of its line, or left of it when it would run past the right edge
+        lx, anchor = (x(ref) + 4, "start") if x(ref) + 4 + 6.2 * len(ref_label) <= W else (x(ref) - 4, "end")
+        o.append(f'<line x1="{x(ref):.1f}" x2="{x(ref):.1f}" y1="{top - 4}" y2="{H - PAD + 2}" stroke="var(--mut)" stroke-dasharray="4 3"/>'
+                 f'<text x="{lx:.1f}" y="11" text-anchor="{anchor}" class="svgm" font-size="11">{html_escape(ref_label)}</text>')
+    for gi, (label, vals) in enumerate(groups):
+        y0 = top + gi * gh
+        o.append(f'<text x="1" y="{y0 + 12}" class="svgt" font-size="12">{html_escape(label)}</text>')
+        o.append(f'<line x1="1" x2="1" y1="{y0 + LH - 1}" y2="{y0 + LH + n * BH + (n - 1) * GAP + 1}" stroke="var(--line)"/>')
+        for si, (v, shown) in enumerate(vals):
+            y = y0 + LH + si * (BH + GAP)
+            o.append(f'<rect x="1" y="{y}" width="{max(bw * v / vmax, 1):.1f}" height="{BH}" fill="{series[si][1]}"/>'
+                     f'<text x="{x(v) + 4:.1f}" y="{y + BH - 2}" class="svgm" font-size="11">{html_escape(shown)}</text>')
+    o.append("</svg>")
+    return "".join(o)
+
+
+def _svg_bars(aria, groups, series, vmax, ref, ref_label, W, LW, cls):
     """Horizontal grouped bar chart as inline SVG. groups: [(label, [(value, shown text), ...])], one entry per series.
     The axis starts at zero. Colours are the page's CSS tokens, so the chart follows light and dark."""
     BH, GAP, PAD = 11, 2, 9
@@ -548,7 +582,7 @@ def svg_bars(aria, groups, series, vmax, ref=None, ref_label="", W=480, LW=104):
     H = top + len(groups) * gh + 4
     bw = W - LW - 46
     x = lambda v: LW + bw * v / vmax
-    o = [f'<svg class="pc-svg" viewBox="0 0 {W} {H:.0f}" role="img" aria-label="{html_escape(aria)}"><title>{html_escape(aria)}</title>']
+    o = [f'<svg class="{cls}" viewBox="0 0 {W} {H:.0f}" role="img" aria-label="{html_escape(aria)}"><title>{html_escape(aria)}</title>']
     if ref is not None:
         o.append(f'<line x1="{x(ref):.1f}" x2="{x(ref):.1f}" y1="{top - 4}" y2="{H - 4}" stroke="var(--mut)" stroke-dasharray="4 3"/>'
                  f'<text x="{x(ref) + 4:.1f}" y="11" class="svgm" font-size="11">{html_escape(ref_label)}</text>')
