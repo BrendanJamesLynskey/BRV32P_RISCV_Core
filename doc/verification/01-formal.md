@@ -246,6 +246,27 @@ I-cache (256 sets) and the 2 KB D-cache (64 sets) themselves did not finish loca
 sizes run with a 3-hour cap in the full-depth workflow (`tests/formal/sva/cache_flat_built.sby`, shard
 `caches-built` of `formal-full.yml`); the result is in section 7.
 
+**At the built sizes, with the valid and LRU memories mapped (9 Dec 2026, brief 08).** What made the built sizes slow
+is the loops: the RTL clears every set's valid bits in a `for` loop on reset and on `FENCE.I`, and Yosys turns each
+loop iteration into a write port, so the I-cache's `valid_mem` has 1,537 write ports at 256 sets (the D-cache's 129
+at 64), which the solver sees as a chain of array stores every cycle. `tests/formal/sva/cache_built_mapped.sby` adds
+`memory_map */valid_mem */lru` and `opt -fast` to the proof script: an equivalence-preserving Yosys pass that writes
+the same memories as 512 (128) enabled flip-flops and a few thousand gates. The RTL is unchanged; the proof is about
+the same circuit without the array. With that, the flat-memory claim (the same lemmas, k-induction, k = 4) passes for
+the **I-cache at its built 256 sets** in 34 s with Yices and 36 s with bitwuzla (GitHub), and the frame lemma's
+**valid and LRU part passes at the built sizes**, 256 I-cache and 64 D-cache sets (bitwuzla, depth 1, any state;
+43 s and 2 s on GitHub).
+Locally all three take about a minute and a half each on the shared i7-3770, with Yosys's mapping at a peak of
+3.6 GB. They run in `ci-formal.yml` (about 2 minutes). Seven seeded faults (`tests/formal/cache_mutants.sh mapped`,
+log `tests/formal/logs/cache_mutants_mapped.txt`) each stop the task they target from passing: in the I-cache, way 1
+compared with way 0's tag, the invalidate in the idle state dropped, the critical word one word late (the flat proof);
+a valid bit and an LRU bit written into the neighbouring set (the frame lemma); in the D-cache, a valid bit and an LRU
+bit written into the neighbouring set (the frame lemma). One gives a counterexample from reset within the depth
+(FAIL); six fail the induction step (UNKNOWN), which for the frame lemma, a claim about any state, is a counterexample
+to it, and for the flat proof matches the earlier faults, whose BMC at 2 sets gives the trace. The plain solver change works too, more slowly:
+bitwuzla on the I-cache at 256 sets without the mapping passes in 1,394 s (about 23 minutes; Yices had not finished
+in 3 hours). All five tasks: GitHub run 48373809987, 9 Dec 2026.
+
 **The per-set argument, and the part of it that is proved.** Why a proof at 2 and 4 sets stands for 64 and 256:
 
 1. *Frame (proved at the built sizes).* `tests/formal/sva/cache_frame.sby` (lemmas in `icache_frame_props.vh` and
@@ -255,9 +276,8 @@ sizes run with a 3-hour cap in the full-depth workflow (`tests/formal/sva/cache_
    memory is involved. It passes at 256 I-cache and 64 D-cache sets in about 10 s each (bitwuzla, 9 Dec 2026). The
    same lemma with the valid and LRU bits (as they were, or cleared by a reset or `FENCE.I`, which clear every set
    alike) passes at 2 sets; at the built sizes that part did not finish in 7 to 8 minutes in three forms (a symbolic
-   set, every set at once, the arrays flattened) and was stopped, so for the valid and LRU bits it is read from the
-   RTL: they are written only at `set` (the fill's last word, a hit's LRU update) and in the reset and invalidate
-   loops, which write every set the same value. Three seeded faults (`tests/formal/cache_mutants.sh frame`: an
+   set, every set at once, the arrays flattened) on 9 Dec, and passes since the valid and LRU memories are mapped to
+   flip-flops in the proof script (`cache_built_mapped.sby`, above). Three seeded faults (`tests/formal/cache_mutants.sh frame`: an
    I-cache tag and a D-cache data word written into the neighbouring set, an I-cache valid bit set in the
    neighbouring set) each fail the tasks they should (`tests/formal/logs/cache_mutants.txt`).
 2. *The shared state does not look at other sets (argument).* Besides the arrays, each cache has one copy of its
@@ -272,9 +292,10 @@ sizes run with a 3-hour cap in the full-depth workflow (`tests/formal/sva/cache_
    uses does not reach the tracked set. The proof at 2 sets therefore covers what the
    tracked set sees at any set count, and the proof at 4 sets passing unchanged is a check of that.
 
-Step 1 is a machine proof at the built sizes (for the tags and data); steps 2 and 3 are an argument, labelled as
-one. The 64-set D-cache no longer needs it: its claim is proved directly at that size (section 7). For the 256-set
-I-cache it is what there is.
+Step 1 is a machine proof at the built sizes, for the tags and data and (since 9 Dec 2026, with the memories mapped)
+for the valid and LRU bits; steps 2 and 3 are an argument, labelled as one. Neither cache needs the argument any more:
+the D-cache's claim is proved directly at its 64 sets and the I-cache's at its 256 sets (above and section 7). It is
+kept as the explanation of why the small proofs carry over.
 
 **Checks of the checks.** Each proof also runs as BMC (I-cache depth 16, D-cache depth 11, both 2 sets) and the
 I-cache has a cover task (the tracked word fetched twice, step 7; the new value fetched after a change and a
@@ -380,7 +401,7 @@ Limits that apply to the B checks as to the rest: the decoder does not trap on a
 `funct3` names), and the specification of riscv-formal describes only what the encodings it recognises must do, so a reserved encoding is not checked; riscv-formal has no specification for SC.W.
 
 **riscv-formal at full depth** (the depths of `checks.cfg`: `insn` 20, `reg` 25, `pc_fwd`, `pc_bwd`, `causal` and
-`unique` 30, `liveness` 40 with MAXWAIT 3; "full depth" means these depths: riscv-formal's own guidance gives no
+`unique` 30, `liveness` 40 with MAXWAIT 3, 41 since the derivation of section 5a; "full depth" means these depths: riscv-formal's own guidance gives no
 numbers, only the cover check as the way to find the depth a core needs, and these were chosen from the pipeline,
 section 5). Run on 9 Dec 2026 by `.github/workflows/formal-full.yml` (started by hand; run 48269119279 at `8ff416a`),
 in 14 shards on GitHub's 4-core runners with the pinned oss-cad-suite: eight shards of 13 or 14 instruction checks,
@@ -396,7 +417,7 @@ after its three busy cycles, and the handler's `amoand.w`, every step stalled tw
 with no margin (section 5a), and `liveness` passes there (GitHub run 48372914415, 204 s). The depth-60 diagnostic run
 of brief 07 is superseded by the derivation.
 
-**The cache proofs at the built sizes** (shard `caches-built`, 3-hour cap, both side by side): the D-cache at its built 64 sets passes (k-induction, Yices, k = 4, 8,093 s, about 2 h 15 min); the I-cache at its built 256 sets did not finish in the 3-hour cap (stopped by the time limit, no result). So the D-cache claim is proved unbounded at the size it is built; for the I-cache the per-set argument of section 6 stands.
+**The cache proofs at the built sizes** (shard `caches-built`, 3-hour cap, both side by side): the D-cache at its built 64 sets passes (k-induction, Yices, k = 4, 8,093 s, about 2 h 15 min); the I-cache at its built 256 sets did not finish in the 3-hour cap (stopped by the time limit, no result). So the D-cache claim is proved unbounded at the size it is built. The I-cache at 256 sets is proved since 9 Dec 2026 (brief 08) with its valid and LRU memories mapped to flip-flops in the proof script: 34 s with Yices, 36 s with bitwuzla (GitHub run 48373809987, shard `caches-flat-mapped`; section 6). Both caches' claims are now proved unbounded at the sizes they are built.
 
 **Real multiplier in the core check** (`REAL_MULDIV=1`, `insn_mul_ch0`, depth 12): steps 0 to 11 clean in 14 s, then the assertion at step 12 had not finished when the 2-hour budget ran out (7,200 s, peak 1.3 GB; 8 Dec 2026).
 
@@ -416,6 +437,9 @@ of brief 07 is superseded by the derivation.
 | D-cache against a flat memory at its built 64 sets (9 Dec, GitHub) | k-induction (Yices, k = 4), unbounded | pass | 8,093 s |
 | I-cache against a flat memory at its built 256 sets (9 Dec, GitHub) | k-induction (Yices, k = 4) | not finished | 3-hour cap |
 | Caches, per-set frame: tags and data at the built sizes; with valid and LRU at 2 sets (9 Dec) | k-induction, depth 1, any state (bitwuzla) | pass | 9 to 10 s; 7 to 8 s |
+| I-cache against a flat memory at its built 256 sets, valid and LRU memories mapped (9 Dec, brief 08) | k-induction (Yices, k = 4; bitwuzla agrees) | pass | 34 s (bitwuzla 36 s), GitHub; about 1.5 min locally |
+| I-cache against a flat memory at its built 256 sets, not mapped (9 Dec, brief 08) | k-induction (bitwuzla, k = 4) | pass | 1,394 s, GitHub |
+| Caches, per-set frame with the valid and LRU bits at the built sizes, 256 I-cache / 64 D-cache sets, mapped (9 Dec, brief 08) | k-induction, depth 1, any state (bitwuzla) | pass | 43 s / 2 s, GitHub |
 | Multiply, extension and half select | BMC (bitwuzla) at 8 bits | pass | 15 s |
 | Multiply, same | exhaustive simulation (Verilator) at 12 / 16 bits: 67,108,864 / 17,179,869,184 inputs | no mismatch | 25 s with the build / 906 s |
 

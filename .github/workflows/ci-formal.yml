@@ -46,6 +46,9 @@ jobs:
       - name: SVA proofs (AXI fabric, both caches and their per-set frame lemma, the divider, secure-boot fuse/gate and the Zkr entropy source unbounded; the core's 32-bit multiply, one task per operation; the multiply's half select at 8 bits)
         run: tests/formal/run_sva.sh axi_fabric dcache_flat icache_flat cache_frame muldiv_div mul_core mul_select secboot zkr
 
+      - name: Caches at their built sizes, valid and LRU memories mapped to flip-flops (I-cache flat proof at 256 sets; the frame lemma's valid and LRU part at 256 and 64 sets; about 2 minutes)
+        run: SBY_TASKS="fi256y vi256 vd64" OUT=build/formal/sva_built tests/formal/run_sva.sh cache_built_mapped
+
       - name: The multiply proof's copy of the core's multiply lines is current
         run: python3 tests/formal/check_mul_copy.py
 
@@ -60,3 +63,4 @@ jobs:
           path: |
             build/formal/riscv-formal-run/cores/brv32p/results.txt
             build/formal/sva/*/logfile.txt
+            build/formal/sva_built/*/logfile.txt

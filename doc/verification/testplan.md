@@ -44,7 +44,7 @@ A stage is signed off when every row's threshold is met; a row that is not is a 
 
 | Stage | Criterion | Threshold | Result |
 |---|---|---|---|
-| V1 | riscv-formal fast subset (CI gate: 115 checks, with the A-extension and B-extension specs) | 115 of 115 pass | 115 of 115 (depth 12 to 28; at the full `checks.cfg` depths on 9 Dec 2026, 113 of 115 pass, `pc_fwd` unfinished at 30, `liveness` failing at 40); the 28 Nov 2026 run of `01-formal.md` was 76 of 76, before the A and B extensions |
+| V1 | riscv-formal fast subset (CI gate: 115 checks, with the A-extension and B-extension specs) | 115 of 115 pass | 115 of 115 (depth 12 to 28; at the full `checks.cfg` depths on 9 Dec 2026, 113 of 115 pass, `pc_fwd` unfinished at 30, `liveness` failing at 40 and passing at its derived horizon of 41); the 28 Nov 2026 run of `01-formal.md` was 76 of 76, before the A and B extensions |
 | V1 | AXI fabric SVA | pass, unbounded | pass |
 | V1 | cache SVA | pass to the stated depth | pass (one tracked word at any address, unbounded at 2 and 4 sets; I-cache and D-cache) |
 | V2 | fixed-seed random batch in lockstep | 100% of 40 seeds | 40 of 40 |

@@ -3,7 +3,10 @@
 #   tests/formal/cache_mutants.sh            -> one line per fault; exit 1 if any fault is not caught
 #   tests/formal/cache_mutants.sh frame      -> the faults F1-F3 for the per-set frame lemma (cache_frame.sby) only
 #   tests/formal/cache_mutants.sh mapped     -> the faults M1-M7 for the built-size proofs with the valid and LRU
-#                                               memories mapped to flip-flops (cache_built_mapped.sby): each must FAIL
+#                                               memories mapped to flip-flops (cache_built_mapped.sby): each must stop its
+#                                               task passing, as for the prove tasks above (FAIL: a counterexample from
+#                                               reset within the depth; UNKNOWN: the induction step fails, which for the
+#                                               frame lemma, a claim about any state, is a counterexample to it)
 # Each fault is one edit to a copy of rtl/cache/{icache,dcache}.v; then run_sva.sh runs the proof on that copy.
 set -u
 REPO=${REPO:-$(cd "$(dirname "$0")/../.." && pwd)}
@@ -50,7 +53,7 @@ open(p, "w").write(s.replace(o, n))
 PY
   out=$(REPO="$d/repo" OUT="$d/out" SBY_TASKS="$2" SBY_J=1 TIMEOUT=${TIMEOUT:-1800} "$REPO/tests/formal/run_sva.sh" cache_built_mapped 2>&1)
   res=$(echo "$out" | sed -n "s/^cache_built_mapped_$2 (sby rc=[0-9]*): //p")
-  if echo "$res" | grep -q 'DONE (FAIL'; then v=caught; else v=MISSED; rc=1; fi
+  if echo "$res" | grep -qE 'DONE \((FAIL|UNKNOWN)'; then v=caught; else v=MISSED; rc=1; fi
   echo "$1 ($6): $v; $2: $res"
 }
 if [ "${1:-}" = mapped ]; then

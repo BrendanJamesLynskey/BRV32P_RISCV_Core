@@ -1,7 +1,7 @@
 ---
 title: BRV32P Verification Plan
 docnum: BRV32P-VP
-revision: 1.4
+revision: 1.5
 date: 2026-12-09
 status: Released
 abstract: How the BRV32P RV32IMAC core and SoC are verified, and what the evidence shows. It sets out the verification strategy and its layers (Spike lockstep, riscv-formal and SVA proofs, constrained-random programs with functional coverage, cocotb and pyuvm unit benches, a UVM 1.2 environment, mutation testing, a board soak and side-channel checks), the environments, the testpoints and coverage model, the staged sign-off criteria V1 to V4 with their status, the results, the regression, and the gaps that remain with the plan for each.
@@ -16,6 +16,7 @@ abstract: How the BRV32P RV32IMAC core and SoC are verified, and what the eviden
 | 1.2 | 2026-12-08 | Brendan Lynskey | Eleven unit benches (was eight, and six in the section on them), with the five added benches tabled and the bin counts of the others brought up to date; `units.yml` runs the new coverage-bin check (`tests/regress/check_bins.py`), which fails on an unhit bin or a figure that differs from the sum (RS 1.8). |
 | 1.3 | 2026-12-08 | Brendan Lynskey | Formal proofs (brief 06): the I-cache against a flat memory; both cache proofs unbounded by k-induction with lemmas (2 and 4 sets); the real divider unbounded and the multiply's extension and half select at reduced widths, at unit level; SVA table and gaps G2, G3 and G6 updated |
 | 1.4 | 2026-12-09 | Brendan Lynskey | Formal proofs (brief 07): the full-depth riscv-formal run in shards (`formal-full.yml`; 113 of 115 pass, `pc_fwd` unfinished at 30, `liveness` fails at depth 40 on its horizon); the core's 32-bit multiply proved for all operands and operations (`mul_core.sby`, five seeded faults); the caches' per-set frame lemma at the built sizes for tags and data (`cache_frame.sby`, three seeded faults) and the flat-memory proofs at the built sizes (the D-cache also at its built 64 sets; the 256-set I-cache did not finish in 3 hours) |
+| 1.5 | 2026-12-09 | Brendan Lynskey | Formal (brief 08): the liveness horizon derived from the pipeline's worst case (31 cycles; `liveness` passes at 41); the I-cache proved at its built 256 sets and the frame lemma's valid and LRU bits at the built sizes; REQ-VER-2's criterion reworded (owner, 9 Dec 2026); gap G2 updated |
 
 This plan is built from the repository by `tools/docs/build_docs.py`. The requirement tables, the test-plan tables
 and the sign-off table are copied in at build time from `doc/specification.md` and `doc/verification/testplan.md`,
@@ -365,7 +366,7 @@ The verification requirements, from the specification, with their status:
 
 @@table doc/specification.md "Verification requirements" 1@@
 
-REQ-VER-2 is partly met because the riscv-formal proofs are bounded and, at the full depths (9 Dec 2026), `liveness` fails at 40. REQ-VER-4 is met:
+REQ-VER-2 is partly met because, under its criterion as reworded on 9 Dec 2026, every riscv-formal check needs a committed pass at its full `checks.cfg` depth, and `pc_fwd` has not finished at 30 (`liveness` passes at its derived horizon of 41; both caches are proved at their built sizes). REQ-VER-4 is met:
 the directed tests kill 11 of 11 seeded RTL faults (`tests/mutants/`, run nightly); the benches' own mutation check
 (REQ-VER-7) is reproducible and is met.
 
@@ -444,7 +445,7 @@ board. Each local result is committed with its log and named as local wherever i
 | ID | Gap | Risk | Next |
 |---|---|---|---|
 | G1 | No code coverage; no commercial simulator (xsim Basic licence refuses `xcrg`) | Unreached RTL is invisible except through surviving mutants | Next: collect line and toggle coverage with Verilator `--coverage` on the ISA and random regressions, and report the unreached lines |
-| G2 | riscv-formal at full depth (9 Dec 2026, `formal-full.yml`): 113 of 115 pass, `pc_fwd` unfinished at 30, `liveness` fails at 40 (the next retirement comes later than 30 cycles after an interrupt and fetch waits; a 50-cycle horizon passes as a diagnostic). The cache proofs are unbounded at 2 and 4 sets; at the built sizes the D-cache also at its built 64 sets; the 256-set I-cache did not finish in 3 hours | A fault deeper than the bound is not excluded by proof; liveness is not shown within the configured horizon | Next: the liveness depth derived from the pipeline's worst case, or a shorter stall on a fetch wait, and `liveness` again |
+| G2 | riscv-formal at full depth (9 Dec 2026, `formal-full.yml`): 113 of 115 pass and `pc_fwd` is unfinished at 30; `liveness` failed at 40 and passes at 41, the horizon derived from the pipeline's worst case (31 cycles, 9 Dec 2026). The cache proofs are unbounded at 2 and 4 sets and at the built sizes (D-cache 64 sets; I-cache 256 sets with the valid and LRU memories mapped to flip-flops in the proof script) | A fault deeper than the bound is not excluded by proof; the pc chain is not checked to depth 30 | Next: `pc_fwd` at 30, a local overnight run |
 | G3 | Core checks use stand-ins for the product and quotient; the real units are proved at unit level (divider unbounded; multiply extension and half select at 8 bits, exhaustive at 12 and 16), and the composition is an argument | A 32-bit multiply fault that does not show at 16 bits; a pipeline fault that needs the real 33-cycle division | Covered also by lockstep, the divider bench and ML-KEM runs. Next: a 32-bit multiply proof (the core check `insn_mul` with the real multiplier did not finish in 2 hours) |
 | G4 | SC.W has no riscv-formal spec | Its result depends on the reservation, which the retire-stream specs do not model | Covered today by `rv32ua`, the `amo_*` tests, random AMO streams and the soak. Next: a spec with a reservation model |
 | G5 | CSR checks `csrw`, `csrc_*` and the `imem`/`dmem` checks not run | CSR side effects proved only by test | Next: per-CSR RVFI ports |
