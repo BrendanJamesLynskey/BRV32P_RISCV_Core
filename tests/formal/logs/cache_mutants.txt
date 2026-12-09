@@ -1,0 +1,9 @@
+# tests/formal/cache_mutants.sh, 8 Dec 2026 (oss-cad-suite 2026-11-12; SBY_J=1)
+I1 (way 1 compared with way 0's tag): caught; bmc: DONE (FAIL, rc=2); prove: DONE (UNKNOWN, rc=4)
+I2 (FENCE.I in the idle state dropped): caught; bmc: DONE (FAIL, rc=2); prove: DONE (UNKNOWN, rc=4)
+I3 (critical word taken one word late): caught; bmc: DONE (FAIL, rc=2); prove: DONE (FAIL, rc=2)
+D1 (store hit not written into the line): caught; bmc: DONE (FAIL, rc=2); prove: DONE (UNKNOWN, rc=4)
+D2 (store after a write-miss fill dropped): caught; bmc: DONE (FAIL, rc=2); prove: DONE (UNKNOWN, rc=4)
+D3 (store written into the other way): caught; bmc: DONE (FAIL, rc=2); prove: DONE (UNKNOWN, rc=4)
+164.91 s wall
+rc=0

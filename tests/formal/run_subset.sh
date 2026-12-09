@@ -3,11 +3,13 @@
 #
 #   tests/formal/run_subset.sh              fast subset: the CI gate
 #   tests/formal/run_subset.sh deep         the depths in checks.cfg (hours)
-#   tests/formal/run_subset.sh <check>...   named checks, e.g. insn_add_ch0 reg_ch0
+#   tests/formal/run_subset.sh <check>...   named checks, e.g. insn_add_ch0 reg_ch0 (CFG=deep: at the deep depths)
 #
 # Environment: REPO (default: this checkout), OUT (default: build/formal), OVERLAY (files copied over rtl/),
 # JOBS (parallel sby runs, default 2), TIMEOUT (seconds per check, default 1800).
 # IMEM_REGISTERED=1: model the instruction memory as a registered read (a core whose I-cache reads one cycle ahead).
+# REAL_MULDIV=1: build without RISCV_FORMAL_ALTOPS, so the real multiplier and divider are in the core and the
+#   instruction specs use the real arithmetic (for the insn_mul* and insn_div* checks; the divider then takes 33 cycles).
 # Tools: yosys, sby and boolector (oss-cad-suite), python3.
 # Which source fronts the core: native Yosys read_verilog -sv (no slang, no sv2v);
 # the core is plain Verilog-2001 plus `include.
@@ -38,9 +40,10 @@ cp "$REPO"/tests/formal/insns_a/insn_*.v "$RUN/insns/"
 { cat "$RF/insns/isa_rv32imc.txt"; echo; ls "$REPO"/tests/formal/insns_a/ | sed -n 's/^insn_\(.*\)\.v$/\1/p'; cat "$REPO/tests/formal/insns_b.txt"; } | sed '/^$/d' > "$RUN/insns/isa_rv32imac.txt"
 rm -f "$RUN/insns/isa_rv32imac.v"
 cd "$RUN/cores/brv32p"
-if [ "$mode" = deep ]; then cfg=checks; else cfg=fast; fi
+if [ "$mode" = deep ] || [ "${CFG:-}" = deep ]; then cfg=checks; else cfg=fast; fi   # CFG=deep: named checks at the deep depths
 # wrapper.sv lives in tests/, the RTL in the patched copy
 sed -e "s|@repo@/tests|$REPO/tests|g" -e "s|@repo@|$RUN/src|g" "$REPO/tests/formal/brv32p/checks.cfg" > "$cfg.cfg"
+[ -n "${REAL_MULDIV:-}" ] && sed -i '/^`define RISCV_FORMAL_ALTOPS$/d' "$cfg.cfg"
 [ -n "${IMEM_REGISTERED:-}" ] && sed -i 's/^`define BRV32P_IMEM_MODEL$/`define BRV32P_IMEM_MODEL\n`define BRV32P_IMEM_REGISTERED/' "$cfg.cfg"
 if [ "$cfg" = fast ]; then   # the CI gate: modest depths
   python3 - "$cfg.cfg" <<'PY'

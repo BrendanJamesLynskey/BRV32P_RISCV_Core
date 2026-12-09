@@ -1,19 +1,32 @@
 [tasks]
 bmc
+prove
+prove4
 
 [options]
-mode bmc
-depth 11
+bmc: mode bmc
+bmc: depth 11
+prove: mode prove
+prove: depth 4
+prove4: mode prove
+prove4: depth 4
 
 [engines]
-smtbmc boolector
+bmc: smtbmc boolector
+prove: smtbmc yices
+prove4: smtbmc yices
 
 [script]
-verilog_defaults -add -I@rtl@/pkg
-read -formal -sv dcache_flat.sv
-read -formal @rtl@/cache/dcache.v
+verilog_defaults -add -I@rtl@/pkg -I@sva@
+bmc: read -formal -D DC_SETS=2 -D BRV32P_DCACHE_PROPS -sv dcache_flat.sv
+bmc: read -formal -D BRV32P_DCACHE_PROPS @rtl@/cache/dcache.v
+prove: read -formal -D DC_SETS=2 -D BRV32P_DCACHE_PROPS -D BRV32P_CACHE_INVARIANTS -sv dcache_flat.sv
+prove: read -formal -D BRV32P_DCACHE_PROPS -D BRV32P_CACHE_INVARIANTS @rtl@/cache/dcache.v
+prove4: read -formal -D DC_SETS=4 -D BRV32P_DCACHE_PROPS -D BRV32P_CACHE_INVARIANTS -sv dcache_flat.sv
+prove4: read -formal -D BRV32P_DCACHE_PROPS -D BRV32P_CACHE_INVARIANTS @rtl@/cache/dcache.v
 prep -top dcache_flat
 
 [files]
 @sva@/dcache_flat.sv
+@sva@/dcache_flat_props.vh
 @rtl@/cache/dcache.v

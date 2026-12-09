@@ -151,7 +151,7 @@ BRV32P_RISCV_Core/
 │   ├── directed/                     # Own tests: FENCE.I, misaligned traps, interrupts, uncached peripherals; the caches' sizes and write-through (cache_geom.S, dcache_wt.S with dcache_wt.chk), the reset state (reset_state.S), the timer interrupt latency (irq_latency.S); zb.S, zcb.S and zicond.S (every B-extension, Zcb and Zicond instruction, written by gen_zb.py and gen_zcb.py from the Python model of the specification)
 │   ├── units/                        # cocotb unit benches (ALU, B extension, divider, decoder, RV32C, hazard unit, CSR file, branch predictor, GPIO, timer, UART), reference models, mutants (test_zb.py: Zba, Zbb, Zbs)
 │   ├── regress/                      # Nightly summary, history, and check_bins.py (CI fails on an unhit coverage bin or a stale bin count)
-│   ├── formal/                       # riscv-formal wrapper and checks, run_subset.sh; insns_a (A-extension specs), insns_b.txt (the 29 B-extension instructions)
+│   ├── formal/                       # riscv-formal wrapper and checks, run_subset.sh; sva/ (fabric, I-cache, D-cache, divider and multiply proofs), run_sva.sh, cache_mutants.sh; insns_a (A-extension specs), insns_b.txt (the 29 B-extension instructions)
 │   ├── random/                       # Constrained-random streams in lockstep with Spike (gen_random.py: plain, AMO, calls and ZB=1 for the bitmanip block)
 │   ├── power/                        # Power from simulated activity: ML-KEM polynomial-product workload, SAIF from xsim
 │   ├── bench/                        # DSP, crypto, finite-field and ML-KEM benchmarks (C), data generator, ML-KEM model, cycle report
@@ -377,6 +377,8 @@ tests/leakage/run_decode_check.sh                 # the masked decode (assembly 
 tests/run_zkr_tests.sh                  # entropy source unit bench (flow, health tests, a source that dies); see doc/entropy_source.md
 tests/formal/run_sva.sh zkr             # SVA proofs: DEAD sticky, seed access rules; see doc/entropy_source.md
 tests/formal/run_sva.sh mq_finish       # SVA proof: the mod-q finish equals the series form for every input
+tests/formal/run_sva.sh icache_flat dcache_flat muldiv_div mul_select   # caches vs flat memory and the real divider (unbounded), the multiply's half select; see doc/verification/01-formal.md
+tests/formal/cache_mutants.sh            # six seeded cache faults, each must fail the cache proofs
 tests/power/run_saif.sh                  # switching activity (SAIF, xsim) for Vivado's power estimate; see doc/lattice_crypto.md
 tests/power/run_saif_netlist.sh          # the same from the routed netlist (funcsim, xsim), matching 59% of nets; see doc/lattice_crypto.md, Step 5c
 ```

@@ -1,0 +1,7 @@
+# tests/formal/mul_select_exhaustive.sh, 8 Dec 2026 (Verilator from oss-cad-suite 2026-11-12)
+W=8: 262144 inputs checked, 0 mismatches
+W=12: 67108864 inputs checked, 0 mismatches
+W=16: 17179869184 inputs checked, 0 mismatches
+905.80 s wall, 331024 KB
+# the same at W=8 on a copy with MULHSU's rs2 sign-extended (a seeded fault):
+W=8: 262144 inputs checked, 32640 mismatches (first: op 2 x 1 y 84)

@@ -341,4 +341,10 @@ module dcache #(
       tag_mem[{set_idx, fill_way}] <= tag;
   end
 
+  // Formal only (tests/formal/sva/dcache_flat.sby): the flat-memory model,
+  // the claim and the inductive invariants. Never defined in a build.
+`ifdef BRV32P_DCACHE_PROPS
+`include "dcache_flat_props.vh"
+`endif
+
 endmodule

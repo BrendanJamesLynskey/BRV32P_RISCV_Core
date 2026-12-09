@@ -1,0 +1,38 @@
+[tasks]
+bmc
+cover
+prove
+prove4
+
+[options]
+bmc: mode bmc
+bmc: depth 16
+cover: mode cover
+cover: depth 16
+prove: mode prove
+prove: depth 4
+prove4: mode prove
+prove4: depth 4
+
+[engines]
+bmc: smtbmc boolector
+cover: smtbmc boolector
+prove: smtbmc yices
+prove4: smtbmc yices
+
+[script]
+verilog_defaults -add -I@rtl@/pkg -I@sva@
+bmc: read -formal -D IC_SETS=2 -D BRV32P_ICACHE_PROPS -sv icache_flat.sv
+bmc: read -formal -D BRV32P_ICACHE_PROPS @rtl@/cache/icache.v
+cover: read -formal -D IC_SETS=2 -D BRV32P_ICACHE_PROPS -sv icache_flat.sv
+cover: read -formal -D BRV32P_ICACHE_PROPS @rtl@/cache/icache.v
+prove: read -formal -D IC_SETS=2 -D BRV32P_ICACHE_PROPS -D BRV32P_CACHE_INVARIANTS -sv icache_flat.sv
+prove: read -formal -D BRV32P_ICACHE_PROPS -D BRV32P_CACHE_INVARIANTS @rtl@/cache/icache.v
+prove4: read -formal -D IC_SETS=4 -D BRV32P_ICACHE_PROPS -D BRV32P_CACHE_INVARIANTS -sv icache_flat.sv
+prove4: read -formal -D BRV32P_ICACHE_PROPS -D BRV32P_CACHE_INVARIANTS @rtl@/cache/icache.v
+prep -top icache_flat
+
+[files]
+@sva@/icache_flat.sv
+@sva@/icache_flat_props.vh
+@rtl@/cache/icache.v
