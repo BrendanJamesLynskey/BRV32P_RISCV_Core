@@ -53,7 +53,7 @@ fi
 [ "${WARM:-0}" = 1 ] && { tag="${tag}_warm"; defs+=(-DCT_WARM=1); }
 case "$be" in
   ref) srcs=("$HERE/mlkem.c") ;;
-  ext) srcs=("$B/ct_mlkem_x.o"); defs+=(-DMLKEM_EXT) ;;
+  ext) srcs=("$B/ct_mlkem_x.o" "$B/ct_mlkem_x_acc.o"); defs+=(-DMLKEM_EXT) ;;
   *) echo "unknown back end: $be (ref or ext)"; exit 2 ;;
 esac
 
@@ -61,6 +61,7 @@ python3 "$HERE/gen_data.py" > "$B/bench_data.h"
 python3 "$HERE/gen_kem.py" > "$B/kem_data.h"
 CFLAGS=(-O2 -falign-loops=4 -mabi=ilp32 -mcmodel=medany -ffreestanding -I "$B" -I "$HERE")
 "${CROSS}gcc" "${CFLAGS[@]}" -march="$MARCH_ZK" -c "$HERE/mlkem_x.c" -o "$B/ct_mlkem_x.o"
+"${CROSS}gcc" "${CFLAGS[@]}" -march="$MARCH_ZK" -c "$HERE/mlkem_x_acc.c" -o "$B/ct_mlkem_x_acc.o"
 # the Keccak variant as run_kem.sh: the masked build defaults to the scheduled bit-interleaved one, the others to 64-bit lanes
 KECCAK="${KECCAK:-$([ "${MASKED:-0}" = 1 ] && echo bi_zbkb || echo 64)}"
 case "$KECCAK" in

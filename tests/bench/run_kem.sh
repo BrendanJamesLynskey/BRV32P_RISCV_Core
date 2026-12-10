@@ -100,6 +100,7 @@ if [ "${MASKED:-0}" = 1 ]; then
 fi
 CFLAGS=(-O2 -falign-loops=4 -mabi=ilp32 -mcmodel=medany -ffreestanding -I "$B" -I "$HERE")
 "${CROSS}gcc" "${CFLAGS[@]}" -march="$MARCH_ZK" -c "$HERE/mlkem_x.c" -o "$B/mlkem_x.o"
+"${CROSS}gcc" "${CFLAGS[@]}" -march="$MARCH_ZK" -c "$HERE/mlkem_x_acc.c" -o "$B/mlkem_x_acc.o"
 "${CROSS}gcc" "${CFLAGS[@]}" "${kdefs[@]}" -march="$kmarch" -c "$HERE/keccak.c" -o "$B/keccak$suffix.o"
 kobjs=("$B/keccak$suffix.o")
 if [ "$KECCAK" = bi_zbkb ]; then       # the permutation in scheduled assembly (gen_keccak_asm.py)
@@ -117,7 +118,7 @@ for be in "${backends[@]}"; do
   suffix_k="$suffix"; suffix="$suffix$MTAG"
   case "$be" in
     ref) srcs=("$HERE/mlkem.c"); defs=() ;;
-    ext) srcs=("$B/mlkem_x.o"); defs=(-DMLKEM_EXT) ;;
+    ext) srcs=("$B/mlkem_x.o" "$B/mlkem_x_acc.o"); defs=(-DMLKEM_EXT) ;;
     *) echo "unknown back end: $be (ref or ext)"; exit 2 ;;
   esac
   elf="$B/kem_$be$suffix.elf"

@@ -15,12 +15,13 @@ python3 "$BENCH/gen_data.py" > "$B/bench_data.h"
 python3 "$BENCH/gen_kem.py" > "$B/kem_data.h"
 CFLAGS=(-O2 -falign-loops=4 -mabi=ilp32 -mcmodel=medany -ffreestanding -I "$B" -I "$BENCH")
 "${CROSS}gcc" "${CFLAGS[@]}" -march="$MARCH_ZK" -c "$BENCH/mlkem_x.c" -o "$B/mlkem_x.o"
+"${CROSS}gcc" "${CFLAGS[@]}" -march="$MARCH_ZK" -c "$BENCH/mlkem_x_acc.c" -o "$B/mlkem_x_acc.o"
 "${CROSS}gcc" "${CFLAGS[@]}" -march="$MARCH" -c "$BENCH/keccak.c" -o "$B/keccak.o"
 backends=("$@"); [ ${#backends[@]} -eq 0 ] && backends=(ref ext)
 for be in "${backends[@]}"; do
   case "$be" in
     ref) srcs=("$BENCH/mlkem.c"); defs=() ;;
-    ext) srcs=("$B/mlkem_x.o"); defs=(-DMLKEM_EXT) ;;
+    ext) srcs=("$B/mlkem_x.o" "$B/mlkem_x_acc.o"); defs=(-DMLKEM_EXT) ;;
     *) echo "unknown back end: $be (ref or ext)"; exit 2 ;;
   esac
   elf="$B/kem_$be.elf"
