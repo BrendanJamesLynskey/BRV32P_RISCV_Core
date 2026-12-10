@@ -10,7 +10,9 @@ reference C and the Xbrvdsp kernels: correctness and cycle cost are measured bel
 (`doc/leakage_assessment.md`, REQ-SEC-7) found that the first version, masked in the algorithm, **failed a first-order
 t-test on this pipeline in the toggle model** (the shares of a value pass through the same pipeline registers one after the
 other). The share operations are therefore written to keep the shares apart in the pipeline ("Why pipelines break
-masking, and the fix", below), and in the model the separated decode and compare pass. Everything about leakage here is a
+masking, and the fix", below), and in the model the separated decode and compare pass. Since 10 Dec 2026 the message stays
+in shares after the decode: Keccak is masked ("Masked Keccak", below), and so are the re-encryption and its compare ("The
+masked re-encryption"); only the final compare bit and the output key are recombined. Everything about leakage here is a
 **simulation of a Hamming-distance model with placeholder noise**, not a measurement on the board, and glitches are not
 modelled: "masked in the algorithm and tested in a model", not "measured secure".
 
@@ -48,17 +50,20 @@ Two things make it fail in practice, both measured later and not assumed away:
 | Secret key `s` (as it sits in memory) | yes | two arithmetic shares mod q, **refreshed with fresh randomness on every Decaps** |
 | `w = v - NTT^-1(s o NTT(u))`: the NTT-domain product and inverse NTT | yes | linear in `s`, with `u` and `v` public: each share goes through the ordinary polynomial back end alone, `w0 = v - (s0 u)`, `w1 = -(s1 u)`. The same code for the reference C and the Xbrvdsp kernels: the extension needs no change |
 | Message decode (`Compress_1` of `w`) | yes | arithmetic-to-boolean conversion, below |
-| Hashes `G`, `J` (SHA3 / SHAKE) | **no** | the message `m'` is recombined (marked UNMASK POINT in the source) and hashed in the clear. Masked Keccak is a later pull request |
-| Re-encryption (`c' = Enc(ek, m'; r')`) | **no** | it follows from the unmasked `m'` and `r'` |
-| Re-encryption compare `c == c'` | yes, on shares | `c'` is split into boolean shares and compared through a masked AND tree; only the final one-bit result, which selects the key, is recombined. Because `c'` exists unshared upstream, **this part is ready for a masked re-encryption but is not yet protection**; it is correct and costed now so that the later step changes less |
-| Centred binomial sampling (`masked_cbd`) | built and tested, **not wired in** | boolean shares of the PRF output to arithmetic shares of the coefficients (B2A). Decaps's PRF output is already unmasked at that point; the routine is for KeyGen and for the masked-Keccak Decaps |
+| Hash `G` (SHA3-512 of `m' || h`) | yes | masked Keccak-f[1600] on two boolean shares of the state (below); `K'` and the coins `r'` come out as boolean shares |
+| PRF (SHAKE256 of `r' || nonce`) | yes | the same masked Keccak; the noise bytes come out as boolean shares |
+| Centred binomial sampling (`masked_cbd`) | yes | boolean shares of the PRF output to arithmetic shares of `y`, `e1`, `e2` (B2A, one random word per bit) |
+| Re-encryption (`u' = NTT^-1(A^T y) + e1`, `v' = NTT^-1(t y) + e2 + Decompress_1(m')`) | yes | `A` and `t` are public, so the products are linear: each share goes through the ordinary back end alone. The message bits go to arithmetic shares by the same B2A, times 1665 |
+| Re-encryption compare `c == c'` | yes, on shares | in the decompressed domain: each coefficient of `u'` and `v'`, in arithmetic shares, is checked against the interval of `x` that compresses to `c`'s coefficient (the decode's masked adder and comparisons); the 768 bits are ANDed with secure ANDs, and only the final bit, which selects the key, is recombined. `c'` itself is never formed |
+| Hash `J` (SHAKE256 of `z || c`, the rejection key) | **no** | `z` is hashed in the clear. The rejection key is output only when the compare fails |
+| The output key | recombined | `K'` is recombined as the output, after the compare (the key leaves the device in any case) |
 | Providing the key (`kem_dk_share`) | **no** | once per key, `dk` is split. This single load of `s` goes through registers unmasked. A real deployment generates or stores only shares |
 
-The honest reading: this pull request protects the **long-term key `s` during the polynomial arithmetic and the
-decode**, which is where the standard first-order attacks on Decaps aim. It does **not** protect against an attacker
-who can exploit the unmasked `m'` and the unmasked re-encryption. In particular a chosen-ciphertext attack that uses
-the *value of `m'`* as its oracle (a plaintext-checking oracle) is open until masked Keccak lands. Higher orders,
-EM probing and fault injection are not covered by anything here.
+The honest reading: the **long-term key `s`, the recovered message `m'`, the coins `r'`, the re-encryption and its
+compare** are masked in the algorithm, which closes the plaintext-checking-oracle route that the unmasked `m'` left open
+(the first version recombined `m'` before the hashes). Still unmasked: `z` in `J(z || c)`, the provisioning load of `s`,
+and the conversions of the sponges' bytes to and from the interleaved Keccak state, which are compiled C and are not in
+the assessed windows (below). Higher orders, EM probing and fault injection are not covered by anything here.
 
 ## How the pieces work
 
@@ -99,6 +104,57 @@ and spills shares in ways the pipeline turns into leaks (below). The C text in `
 the version for the host and for `MASK_SEP=0`, and the check of it: `tests/leakage/run_decode_check.sh` runs every
 `x` in [0, q) through `decode_shared` on the core.
 
+### Masked Keccak
+
+`tests/bench/keccak_masked.inc`. The sponge state is two boolean shares, each 50 words in the bit-interleaved form of
+`keccak.c` (a lane as its even bits and its odd bits, so a 64-bit rotation is two 32-bit rotations); interleaving is a
+fixed permutation of bits, so each share is interleaved on its own. A round:
+
+* **theta, rho and pi** are linear: share A goes through them alone, from its state array into a work array, then share B
+  alone. No register holds a value of both.
+* **chi**, `a ^ (~b & c)` for each word, is the one nonlinear step. The AND is the ISW secure AND of the decode (`SECAND`):
+  with `~b` shared as `(~b.a, b.b)`, `t = (~b.a & c.b) ^ r`, `t ^= b.b & c.a`, `z.a = (~b.a & c.a) ^ t ^ a.a` and
+  `z.b = (b.b & c.b) ^ r ^ a.b`, one fresh random word `r` per output word: 50 a round, 1,200 a permutation.
+* **iota** goes into share A.
+
+On the core (`MASK_SEP > 0`) the round is `keccak_masked_round`, assembly written by
+`tests/bench/gen_keccak_masked_asm.py` (committed as `keccak_masked_round.inc`; `run_kem.sh MASKED=1 HOST=1` checks the
+committed file is what the generator writes), with the share rules of the decode: the two linear phases are separated by
+clearing every register, MASK_SEP constant writes and a load and a store of a zero line, so neither the registers nor the
+load and store data paths go from a value of one share to a value of the other; in chi, share A's values live only in
+eight registers and share B's only in eight others, the five words of share A of a half-plane are loaded, then (after a
+zero load) the five of share B, and the results are stored share A first, then share B; and no immediate in the chi loop
+names a share register through its low five bits (the generator checks this). The C text in `keccak_masked.inc` is the
+specification, the host's version and the `MASK_SEP=0` build. The sponges the re-encryption needs are `km_sha3_512` (`G`,
+with `m'` shared and `h` public) and `km_prf` (SHAKE256 of the shared `r'` and a public nonce, 128 or 192 bytes).
+
+### The masked re-encryption
+
+`reencrypt_compare_masked` in `tests/bench/mlkem_masked.inc`:
+
+1. `y`, `e1` and `e2` from `km_prf` on the shared coins, through `masked_cbd`: each bit of the two PRF shares goes to
+   arithmetic shares (`bit_to_arith`: `A0 = r`, `A1 = c0 ^ (m & (c0 ^ c1))` with `c0 = x0 - r`, `c1 = 1 - x0 - r`,
+   `m = -x1`; `c0 ^ c1` is the same for both values of `x0`, so `m & (c0 ^ c1)` does not depend on the bit), the first
+   eta bits added and the next eta subtracted. On the core each coefficient is `cbd_acc`, assembly with the share rules
+   (share A's bit and what is made from it in four registers, share B's in two others, a zero load between the two loads,
+   the two sums reduced and stored with a dummy divide, multiply and store between them).
+2. Each share through the NTT, the products with the public `A` and `t`, the inverse NTT and the additions, as the
+   unmasked `pke_encrypt` does. The message bits go to arithmetic shares the same way (`cbd_acc` with one added bit and a
+   factor of 1665, `Decompress_1`).
+3. **The compare without compressing.** Compressing a shared coefficient needs a masked division; instead, for each
+   coefficient of `c`, the set of `x` that `Compress_d` maps to it is one interval of `[0, q)` taken cyclically, with a
+   start `lo` and a width `w` that depend only on `d` and the public coefficient (`iv_of`, computed with no table and no
+   branch, so the cycles do not depend on `c`; `masked_host_test.c` checks it against `compress()` for every `x` and every
+   value, `d` = 10 and 4). The check `[(x - lo) mod q < w]` on the arithmetic shares of `x` is the decode's own method
+   (`decode_bit` is the case `lo` = 833, `w` = 1664): a masked Kogge-Stone adder and three masked comparisons, 31 random
+   words. On the core it is `interval_bit_acc`, the decode's assembly with `lo` and the three constants read from memory
+   (an assembler macro builds both routines from one text, so the decode's instructions are unchanged). The 32 bits of 32
+   coefficients go into one shared word, which is ANDed into the result with one secure AND; the 768 bits end in the
+   compare's AND tree, and only its final bit is recombined.
+
+The interval form is equivalent to comparing compressed coefficients: `c' == c` exactly when every coefficient of `u'`
+and `v'` lies in the interval of `c`'s. It reveals nothing beyond the final bit, as the AND tree is on shares throughout.
+
 ### Fresh randomness: where it comes from, how much is used
 
 `kem_decaps_masked` reads the Zkr `seed` CSR sixteen times (ES16 values; BIST and WAIT states are read again, DEAD
@@ -114,11 +170,15 @@ Random words drawn by one Decaps (the program counts them: `mask_words_used`):
 |---|---|
 | refresh of the shares of `s` | 512 (256 per polynomial, 2 polynomials) |
 | decode: 256 coefficients x 31 words | 7,936 |
-| compare: 192 words to split `c'`, 197 secure ANDs | 389 |
-| **total per Decaps** | **8,837** (35 KB) |
+| masked Keccak: 8 permutations (1 for `G`, 7 for the PRF outputs) x 1,200 words | 9,600 |
+| masked centred binomial sampling: 2 eta words per coefficient, `y` (eta = 3), `e1` and `e2` (eta = 2) | 6,144 |
+| the message to arithmetic shares: one word per bit | 256 |
+| compare: 768 interval checks x 31 words, 24 secure ANDs to gather them, 5 in the AND tree | 23,837 |
+| **total per Decaps** | **48,285** (189 KB) |
 
-`masked_cbd` uses 2 eta words per coefficient (12 per coefficient for eta = 3, 8 for eta = 2). The provisioning
-step `kem_dk_share` draws 512 more once per key.
+The first version drew 8,837 words (it masked only the decryption, the decode and the compare). The provisioning step
+`kem_dk_share` draws 512 more once per key. The count is the same on the host (C) and on the core (assembly): each
+routine draws the same words in the same order.
 
 ## Why pipelines break masking, and the fix
 
@@ -221,9 +281,14 @@ Identical results to the unmasked reference, not just plausible ones:
 | Simulation (Icarus), reference C, the core's own Zkr entropy source: valid ciphertext (key correct), tampered and random ones (key not K), three cases | pass (`RESULT PASS`), for the first version |
 | **Separated build (`MASK_SEP=1`, the default), on the core in the Verilator model, the core's Zkr source: reference C, the seven D7 cases (valid, a low-bit flip, tampered `v`, two tampered `u`, two random ciphertexts); Xbrvdsp, valid, tampered `v` and random** | pass: the key is right for the valid ciphertext and not K for the others, in every case |
 | Separated build, on the core: the decode routine (`decode_bit_acc`, RISC-V assembly, which the host cannot run) for every `x` in [0, q) with fresh random shares, twice (`tests/leakage/run_decode_check.sh`) | pass (7,168 decodes of x covering all of [0, q)) |
-| Separated build, on the core: Decaps over 9 of the 24 test vectors (valid, tampered and random ciphertexts of several keys), each twice with different masks (`tests/leakage/run_vectors_core.sh`) | pass |
-| Simulation, Xbrvdsp build; the whole-ML-KEM run in Spike lockstep (fixed mask stream) | run by the CI job `kem-masked` (hours of Icarus); **Spike is not installed on the machine this change was made on, so no lockstep run was made of the separated build** |
-| The broken-mask build, host | correct results (it is wrong only in what leaks) |
+| Separated build, on the core: Decaps over 9 of the 24 test vectors (valid, tampered and random ciphertexts of several keys), each twice with different masks (`tests/leakage/run_vectors_core.sh`) | pass (re-run 10 Dec 2026 with masked Keccak and the re-encryption, and the decode check too) |
+| Host: masked Keccak, `km_sha3_512` and `km_prf` (eta 2 and 3) against `sha3_512` and `shake256`, 20 random inputs and splits | pass |
+| Host: the compare's intervals (`iv_of`) against `compress()`, every `x` in [0, q) and every value, `d` = 10 and 4 | pass |
+| Host, with masked Keccak and the masked re-encryption (10 Dec 2026): the 34 ACVP and model vectors, 3 mask seeds each, both back ends | pass (48,285 random words per Decaps) |
+| **The separated build with masked Keccak and the masked re-encryption, the whole of ML-KEM-512 on the core in Spike lockstep** (fixed mask stream; RTL simulation, Verilator, 10 Dec 2026), both back ends | pass: the model's bytes, and Spike matches for all 9,755,431 instructions (reference C) and 8,529,051 (Xbrvdsp). The CI job `kem-masked` runs the same command on Icarus |
+| The same, with the core's Zkr entropy source, both back ends; and the D7 cases (below) | pass |
+| The broken-mask builds (`-DKEM_BROKEN_MASK`, `-DKEM_BROKEN_KECCAK`), host | correct results (they are wrong only in what leaks) |
+| The CI command shown to fail: a build with one instruction of the masked Keccak round changed (`andn` to `and` in chi), and a build that reads the core's own entropy while Spike reads its own | the first ends `RESULT FAIL` (wrong key, exit 1); the second ends with a lockstep mismatch at instruction 1,808,505, in `prng_seed`, the first value that depends on the entropy (exit 1) |
 
 Spike lockstep needs the same instruction and register stream on both sides, but Spike's entropy is not the core's.
 So the lockstep build (`-DMASK_SEED_LOCKSTEP`) still executes the sixteen `seed` reads (the lockstep script masks
@@ -236,51 +301,65 @@ To re-run the ACVP vectors: download `ML-KEM-keyGen-FIPS203` and `ML-KEM-encapDe
 
 ## Cost
 
-One ML-KEM-512 Decaps on the core (cold start, `tests/bench/run_ct.sh`, Icarus or the Verilator model; the shares already made; the
-Zkr reads and the seed conditioning are inside the count):
+One ML-KEM-512 Decaps on the core (cold start, `tests/bench/run_ct.sh`, the Verilator model of the RTL, which agrees cycle
+for cycle with Icarus; the shares already made; the Zkr reads and the seed conditioning inside the count; RTL simulation,
+10 Dec 2026, all four columns on the same RTL, main at f35d724 with the 8 KB I-cache; the unmasked parts use the 64-bit-lane
+Keccak, as the earlier masked figures did):
 
-| Build | Unmasked | Masked, first version (no separation) | Masked, shares separated (`MASK_SEP=1`, the default) | Cost of the default |
+| Build | Unmasked | Masked, decryption only (the first version, shares separated) | Masked with Keccak and the re-encryption (now) | Now against unmasked |
 |---|---|---|---|---|
-| Reference C | 1,717,973 | 2,224,027 (+29.5%) | 2,222,757 | +29.4% (1.29x) |
-| Xbrvdsp kernels | 1,395,112 | 1,845,544 (+32.3%) | 1,878,826 | +34.7% (1.35x) |
+| Reference C | 1,492,278 | 1,974,015 (+32.3%) | **4,823,414** | 3.23x |
+| Xbrvdsp kernels | 1,178,502 | 1,604,715 (+36.2%) | **4,267,069** | 3.62x |
 
-The first-version figure is 1,046 cycles above the 2,222,981 the first version of this page reported on Icarus: the same code
-with a slightly different `decode_shared` (an array for the two accumulators). The figures other than the 2,222,981 are from the
-Verilator model of the same RTL (the cycle counts of the two simulators agree, `tests/bench/sim.sh`).
+Where the cycles of the masked Decaps go (Xbrvdsp build, 4,267,055 cycles between the markers; each cycle charged to the
+function of the next instruction to retire, from the pipeline trace; the carry-chain subroutine `dec_cp` split between the
+decode and the compare by their calls, a quarter and three quarters):
 
-Where the extra cycles go in the reference build (first version): a second decrypt product (the NTT-domain products and inverse
-NTT run once per share), the refresh and the 7,936 random words of the decode, and the sixteen entropy reads with
-one SHA3-256. The unmasked parts (both hashes, the re-encryption) are unchanged. The surprise is how small the cost
-is: masking only the decrypt path is cheap; masking Keccak, the expensive part in published designs, is what would
-change the picture. **This is the cost of a partly masked Decaps and must not be quoted as the cost of a fully
-masked one.** Separating the shares at the default costs nothing measurable on top of the first version for the reference C build (-0.06%) and 1.8% for the Xbrvdsp build (a second write would be 6.9% more for the reference C build); "Why pipelines break masking, and the
-fix" has the sweep over `MASK_SEP`.
+| Part | Cycles | Share |
+|---|---|---|
+| Re-encryption compare: 768 interval checks (`interval_bit_acc` and its carry chains) and the gathering of their bits | about 1,120,000 | 26% |
+| Masked sampling: centred binomial of `y`, `e1`, `e2` and the message bits to arithmetic shares (`cbd_acc`) | 970,635 | 23% |
+| Masked Keccak: 8 permutations (the round in assembly 501,604; the C loop that draws 1,200 random words a permutation 190,089; the sponges' byte conversions about 140,000) | about 844,000 | 20% |
+| The unmasked Keccak (`J`, SampleNTT for `A`, the seed hash) | about 650,000 | 15% |
+| Decode (`decode_bit_acc` and its carry chains) | about 360,000 | 8% |
+| The polynomial arithmetic of both shares and the rest | about 322,000 | 8% |
+
+One masked permutation takes about 106,000 cycles against 31,173 for the unmasked 64-bit-lane one and 10,102 for the
+scheduled interleaved one (`doc/lattice_crypto.md`, step 7). The two largest costs are the first-order conversions between
+arithmetic and boolean shares (the compare and the sampling), as in published masked ML-KEM implementations; masking Keccak is the third.
+The first version's figures before this RTL (2,222,757 and 1,878,826, with the 2 KB I-cache; unmasked 1,717,973 and 1,395,112)
+are kept in the git history of this page; the table above re-measured all four columns on one RTL.
 
 Where the custom instructions help: the Xbrvdsp kernels run the polynomial products of both shares unchanged, so
-their saving carries over (above: 1,878,826 against 2,222,757). A small extension (a register-clearing or share-isolating
+their saving carries over (above: 4,267,069 against 4,823,414). A small extension (a register-clearing or share-isolating
 instruction, gated read ports, a write-through register-file read) is **not** added; the leakage assessment
 (`doc/leakage_assessment.md`, "A small hardware aid?") says what the model suggests each would buy, as a proposal.
 
 ## Constant time kept (D7)
 
-The D7 test on the masked build: `SIM=verilator MASKED=1 tests/bench/run_ct.sh ref` (the seven cases: valid, a low-bit
-flip, a tampered `v`, two tampered `u`, two random ciphertexts), with the core's real entropy source: **2,222,757 cycles in
-every case, spread 0** (reference C, `MASK_SEP=1`; 1,878,826 for the Xbrvdsp build, three cases, spread 0; the first
-version had 2,222,981 on Icarus, spread 0). Nothing in the masked code branches on shares, mask or compare result (the assembly
-routines have no data-dependent branch; their only jumps are the four calls and returns of the carry-chain subroutine); the
-random-word count is fixed, there is no rejection loop (the masks use a multiply-high), and the entropy reads depend on the
-source, not on the key. A real source's waiting time is independent of the secret but is not constant: on a board the count
-includes the wait for entropy.
+The D7 test on the masked build with masked Keccak and the re-encryption (10 Dec 2026): `SIM=verilator MASKED=1
+tests/bench/run_ct.sh ref` and the same for `ext` with the seven cases (valid, a low-bit flip, a tampered `v`, two tampered
+`u`, two random ciphertexts), with the core's real entropy source: **4,823,414 cycles in every case for the reference C and
+4,267,069 for the Xbrvdsp build, spread 0** (the first version: 2,222,757 and 1,878,826, spread 0). Nothing in the masked code
+branches on shares, masks or the compare result (the assembly routines' only data-independent branches are their loop counts and
+the calls of the carry-chain subroutine); the random-word count is fixed, there is no rejection loop (the masks use a
+multiply-high), and the compare's intervals are computed without a table (a table indexed by the ciphertext's coefficients
+would put them on the data cache's timing), so the cycles do not depend on the ciphertext either. A real source's waiting time is independent of the secret but is not constant: on a
+board the count includes the wait for entropy.
 
 ## What this does not cover
 
-* Masked Keccak and re-encryption: the message `m'`, the keys `K'` and `J(z || c)` and the re-encryption are
-  unmasked (a later pull request). Until then the plaintext-checking-oracle style of attack on `m'` is open.
+* The rejection key `J(z || c)`: `z` is hashed with the unmasked Keccak. The key is output only when the compare fails.
+* The byte conversions of the masked sponges (`km_xor_bytes`, `km_get_bytes`: the shares to and from the interleaved Keccak
+  state, one share at a time) and the C loop that feeds the round its random words are compiled C, outside the assessed windows;
+  so are the polynomial products of each share (as in the first version).
 * First-order security is **not measured on the board**. In a simulation of this pipeline (`doc/leakage_assessment.md`) the
   first version leaked through shared registers, forwarding and the bus, the separated version passes the test at the
-  placeholder noise and without noise, and `-DKEM_BROKEN_MASK` exists so that test can be shown to fail. Glitches are not
-  modelled, the noise is a placeholder, and the fix depends on this pipeline, this compiler and callers that leave no
-  unshared value in a register or stack word.
+  placeholder noise and without noise, the masked Keccak round, the compare's interval check and the masked sampling pass, and
+  `-DKEM_BROKEN_MASK` and `-DKEM_BROKEN_KECCAK` exist so that the test can be shown to fail. Glitches are not
+  modelled, the noise is a placeholder, and the fix depends on this pipeline, this compiler, the data layout (the D-cache's
+  read port follows whatever address the instruction in MEM computes) and callers that leave no unshared value in a register
+  or stack word.
 * Higher-order attacks, EM probing, fault injection, and an attacker who controls the entropy source or the supply.
 * The strength of the masks: the generator is xoshiro128** seeded from a source not yet measured on the board.
 * The key provisioning load of `s` (once per key).

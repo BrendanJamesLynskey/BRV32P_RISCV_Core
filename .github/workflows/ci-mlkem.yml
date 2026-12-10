@@ -107,6 +107,11 @@ jobs:
   # First-order masked Decaps (tests/bench/mlkem_masked.inc, doc/masked_mlkem.md): the host test over NIST's
   # ACVP vectors and the model's, then the whole of ML-KEM-512 in simulation with the masked Decaps, once in
   # Spike lockstep (a fixed mask stream: Spike's entropy is not the core's) and once with the core's Zkr source.
+  # The simulated build is the separated one (MASK_SEP=1: masked Keccak, decode, re-encryption sampling and compare
+  # in the assembly routines with the share rules); run_kem.sh fails if any of those routines is missing from the ELF.
+  # Shown to fail (10 Dec 2026, locally, the same command): a build whose masked Keccak round had one instruction
+  # changed (wrong key: RESULT FAIL), and a build reading the core's own entropy while Spike reads its own (lockstep
+  # MISMATCH at the first mask-dependent value).
   kem-masked:
     name: Masked ML-KEM-512 Decaps (${{ matrix.backend }})
     runs-on: ubuntu-24.04
@@ -157,7 +162,7 @@ jobs:
           done
           ACVP_DIR=/tmp/acvp HOST=1 MASKED=1 tests/bench/run_kem.sh
 
-      - name: Masked Decaps on the core, in lockstep with Spike (fixed mask stream)
+      - name: Masked Decaps on the core, the separated build, in lockstep with Spike (fixed mask stream)
         run: MASKED=1 LOCKSTEP=1 SPIKE="$HOME/spike/bin/spike" tests/bench/run_kem.sh ${{ matrix.backend }}
 
       - name: Masked Decaps on the core with the Zkr entropy source

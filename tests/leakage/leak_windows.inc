@@ -320,3 +320,101 @@ int leak_decode_check(unsigned reps)
   return bad;
 }
 #endif
+
+#ifdef KEM_MASKED
+/* ---- brief 10: the masked Keccak and the masked re-encryption ------------------------------------------------------
+
+   Target 7: one round of masked Keccak-f[1600] (keccak_masked_round: the assembly, or the C round of
+   -DKEM_BROKEN_KECCAK, chi on recombined lanes). Class 0: a fixed state; class 1: a uniformly random state. The two
+   shares and the round's 50 random words are fresh per trace (from the trace's seed, before the window).
+   Target 8: the re-encryption compare's interval check (interval_bit_acc, or with -DKEM_BROKEN_MASK the C check on
+   the recombined coefficient) on two coefficients against a fixed interval (that of Compress_10(1234)); classes as
+   the decode's: x = 1234 for both, or uniform in [0, q).
+   Target 9: the masked centred binomial sampling of one coefficient, eta = 3 (cbd_acc, or with -DKEM_BROKEN_MASK the C
+   version that recombines each bit); class 0: a fixed byte pattern of the PRF output, class 1: random bytes. */
+static kmask_t leak_km;
+static uint32_t leak_rnd[50];
+static uint8_t leak_pb0[16] __attribute__((aligned(16))), leak_pb1[16] __attribute__((aligned(16)));
+static coef_t leak_f0[2], leak_f1[2];
+
+void leak_prep_keccak(uint32_t cls, uint32_t seed)
+{
+  uint32_t s = seed ^ 0x51ED270Bu, m = 0u - (cls & 1);
+  for (unsigned i = 0; i < 50; i++) {
+    uint32_t x = (leak_sm(&s) & m) | ((0x9E3779B1u * (i + 7)) & ~m);    /* class 0: a fixed pattern; 1: random */
+    uint32_t r = leak_sm(&s);
+    leak_km.sa[i] = r;
+    leak_km.sb[i] = x ^ r;
+    leak_km.ta[i] = 0;
+    leak_km.tb[i] = 0;
+    leak_rnd[i] = leak_sm(&s);
+  }
+}
+
+__attribute__((noinline))
+void leak_keccak_window(void)
+{
+  keccak_masked_round(&leak_km, leak_rnd, KM_RCI);
+}
+
+void leak_prep_interval(uint32_t xw, uint32_t seed)
+{
+  leak_prep_decode(xw, seed);                        /* the same fresh arithmetic shares as the decode window */
+}
+
+__attribute__((noinline))
+void leak_interval_window(void)
+{
+  uint32_t lo, w;
+  iv_of(compress_one(1234, 10), 10, &lo, &w);
+  for (unsigned i = 0; i < LEAK_NC; i++) {
+#ifdef INTERVAL_ASM
+    static uint32_t par[12];                         /* as check_poly; the shares of the bit stay in it */
+    acc_clear(par, 2);                               /* as check_poly */
+    par[8] = lo;
+    par[9] = (1u << 14) - w;
+    par[10] = (1u << 14) - Q;
+    par[11] = (1u << 14) - (Q + w);
+    interval_bit_acc(&leak_h0[i], &leak_h1[i], &leak_rng, par, 0);
+#else
+    sh_t o = interval_bit(leak_ab[2 * i], leak_ab[2 * i + 1], lo, w, &leak_rng);
+    leak_sink[2 * i] = o.a;
+    SEP();
+    leak_sink[2 * i + 1] = o.b;
+    SEP();
+#endif
+  }
+}
+
+void leak_prep_cbd(uint32_t cls, uint32_t seed)
+{
+  uint32_t s = seed ^ 0x2545F491u, m = 0u - (cls & 1);
+  leak_rng_set(seed);
+  for (unsigned i = 0; i < 16; i++) {
+    uint32_t b = (leak_sm(&s) & m & 0xFF) | (0x5Au & ~m), r = leak_sm(&s) & 0xFF;
+    leak_pb0[i] = (uint8_t)r;
+    leak_pb1[i] = (uint8_t)(b ^ r);
+  }
+}
+
+__attribute__((noinline))
+void leak_cbd_window(void)
+{
+#if DECODE_ASM
+  static uint32_t par[9];
+  par[0] = (uint32_t)leak_pb0; par[1] = (uint32_t)leak_pb1; par[2] = 0; par[3] = 3; par[4] = 3; par[5] = 1;
+  par[6] = (uint32_t)&leak_f0[0]; par[7] = (uint32_t)&leak_f1[0]; par[8] = (uint32_t)&leak_rng;
+  cbd_acc(par);
+#else
+  uint32_t a0 = 0, a1 = 0;
+  for (unsigned j = 0; j < 6; j++) {
+    uint32_t x0 = (leak_pb0[0] >> j) & 1, x1 = (leak_pb1[0] >> j) & 1, A0, A1;
+    bit_to_arith(x0, x1, &leak_rng, &A0, &A1);
+    if (j < 3) { a0 += A0; a1 += A1; } else { a0 += Q - A0; a1 += Q - A1; }
+  }
+  leak_f0[0] = (coef_t)(a0 % Q);
+  SEP();
+  leak_f1[0] = (coef_t)(a1 % Q);
+#endif
+}
+#endif

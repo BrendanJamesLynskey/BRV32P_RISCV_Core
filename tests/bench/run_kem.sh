@@ -68,6 +68,7 @@ if [ "${HOST:-0}" = 1 ]; then
     done
   done
   if [ "${MASKED:-0}" = 1 ]; then       # the masked Decaps: decode, CBD and Decaps over the ACVP/model vectors
+    python3 "$HERE/gen_keccak_masked_asm.py" --check   # the committed masked-Keccak assembly is what the generator writes
     python3 "$HERE/gen_masked_vectors.py" ${ACVP_DIR:+"$ACVP_DIR"} > "$B/masked_vectors.bin"
     gcc -O2 -Wall -Wextra -DKEM_MASKED -I "$B" -I "$HERE" "$HERE/keccak.c" "$HERE/mlkem.c" "$HERE/masked_host_test.c" -o "$B/masked_host_ref"
     gcc -O2 -Wall -Wextra -DKEM_MASKED -DMLKEM_EXT -I "$B" -I "$HERE" "$HERE/keccak.c" "$HERE/mlkem_x_host.c" "$HERE/masked_host_test.c" -o "$B/masked_host_ext"
@@ -121,6 +122,14 @@ for be in "${backends[@]}"; do
   elf="$B/kem_$be$suffix.elf"
   "${CROSS}gcc" "${CFLAGS[@]}" "${defs[@]}" "${MDEF[@]}" -march="$MARCH" -static -nostdlib -nostartfiles -T "$HERE/link_kem.ld" \
     "$HERE/crt.S" "$HERE/kem_main.c" "${kobjs[@]}" "$HERE/mlkem_kem.c" "${srcs[@]}" -o "$elf"
+  if [ "${MASKED:-0}" = 1 ] && [ "${BROKEN:-0}" != 1 ]; then
+    # the separated build: every share operation is one of the assembly routines with the share rules
+    # (doc/masked_mlkem.md); a build that fell back to the C text would still give the right key
+    for f in keccak_masked_round decode_bit_acc interval_bit_acc cbd_acc; do
+      "${CROSS}nm" "$elf" | grep -q " T $f\$" || { echo "kem_$be$suffix: $f missing: not the separated build"; exit 1; }
+    done
+    echo "kem_$be$suffix: the separated build (keccak_masked_round, decode_bit_acc, interval_bit_acc, cbd_acc)"
+  fi
   "${CROSS}objcopy" -O binary "$elf" "$B/kem_$be$suffix.bin"
   python3 "$ROOT/tests/isa/elf2hex.py" "$B/kem_$be$suffix.bin" "$B/kem_$be$suffix.hex"
   "${CROSS}objdump" -d "$elf" > "$B/kem_$be$suffix.dis"

@@ -8,17 +8,15 @@
               through the NTT-domain products and the inverse NTT;
               the message decode: arithmetic shares -> boolean shares of the
               message bits (a masked adder and three masked comparisons);
-              the re-encryption compare: on boolean shares, with a masked AND
-              tree, so no register holds c ^ c' unmasked.
-     NOT yet  Keccak (the hashes G, J run on the recombined message m' and on z),
-              and so the re-encryption that follows. The recombination of m' is
-              marked UNMASK POINT below: until masked Keccak exists it is the
-              first-order weak spot, and what protects the long-term key s is only
-              the part before it.
-     also     masked_cbd (masked centred binomial sampling) is complete and
-              tested but not wired into Decaps: Decaps samples from a PRF output
-              that is already unmasked at that point. It is for KeyGen and for a
-              masked-Keccak Decaps.
+              G = SHA3-512(m' || h) and the PRF: masked Keccak (keccak_masked.inc),
+              so K' and the coins r' come out as boolean shares;
+              the re-encryption: masked centred binomial sampling (B2A), each share
+              through the polynomial back end, the message to arithmetic shares;
+              the compare: each coefficient of u', v' checked against the interval
+              of c's coefficient on shares, the 768 bits ANDed with secure ANDs.
+     NOT      J(z || c), the rejection key: z is hashed unmasked. The compare's
+              final bit and the output key are recombined (UNMASK POINT below):
+              both are outputs.
 
    Randomness: a small PRNG (xoshiro128**) seeded on every operation from sixteen
    Zkr `seed` reads (256 raw bits), conditioned by SHA3-256. This is a mask
@@ -259,6 +257,8 @@ static sh_t __attribute__((unused)) ge_const(sh_t s, uint32_t c, prng_t *rng)
   return r;
 }
 
+#include "keccak_masked.inc"
+
 /* ---- decode: arithmetic shares mod q -> boolean shares of Compress_1 ------ */
 
 /* One coefficient x = (a + b) mod q, a and b the two shares in [0, q): the message bit is 1 iff
@@ -303,6 +303,22 @@ static sh_t __attribute__((unused)) decode_bit(uint32_t a, uint32_t b, prng_t *r
 #endif
 #if DECODE_ASM
 void decode_bit_acc(const coef_t *pw0, const coef_t *pw1, prng_t *rng, uint32_t *acc, unsigned j);
+/* the same routine with the interval as parameters (the re-encryption compare, check_poly): acc has twelve words,
+   acc[8] = lo, and acc[9..11] = 2^14 - w, 2^14 - q, 2^14 - (q + w) in place of the decode's 833 and constants; the
+   offsets 32 to 44 name x0, x4, x8 and x12 through their low bits, none of which holds a share */
+void interval_bit_acc(const coef_t *pw0, const coef_t *pw1, prng_t *rng, uint32_t *acc, unsigned j);
+#define INTERVAL_ASM 1
+/* Clear the first n words of a shared accumulator (the share-A and share-B words side by side). A store makes the cache
+   return the OLD content of the word on the read-data port, so clearing acc[0] and acc[1] in consecutive stores would put
+   the old share A and then the old share B there: their XOR is the previous result, unmasked (found by the t-test in the
+   compare's interval window: the clear between two coefficients showed the first one's bit). A store of zero to a zero
+   word goes between every two clears. */
+static uint32_t acc_zero_word[4] __attribute__((aligned(16)));
+static inline __attribute__((always_inline)) void acc_clear(uint32_t *acc, unsigned n)
+{
+  for (unsigned k = 0; k < n; k++)
+    __asm__ volatile ("sw zero, 0(%0)\n\tsw zero, 0(%1)\n\t" SEPR("t0") :: "r" (acc + k), "r" (acc_zero_word) : "t0", "memory");
+}
 #endif
 
 #if DECODE_ASM
@@ -385,10 +401,11 @@ __asm__(
   "dec_save:\n\t"
   ".space 64\n\t"
   ".text\n\t"
+  ".macro DECBODY name, iv\n\t"
   ".p2align 2\n\t"
-  ".globl decode_bit_acc\n\t"
-  ".type decode_bit_acc, @function\n\t"
-  "decode_bit_acc:\n\t"
+  ".globl \\name\n\t"
+  ".type \\name, @function\n\t"
+  "\\name:\n\t"
   "la t0, dec_save\n\t"
   "sw s0, 0(t0)\n\t"
   "sw s1, 4(t0)\n\t"
@@ -409,11 +426,18 @@ __asm__(
   "lw s9, 12(a2)\n\t"
   "li t5, 1\n\t"
   "sw t5, 8(a3)\n\t"
-  "sw zero, 12(a3)\n\t"
+  "sw zero, 60(t0)\n\t"             /* a store of zero to a zero word between the two: each store shows the word's OLD */
+  "sw zero, 12(a3)\n\t"             /* content on the read port, and acc[2], acc[3] still hold the previous call's shares */
   "SEP t5\n\t"
   "SEP t5\n\t"
+  ".if \\iv\n\t"
+  "lw t4, 32(a3)\n\t"
+  "lhu t5, 0(a0)\n\t"
+  "sub t5, t5, t4\n\t"
+  ".else\n\t"
   "lhu t5, 0(a0)\n\t"
   "addi t5, t5, -833\n\t"
+  ".endif\n\t"
   "SEP t4\n\t"
   "srai t4, t5, 31\n\t"
   "li t3, 3329\n\t"
@@ -444,7 +468,11 @@ __asm__(
   "jal ra, dec_cp\n\t"
   "SHL2 s10, s11, s2, s3, 1\n\t"
   "XORIN a6, a7, s10, s11\n\t"
+  ".if \\iv\n\t"
+  "lw a1, 36(a3)\n\t"
+  ".else\n\t"
   "li a1, 14720\n\t"
+  ".endif\n\t"
   "SEP s2\n\t"
   "and s2, a6, a1\n\t"
   "SEP s3\n\t"
@@ -473,7 +501,11 @@ __asm__(
   "sw t1, 12(a3)\n\t"
   "SEP t1\n\t"
   "SEP t5\n\t"
+  ".if \\iv\n\t"
+  "lw a1, 40(a3)\n\t"
+  ".else\n\t"
   "li a1, 13055\n\t"
+  ".endif\n\t"
   "SEP s2\n\t"
   "and s2, a6, a1\n\t"
   "SEP s3\n\t"
@@ -502,7 +534,11 @@ __asm__(
   "sw t1, 12(a3)\n\t"
   "SEP t1\n\t"
   "SEP t5\n\t"
+  ".if \\iv\n\t"
+  "lw a1, 44(a3)\n\t"
+  ".else\n\t"
   "li a1, 11391\n\t"
+  ".endif\n\t"
   "SEP s2\n\t"
   "and s2, a6, a1\n\t"
   "SEP s3\n\t"
@@ -594,7 +630,10 @@ __asm__(
   "lw s11, 44(t0)\n\t"
   "lw ra, 48(t0)\n\t"
   "ret\n\t"
-  ".size decode_bit_acc, .-decode_bit_acc\n\t"
+  ".size \\name, .-\\name\n\t"
+  ".endm\n\t"
+  "DECBODY decode_bit_acc, 0\n\t"
+  "DECBODY interval_bit_acc, 1\n\t"
   ".p2align 2\n\t"
   "dec_cp:\n\t"
   "SHL2 s10, s11, s2, s3, 1\n\t"
@@ -629,7 +668,12 @@ __asm__(
 static void decode_shared(uint8_t m0[SYM_BYTES], uint8_t m1[SYM_BYTES], const poly w0, const poly w1, prng_t *rng)
 {
   for (unsigned i = 0; i < SYM_BYTES; i++) {
+#if DECODE_ASM
+    uint32_t acc[4];
+    acc_clear(acc, 4);
+#else
     uint32_t acc[4] = { 0, 0, 0, 0 };
+#endif
     for (unsigned j = 0; j < 8; j++) {
 #if DECODE_ASM
       decode_bit_acc(&w0[8 * i + j], &w1[8 * i + j], rng, acc, j);
@@ -770,7 +814,7 @@ static inline __attribute__((always_inline)) sh_t compare_tree(sh_t acc, prng_t 
    equality bits (1 where the words agree) are ANDed down a tree of secure ANDs, and only the final bit is
    recombined (that bit is public by design: it selects the key). 192 + 5 secure ANDs, 192 random words for the
    split and 197 for the ANDs. */
-static uint32_t compare_masked(const uint8_t c[KEM_CT_BYTES], const uint8_t c2[KEM_CT_BYTES], prng_t *rng)
+static uint32_t __attribute__((unused)) compare_masked(const uint8_t c[KEM_CT_BYTES], const uint8_t c2[KEM_CT_BYTES], prng_t *rng)
 {
   sh_t acc = { 0xFFFFFFFFu, 0 };
   for (unsigned i = 0; i < KEM_CT_BYTES / 4; i++) {
@@ -791,6 +835,14 @@ static uint32_t compare_masked(const uint8_t c[KEM_CT_BYTES], const uint8_t c2[K
 static void bit_to_arith(uint32_t x0, uint32_t x1, prng_t *rng, uint32_t *A0, uint32_t *A1)
 {
   uint32_t r = prng_q(rng);
+#ifdef KEM_BROKEN_MASK
+  /* DELIBERATELY BROKEN, NEVER THE DEFAULT: the bit is recombined in one register, then split */
+  uint32_t x = x0 ^ x1;
+  HOLD(x);
+  *A0 = r;
+  *A1 = (x + Q - r) % Q;
+  return;
+#endif
   int32_t c0 = (int32_t)x0 - (int32_t)r, c1 = 1 - (int32_t)x0 - (int32_t)r;   /* x0 ^ x1 - r for x1 = 0, 1 */
   c0 += Q & (c0 >> 31);
   c1 += Q & (c1 >> 31);
@@ -800,11 +852,194 @@ static void bit_to_arith(uint32_t x0, uint32_t x1, prng_t *rng, uint32_t *A0, ui
   *A1 = (uint32_t)c0 ^ (m & ((uint32_t)c0 ^ (uint32_t)c1));
 }
 
+#if DECODE_ASM
+/* cbd_acc: bits [bitpos, bitpos + nadd + nsub) of b0 ^ b1, each turned into arithmetic shares mod q as bit_to_arith
+   does (A0 = r, A1 = c0 ^ (m & (c0 ^ c1)) with c0 = x0 - r, c1 = 1 - x0 - r, m = -x1), the first nadd added and the
+   rest subtracted, the two sums reduced mod q, multiplied by mult mod q and stored as f0 and f1. One random word
+   (multiply-high by q) per bit. In assembly with the share rules of SHARE SEPARATION: share A's bit and the values
+   made from it (t5, a7, s2, s3) and share B's (s4, s6) are in registers of their own, loaded with a zero load and a
+   constant write between them; the two sums (s8, s10) are reduced, scaled and stored with a dummy divide, multiply or
+   store between them; no immediate in the routine names one of those registers (the immediates are 0, 1, 2, 3, 7,
+   9, 11, 21, 25 and 31, naming x0, ra, sp, gp, t2, s1, a1, s5, s9 and t6: the generator, the pointers and the zero
+   address, or nothing). The parameters are a block of nine words: b0, b1, bitpos, nadd, nsub, mult, f0, f1, rng. */
+void cbd_acc(const uint32_t *par);
+__asm__(
+  ".section .bss\n\t"
+  ".p2align 4\n\t"
+  "cbd_save:\n\t"
+  ".space 64\n\t"
+  "cbd_zero:\n\t"
+  ".space 16\n\t"
+  ".text\n\t"
+  ".p2align 2\n\t"
+  ".globl cbd_acc\n\t"
+  ".type cbd_acc, @function\n\t"
+  "cbd_acc:\n\t"
+  "la t0, cbd_save\n\t"
+  "sw s0, 0(t0)\n\t"
+  "sw s1, 4(t0)\n\t"
+  "sw s2, 8(t0)\n\t"
+  "sw s3, 12(t0)\n\t"
+  "sw s4, 16(t0)\n\t"
+  "sw s5, 20(t0)\n\t"
+  "sw s6, 24(t0)\n\t"
+  "sw s7, 28(t0)\n\t"
+  "sw s8, 32(t0)\n\t"
+  "sw s9, 36(t0)\n\t"
+  "sw s10, 40(t0)\n\t"
+  "sw s11, 44(t0)\n\t"
+  "sw ra, 48(t0)\n\t"
+  "lw a1, 0(a0)\n\t"                  /* b0 */
+  "lw a2, 4(a0)\n\t"                  /* b1 */
+  "lw a3, 8(a0)\n\t"                  /* bit position */
+  "lw a4, 12(a0)\n\t"                 /* nadd */
+  "lw a5, 16(a0)\n\t"                 /* nsub */
+  "lw a6, 20(a0)\n\t"                 /* mult */
+  "lw ra, 24(a0)\n\t"                 /* f0 */
+  "lw t0, 32(a0)\n\t"                 /* rng */
+  "la t1, cbd_save\n\t"
+  "sw t0, 52(t1)\n\t"
+  "lw a0, 28(a0)\n\t"                 /* f1 */
+  "lw s0, 0(t0)\n\t"
+  "lw s1, 4(t0)\n\t"
+  "lw s5, 8(t0)\n\t"
+  "lw s9, 12(t0)\n\t"
+  "la t6, cbd_zero\n\t"
+  "li s11, 3329\n\t"
+  "li t5, 0\n\t"
+  "li a7, 0\n\t"
+  "li s2, 0\n\t"
+  "li s3, 0\n\t"
+  "li s4, 0\n\t"
+  "li s6, 0\n\t"
+  "li s7, 0\n\t"
+  "li s8, 0\n\t"
+  "li s10, 0\n\t"
+  "add a5, a5, a4\n\t"                /* a5 = nadd + nsub: bits to do; a4 counts down the added ones */
+  "cbd_bit:\n\t"
+  "srli t0, a3, 3\n\t"
+  "andi t1, a3, 7\n\t"
+  "add t0, t0, a1\n\t"
+  "SEP t5\n\t"
+  "lbu t5, 0(t0)\n\t"
+  "srl t5, t5, t1\n\t"
+  "andi t5, t5, 1\n\t"
+  "lw t2, 0(t6)\n\t"
+  "SEP t2\n\t"
+  "sub t0, t0, a1\n\t"
+  "add t0, t0, a2\n\t"
+  "SEP s4\n\t"
+  "lbu s4, 0(t0)\n\t"
+  "srl s4, s4, t1\n\t"
+  "andi s4, s4, 1\n\t"
+  "lw t2, 0(t6)\n\t"
+  "SEP t2\n\t"
+  "RNG s7\n\t"
+  "mulhu s7, s7, s11\n\t"             /* r, uniform in [0, q) to within 2^-20 */
+  "SEP a7\n\t"
+  "sub a7, t5, s7\n\t"                /* c0 = x0 - r mod q */
+  "SEP s3\n\t"
+  "srai s3, a7, 31\n\t"
+  "and s3, s3, s11\n\t"
+  "add a7, a7, s3\n\t"
+  "SEP s3\n\t"
+  "SEP s2\n\t"
+  "xori s2, t5, 1\n\t"                /* c1 = 1 - x0 - r mod q */
+  "sub s2, s2, s7\n\t"
+  "srai s3, s2, 31\n\t"
+  "and s3, s3, s11\n\t"
+  "add s2, s2, s3\n\t"
+  "SEP s3\n\t"
+  "xor s3, a7, s2\n\t"                /* c0 ^ c1: the same for x0 = 0 and 1 */
+  "SEP s2\n\t"
+  "SEP s6\n\t"
+  "sub s6, zero, s4\n\t"              /* m = -x1 */
+  "and s3, s3, s6\n\t"
+  "SEP s6\n\t"
+  "xor a7, a7, s3\n\t"                /* A1 = (x0 ^ x1) - r mod q */
+  "SEP s3\n\t"
+  "SEP s4\n\t"
+  "SEP t5\n\t"
+  "beqz a4, 1f\n\t"
+  "add s8, s8, s7\n\t"                /* an x bit: added */
+  "SEP t2\n\t"
+  "add s10, s10, a7\n\t"
+  "addi a4, a4, -1\n\t"
+  "j 2f\n\t"
+  "1:\n\t"
+  "add s8, s8, s11\n\t"               /* a y bit: subtracted (q - A) */
+  "sub s8, s8, s7\n\t"
+  "SEP t2\n\t"
+  "add s10, s10, s11\n\t"
+  "sub s10, s10, a7\n\t"
+  "2:\n\t"
+  "SEP a7\n\t"
+  "SEP s7\n\t"
+  "addi a3, a3, 1\n\t"
+  "addi a5, a5, -1\n\t"
+  "bnez a5, cbd_bit\n\t"
+  "remu s8, s8, s11\n\t"
+  "mul s8, s8, a6\n\t"
+  "remu s8, s8, s11\n\t"
+  "SEP t2\n\t"
+  "remu t2, zero, s11\n\t"            /* a dummy divide and multiply between the two sums */
+  "mul t2, zero, s11\n\t"
+  "SEP t2\n\t"
+  "remu s10, s10, s11\n\t"
+  "mul s10, s10, a6\n\t"
+  "remu s10, s10, s11\n\t"
+  "SEP t2\n\t"
+  "sh s8, 0(ra)\n\t"
+  "sw zero, 0(t6)\n\t"
+  "SEP t2\n\t"
+  "sh s10, 0(a0)\n\t"
+  "sw zero, 0(t6)\n\t"
+  "SEP s8\n\t"
+  "SEP s10\n\t"
+  "lw t2, 0(t6)\n\t"
+  "la t0, cbd_save\n\t"
+  "lw t1, 52(t0)\n\t"                 /* the generator's state back (its address was saved below) */
+  "sw s0, 0(t1)\n\t"
+  "sw s1, 4(t1)\n\t"
+  "sw s5, 8(t1)\n\t"
+  "sw s9, 12(t1)\n\t"
+  "lw s0, 0(t0)\n\t"
+  "lw s1, 4(t0)\n\t"
+  "lw s2, 8(t0)\n\t"
+  "lw s3, 12(t0)\n\t"
+  "lw s4, 16(t0)\n\t"
+  "lw s5, 20(t0)\n\t"
+  "lw s6, 24(t0)\n\t"
+  "lw s7, 28(t0)\n\t"
+  "lw s8, 32(t0)\n\t"
+  "lw s9, 36(t0)\n\t"
+  "lw s10, 40(t0)\n\t"
+  "lw s11, 44(t0)\n\t"
+  "lw ra, 48(t0)\n\t"
+  "li t0, 0\n\t"
+  "li t1, 0\n\t"
+  "li t2, 0\n\t"
+  "li t3, 0\n\t"
+  "li t4, 0\n\t"
+  "li t5, 0\n\t"
+  "li t6, 0\n\t"
+  "li a7, 0\n\t"
+  "ret\n\t"
+  ".size cbd_acc, .-cbd_acc\n\t");
+#endif
+
 /* SamplePolyCBD_eta of b0 ^ b1 (64 eta bytes each): f0 + f1 = the coefficients mod q. 2 eta random words per
-   coefficient. For masked Keccak (whose output is boolean shares) and KeyGen; tested standalone. */
+   coefficient. For the masked re-encryption (masked Keccak's PRF output is boolean shares); on the core with
+   MASK_SEP > 0 each coefficient is cbd_acc, in assembly. */
 void masked_cbd(coef_t f0[N], coef_t f1[N], const uint8_t *b0, const uint8_t *b1, unsigned eta, prng_t *rng)
 {
   for (unsigned i = 0; i < N; i++) {
+#if DECODE_ASM
+    uint32_t par[9] = { (uint32_t)b0, (uint32_t)b1, 2 * i * eta, eta, eta, 1, (uint32_t)&f0[i], (uint32_t)&f1[i],
+                        (uint32_t)rng };
+    cbd_acc(par);
+    rng->words += 2 * eta;
+#else
     uint32_t a0 = 0, a1 = 0, bit = 2 * i * eta;
     for (unsigned j = 0; j < 2 * eta; j++, bit++) {
       uint32_t x0 = (b0[bit >> 3] >> (bit & 7)) & 1, x1 = (b1[bit >> 3] >> (bit & 7)) & 1, A0, A1;
@@ -819,35 +1054,213 @@ void masked_cbd(coef_t f0[N], coef_t f1[N], const uint8_t *b0, const uint8_t *b1
     }
     f0[i] = (coef_t)(a0 % Q);
     f1[i] = (coef_t)(a1 % Q);
+#endif
   }
+}
+
+/* ---- masked re-encryption and compare ---------------------------------------------- */
+
+/* Compress_d(x) == y exactly when (x - lo) mod q < w: the x of one y are one interval of [0, q) taken cyclically
+   (y = 0 wraps round q). With L(y) = ceil((y q - q/2) / 2^d), the first x whose Compress_d reaches y: lo = L(y) and
+   w = L(y + 1) - L(y), except for y = 0, where lo = L(2^d) and w = L(1) + q - L(2^d). Computed with no branch and no
+   table, so the cycles do not depend on the ciphertext (a table indexed by y would put y on the cache's timing).
+   masked_host_test.c checks lo and w against compress() itself for every x, d = 10 and 4. Public: they depend on d
+   and y only. */
+static uint32_t __attribute__((unused)) compress_one(uint32_t x, unsigned d)
+{
+  return (((x << d) + Q / 2) / Q) & ((1u << d) - 1);
+}
+
+static inline uint32_t iv_L(uint32_t y, unsigned d)
+{
+  return (y * Q - Q / 2 + (1u << d) - 1) >> d;
+}
+
+static void iv_of(uint32_t y, unsigned d, uint32_t *lo, uint32_t *w)
+{
+  uint32_t z = ((y - 1) >> 31) & 1;                  /* 1 iff y == 0 */
+  uint32_t l = iv_L(y + (z << d), d);
+  *lo = l;
+  *w = iv_L(y + 1, d) - l + Q * z;
+}
+
+/* One coefficient x = (a + b) mod q from its arithmetic shares: the boolean-shared bit [(x - lo) mod q < w], by
+   the decode's method (decode_bit is this with lo = 833 and w = 1664): a' = a - lo mod q, s = a' + b in [0, 2q)
+   by the masked Kogge-Stone adder, and the bit is [s < w] ^ [s < q] ^ [s < q + w]. 31 random words. */
+static sh_t __attribute__((unused)) interval_bit(uint32_t a, uint32_t b, uint32_t lo, uint32_t w, prng_t *rng)
+{
+#ifdef KEM_BROKEN_MASK
+  /* DELIBERATELY BROKEN, NEVER THE DEFAULT (as decode_bit's): the coefficient is recombined in one register */
+  uint32_t x = a + b;
+  x -= Q & (0u - (x >= Q));
+  x = x >= lo ? x - lo : x + Q - lo;
+  uint32_t bit = x < w, r = prng_next(rng) & 1;
+  sh_t ob = { bit ^ r, r };
+  return ob;
+#endif
+  int32_t t = (int32_t)a - (int32_t)lo;
+  t += Q & (t >> 31);
+  uint32_t ra = prng_next(rng), rb = prng_next(rng);
+  sh_t A = { (uint32_t)t ^ ra, ra }, B = { b ^ rb, rb };
+  sh_t p = { A.a ^ B.a, A.b ^ B.b };
+  sh_t g = sec_and(A, B, prng_next(rng));
+  sh_t c = carry_prefix(g, p, rng);
+  sh_t s = { p.a ^ (c.a << 1), p.b ^ (c.b << 1) };
+  sh_t g1 = ge_const(s, w, rng), g2 = ge_const(s, Q, rng), g3 = ge_const(s, Q + w, rng);
+  sh_t o = { 1u ^ g1.a ^ g2.a ^ g3.a, g1.b ^ g2.b ^ g3.b };
+  return o;
+}
+
+/* acc &= [Compress_d(p0 + p1) == y] for every coefficient, y from the ciphertext: 32 coefficients' bits are
+   gathered into one shared word (bit j of each share), which is ANDed into acc with one secure AND */
+static void check_poly(sh_t *acc, const poly p0, const poly p1, const poly y, unsigned d, prng_t *rng)
+{
+  for (unsigned i = 0; i < N; i += 32) {
+#ifdef INTERVAL_ASM
+    uint32_t acc4[12];
+    acc_clear(acc4, 2);
+    for (unsigned j = 0; j < 32; j++) {
+      uint32_t lo, w;
+      iv_of((uint16_t)y[i + j], d, &lo, &w);
+      acc4[8] = lo;
+      acc4[9] = (1u << 14) - w;
+      acc4[10] = (1u << 14) - Q;
+      acc4[11] = (1u << 14) - (Q + w);
+      interval_bit_acc(&p0[i + j], &p1[i + j], rng, acc4, j);
+      rng->words += 31;
+    }
+    sh_t e = SH_ASM("lw %[za], 0(%[p])\n\t", "lw %[zb], 4(%[p])\n\t", [p] "r" (acc4), "m" (acc4[0]), "m" (acc4[1]));
+#else
+    sh_t e = { 0, 0 };
+    for (unsigned j = 0; j < 32; j++) {
+      uint32_t lo, w;
+      iv_of((uint16_t)y[i + j], d, &lo, &w);
+      sh_t o = interval_bit((uint16_t)p0[i + j], (uint16_t)p1[i + j], lo, w, rng);
+      e.a |= (o.a & 1) << j;
+      e.b |= (o.b & 1) << j;
+    }
+#endif
+    sec_and_ip(acc, e, prng_next(rng));
+  }
+}
+
+/* the message bits m0 ^ m1 as arithmetic shares of Decompress_1(m) = 1665 m: B2A of each bit (bit_to_arith), then
+   times 1665 on each share */
+static void msg_to_arith(poly mu0, poly mu1, const uint8_t m0[SYM_BYTES], const uint8_t m1[SYM_BYTES], prng_t *rng)
+{
+  for (unsigned i = 0; i < N; i++) {
+#if DECODE_ASM
+    uint32_t par[9] = { (uint32_t)m0, (uint32_t)m1, i, 1, 0, 1665, (uint32_t)&mu0[i], (uint32_t)&mu1[i], (uint32_t)rng };
+    cbd_acc(par);
+    rng->words += 1;
+#else
+    uint32_t A0, A1;
+    bit_to_arith((m0[i >> 3] >> (i & 7)) & 1, (m1[i >> 3] >> (i & 7)) & 1, rng, &A0, &A1);
+    mu0[i] = (coef_t)((A0 * 1665u) % Q);
+    mu1[i] = (coef_t)((A1 * 1665u) % Q);
+#endif
+  }
+}
+
+/* The re-encryption of the shared message m0 ^ m1 with the shared coins r0 ^ r1, compared with c, all on shares:
+   PRF (masked SHAKE256) -> masked_cbd -> arithmetic shares of y, e1, e2; each share through the ordinary
+   polynomial back end (A and t are public, so the products are linear); the message as arithmetic shares; then
+   each coefficient of u' and v' checked against the interval of c's coefficient, and the 768 bits ANDed. Only the
+   final bit is recombined: 1 iff c' == c. */
+static uint32_t reencrypt_compare_masked(const uint8_t c[KEM_CT_BYTES], const uint8_t ek[KEM_EK_BYTES],
+                                         const uint8_t m0[SYM_BYTES], const uint8_t m1[SYM_BYTES],
+                                         const uint8_t r0[SYM_BYTES], const uint8_t r1[SYM_BYTES], prng_t *rng)
+{
+  static poly A[K][K], t[K], y0[K], y1[K], u0, u1, e0, e1, cy;
+  static uint8_t b0[64 * KEM_ETA1] __attribute__((aligned(16))), b1[64 * KEM_ETA1] __attribute__((aligned(16)));
+  const coef_t *as[K], *ts[K], *ys[K];
+  unsigned nonce = 0;
+  sh_t acc = { 0xFFFFFFFFu, 0 };
+  for (unsigned i = 0; i < K; i++) {
+    byte_decode(t[i], ek + POLY_BYTES * i, 12);
+    ts[i] = t[i];
+  }
+  gen_matrix(A, ek + K * POLY_BYTES);
+  for (unsigned i = 0; i < K; i++) {                /* y: arithmetic shares, NTT domain */
+    km_prf(b0, b1, KEM_ETA1, r0, r1, (uint8_t)nonce++, rng);
+    masked_cbd(y0[i], y1[i], b0, b1, KEM_ETA1, rng);
+    poly_ntt(y0[i]);
+    poly_ntt(y1[i]);
+  }
+  for (unsigned i = 0; i < K; i++) {                /* u = NTT^-1(A^T y) + e1, one share at a time */
+    for (unsigned j = 0; j < K; j++)
+      as[j] = A[j][i];
+    for (unsigned j = 0; j < K; j++)
+      ys[j] = y0[j];
+    poly_basemul_acc(u0, as, ys);
+    poly_invntt(u0);
+    for (unsigned j = 0; j < K; j++)
+      ys[j] = y1[j];
+    poly_basemul_acc(u1, as, ys);
+    poly_invntt(u1);
+    km_prf(b0, b1, KEM_ETA2, r0, r1, (uint8_t)nonce++, rng);
+    masked_cbd(e0, e1, b0, b1, KEM_ETA2, rng);
+    poly_add(u0, u0, e0);
+    poly_normalise(u0);
+    poly_add(u1, u1, e1);
+    poly_normalise(u1);
+    byte_decode(cy, c + 32 * KEM_DU * i, KEM_DU);
+    check_poly(&acc, u0, u1, cy, KEM_DU, rng);
+  }
+  for (unsigned j = 0; j < K; j++)                  /* v = NTT^-1(t y) + e2 + Decompress_1(m) */
+    ys[j] = y0[j];
+  poly_basemul_acc(u0, ts, ys);
+  poly_invntt(u0);
+  for (unsigned j = 0; j < K; j++)
+    ys[j] = y1[j];
+  poly_basemul_acc(u1, ts, ys);
+  poly_invntt(u1);
+  km_prf(b0, b1, KEM_ETA2, r0, r1, (uint8_t)nonce, rng);
+  masked_cbd(e0, e1, b0, b1, KEM_ETA2, rng);
+  poly_add(u0, u0, e0);
+  poly_add(u1, u1, e1);
+  msg_to_arith(e0, e1, m0, m1, rng);
+  poly_add(u0, u0, e0);
+  poly_normalise(u0);
+  poly_add(u1, u1, e1);
+  poly_normalise(u1);
+  byte_decode(cy, c + 32 * KEM_DU * K, KEM_DV);
+  check_poly(&acc, u0, u1, cy, KEM_DV, rng);
+  acc = compare_tree(acc, rng);
+  return (acc.a ^ acc.b) & 1;                       /* UNMASK POINT (compare result: public by design) */
 }
 
 /* ---- Decaps ---------------------------------------------------------------------- */
 
 unsigned mask_words_used;                           /* random words drawn by the last Decaps */
 
-/* As kem_decaps, with the shared key. Returns 0, or -1 if the entropy source is DEAD (key not written). */
+/* As kem_decaps, with the shared key, and from the decode on with the message kept in shares: G is masked SHA3-512
+   on the shares of m' (K' and r' come out shared), the re-encryption and its compare are masked
+   (reencrypt_compare_masked), and K' is recombined only as the output key. J(z || c) (the rejection key) is not
+   masked. Returns 0, or -1 if the entropy source is DEAD (key not written). */
 int kem_decaps_masked(uint8_t key[SYM_BYTES], dkm_t *d, const uint8_t c[KEM_CT_BYTES])
 {
   const uint8_t *ek = d->pub, *h = ek + KEM_EK_BYTES, *z = h + SYM_BYTES;
-  uint8_t mp[2 * SYM_BYTES], m1[SYM_BYTES], buf[SYM_BYTES + KEM_CT_BYTES], g[64], kbar[SYM_BYTES];
-  uint8_t c2[KEM_CT_BYTES];
+  static uint8_t m0[SYM_BYTES] __attribute__((aligned(16))), m1[SYM_BYTES] __attribute__((aligned(16)));
+  static uint8_t g0[64] __attribute__((aligned(16))), g1[64] __attribute__((aligned(16)));
+  static uint8_t buf[SYM_BYTES + KEM_CT_BYTES], kbar[SYM_BYTES];
   prng_t rng;
   if (prng_seed(&rng))
     return -1;
-  pke_decrypt_masked(mp, m1, d, c, &rng);
-  for (unsigned i = 0; i < SYM_BYTES; i++)
-    mp[i] ^= m1[i];                                 /* UNMASK POINT (message): until masked Keccak, m' is formed here */
-  copy(mp + SYM_BYTES, h, SYM_BYTES);
-  sha3_512(g, mp, 2 * SYM_BYTES);
-  copy(buf, z, SYM_BYTES);
+  pke_decrypt_masked(m0, m1, d, c, &rng);
+  km_sha3_512(g0, g1, m0, m1, h, &rng);             /* (K', r') = G(m' || h), shared */
+  copy(buf, z, SYM_BYTES);                          /* K_bar = J(z || c), not masked */
   copy(buf + SYM_BYTES, c, KEM_CT_BYTES);
   shake256(kbar, SYM_BYTES, buf, SYM_BYTES + KEM_CT_BYTES);
-  pke_encrypt(c2, ek, mp, g + SYM_BYTES);
-  uint8_t eq = (uint8_t)compare_masked(c, c2, &rng);
+  uint8_t eq = (uint8_t)reencrypt_compare_masked(c, ek, m0, m1, g0 + SYM_BYTES, g1 + SYM_BYTES, &rng);
   uint8_t mask = (uint8_t)(eq - 1);                 /* 0xFF if the compare failed */
   for (unsigned i = 0; i < SYM_BYTES; i++)
-    key[i] = g[i] ^ (mask & (g[i] ^ kbar[i]));
+    key[i] = g0[i];
+  SEP();
+  for (unsigned i = 0; i < SYM_BYTES; i++)
+    key[i] ^= g1[i];                                /* UNMASK POINT (the output key K') */
+  for (unsigned i = 0; i < SYM_BYTES; i++)
+    key[i] ^= mask & (key[i] ^ kbar[i]);
   mask_words_used = rng.words;
   return 0;
 }

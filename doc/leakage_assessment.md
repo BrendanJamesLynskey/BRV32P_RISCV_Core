@@ -27,6 +27,10 @@ equal, and a pass in this model is not a claim about silicon.
   3.0. First-order masking was never meant to stop it.
 * The cost of the separation is nil once the code is small: the separated Decaps takes 2,222,757 cycles against 2,224,027 for the first
   masked version and 1,717,973 unmasked (`doc/masked_mlkem.md`, Cost).
+* **Masked Keccak and the masked re-encryption** (10 Dec 2026): one round of masked Keccak-f[1600], the compare's interval check
+  and the masked centred binomial sampling pass first order in the model (largest |t| 3.4 to 3.7), and their broken builds fail
+  (61.1, 45.8, 8.0). Two leaks through the data cache's read port were found by the test on the way and fixed ("Masked Keccak
+  and the masked re-encryption", below), one of them also in the existing decode.
 * What this is not: a measurement. Hamming-distance model of RTL registers with equal weights, white Gaussian noise of a placeholder
   size, no glitches, no clock tree, no supply network. It supports one point, the one the brief suspected: **a masked program on a
   pipeline can leak through a path the source does not show**, the leak is findable and fixable in software, and the fix is
@@ -135,7 +139,7 @@ masked code's own generator, not from the Zkr entropy source.
 |---|---|---|---|---|---|---|
 | Message decode, unmasked | unmasked | 3992 (2011 / 1981) | 93 | 82.7 (FAIL) | 60.4 (FAIL) | 77.4 (FAIL) |
 | Message decode, masked, before the fix (no share separation) | masked | 2992 (1480 / 1512) | 2999 | 18.8 (FAIL) | 3.3 (pass) | 16.4 (FAIL) |
-| Message decode, masked, shares separated | masked | 1962 (946 / 1016) | 3799 | 3.9 (pass) | 3.9 (pass) | 3.9 (pass) |
+| Message decode, masked, shares separated (re-run 10 Dec 2026; before: N 1962, 3,799 cycles, 3.9 in each model) | masked | 2946 (1462 / 1484) | 2921 | 3.6 (pass) | 3.5 (pass) | 3.6 (pass) |
 | Message decode, broken mask | broken | 3992 (2011 / 1981) | 163 | 25.7 (FAIL) | 29.5 (FAIL) | 28.0 (FAIL) |
 | Decode, unmasked, bit-matched classes | unmasked | 3992 (2011 / 1981) | 93 | 85.4 (FAIL) | 60.5 (FAIL) | 82.7 (FAIL) |
 | Decode, masked, shares separated, bit-matched classes | masked | 2946 (1449 / 1497) | 3799 | 3.5 (pass) | 3.5 (pass) | 3.7 (pass) |
@@ -243,6 +247,50 @@ and after the fix, and the unmasked and broken builds still fail it.
 **Noise decides how many traces.** The table is at sigma 5. For the unmasked and unseparated builds the plot of the largest |t|
 against N crosses 4.5 within a few hundred traces; the null runs stay below 4.5.
 
+## Masked Keccak and the masked re-encryption (10 Dec 2026)
+
+Three more windows, for the parts `doc/masked_mlkem.md` added: one round of masked Keccak-f[1600] (`keccak_masked_round`;
+class 0 a fixed state, class 1 a uniformly random one, the shares and the round's 50 random words fresh per trace), the
+re-encryption compare's interval check of two coefficients (`interval_bit_acc`; classes as the decode's, `x` = 1234 or
+uniform), and the masked centred binomial sampling of one coefficient, eta = 3 (`cbd_acc`; a fixed PRF byte or a random one).
+Each has a deliberately broken build that must fail: `-DKEM_BROKEN_KECCAK` (chi on the recombined lanes) and
+`-DKEM_BROKEN_MASK` (the interval check on the recombined coefficient; each bit recombined before B2A). Same model, sigma 5,
+threshold 4.5 confirmed in both halves; simulated; glitches not modelled.
+
+| Result | N (fixed / random) | cycles | HD max abs t | HW max abs t | HD+HW max abs t |
+|---|---|---|---|---|---|
+| Masked Keccak, one round, shares separated | 1930 (932 / 998) | 2739 | 3.4 (pass) | 3.7 (pass) | 3.6 (pass) |
+| Masked Keccak, one round, broken mask | 1992 (960 / 1032) | 8937 | 61.1 (FAIL) | 57.9 (FAIL) | 56.8 (FAIL) |
+| Null run: masked Keccak round, identical inputs, random labels | 1930 (958 / 972) | 2739 | 3.8 (pass) | 4.1 (pass) | 3.9 (pass) |
+| Interval check, shares separated | 2992 (1453 / 1539) | 2962 | 3.4 (pass) | 3.5 (pass) | 3.5 (pass) |
+| Interval check, broken mask | 1876 (1298 / 578) | 165 | 45.8 (FAIL) | 47.1 (FAIL) | 63.7 (FAIL) |
+| Masked centred binomial sampling, shares separated | 2992 (1453 / 1539) | 806 | 3.0 (pass) | 2.9 (pass) | 3.0 (pass) |
+| Masked centred binomial sampling, broken mask | 2992 (1453 / 1539) | 123 | 8.0 (FAIL) | 7.7 (FAIL) | 7.8 (FAIL) |
+
+Without noise (sigma 0) the separated Keccak round and sampling stay under 4.5 (3.8 and 2.6 in the HD model); the interval
+check reaches 6.0 at one point without noise, not confirmed in the two halves (a pass by the method, and smaller than the
+deterministic difference it had before the change described below). The broken
+interval check is compiled C with a branch on the recombined value, so its windows vary in length by class and 1,116 traces are
+dropped as misaligned; it fails by a wide margin all the same. The numbers are in `doc/leakage/<name>.json`.
+
+**What the test found on the way, and what was changed.** Two leaks through the data cache's read port, which shows the word
+at whatever address the instruction in MEM computes, a load or not, and on a store the word's old content:
+
+1. The first masked Keccak round failed at one cycle, |t| 13.4 in the HD model (66 on the bus column alone without noise): the
+   loop closed with `bne` on two pointers, whose adder output (their sum) addressed the line of work-array A's word 48, and the
+   bubble after the branch addressed 0, which was the line of work-array B's word 48, so the read port went from one share of
+   that word to the other. The loop now counts down to zero, and the state is 1024-aligned with a zero line at set 0, which is
+   where small addresses land. After the change: 3.4.
+2. The interval check passed at sigma 5 (4.2) but **without noise** one cycle differed between the classes deterministically:
+   clearing a shared accumulator word by word showed the old share A and then the old share B on the read port, that is the
+   previous coefficient's result bit. It was in the harness's clear between the two coefficients, in `check_poly`'s clear of
+   its 32-coefficient word, in the decode's byte accumulator and, inside the assembly routine itself, in its first two stores.
+   Each pair of such stores now has a store of zero to a zero word between them (`acc_clear`, and one more store in the routine,
+   which the decode shares: its window was run again, below). This is a leak of the previous bit **within one Decaps**, which a
+   window that gives every coefficient its own accumulator, as the decode window did, cannot see.
+
+Re-run of the decode window after that change (the routine gained one store): N 2946 (1462 / 1484), 2,921 cycles, largest |t| 3.6 in the HD model at sigma 5 and 3.5 without noise: pass (the results table above holds this re-run).
+
 ## Second order
 
 First-order masking does not stop a second-order attack, and the model shows it. On the separated compare of shares (first order
@@ -316,7 +364,7 @@ Files: `tests/leakage/leak_probe.vh` (the model), `leak_windows.inc` and `leak_m
 
 * A measurement. The board work (Red Pitaya on the board's supply, brief D9c part 2) is not done.
 * Glitches, and everything a gate-level or transistor-level power model would add.
-* Masked Keccak, the re-encryption, the key provisioning load, whole Decaps, and anything between windows.
+* The key provisioning load, whole Decaps, and anything between windows; the masked sponges' byte conversions (compiled C); `J(z || c)` (not masked).
 * Higher orders beyond the one small second-order demonstration; EM probing; fault injection; the quality of the
   masks (here a generator seeded per trace, not the Zkr source).
 * The Spike lockstep run of the separated build: Spike is not installed on the machine this was made on, so the assembly was checked
