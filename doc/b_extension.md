@@ -117,6 +117,8 @@ sources built for B (`-march=rv32imac_zicsr_zba_zbb_zbs`; the compiler uses `sh1
 | ML-KEM-512 Decaps, the fastest build (Xbrvdsp kernels, bit-interleaved Keccak with Zbkb); all four operations | 761,315; 2,835,898 | 758,377; 2,818,504 | -0.4%; -0.6% |
 
 All runs are RTL simulation, 100 iterations for CoreMark, the testbench of `tests/isa/tb_isa.v` with the same caches (8 KB two-way I-cache, 2 KB two-way D-cache) before and after.
+
+*Later (10 Dec 2026):* the ML-KEM rows above are the measurement of 6 Dec 2026. After the sampling, compression and encoding loops were rewritten to work a word at a time (`doc/lattice_crypto.md`, step 8), the fastest ML-KEM build takes 425,600 cycles for Decaps without B and 425,819 with B (RTL simulation, 8 KB I-cache): the B instructions no longer shorten it, because that code is now shifts, masks and multiplies, and with Zba GCC compiles the multiplications by q into longer chains (an explicit `mul` is used in those builds).
 "Before" re-runs reproduce the figures of [industry_benchmarks.md](industry_benchmarks.md) exactly (CoreMark 2.658 and 3.009, Embench 0.780). Checks:
 the CoreMark validation builds match Spike instruction by instruction (30,509,391 at `-O2` and 27,111,838 at `-O3 -funroll-loops`, `LOCKSTEP=1`); the kernel suite, the three ML-KEM
 builds match Spike (3,946,442, 3,220,435 and 2,101,965 instructions, whole programs) and give the model's bytes; all 19 Embench benchmarks pass their own checks.

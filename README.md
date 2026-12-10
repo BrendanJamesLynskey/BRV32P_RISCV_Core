@@ -175,6 +175,7 @@ BRV32P_RISCV_Core/
 │   │   ├── keccak_masked.inc         # First-order masked Keccak-f[1600] (two boolean shares, ISW AND in chi) and the masked SHA3-512 and SHAKE256
 │   │   ├── gen_keccak_masked_asm.py  # Writes keccak_masked_round.inc, the masked round in assembly with the share rules (--check in CI)
 │   │   ├── mlkem_kem.c               # FIPS 203 K-PKE and ML-KEM on either polynomial back end
+│   │   ├── mlkem_x_acc.c             # The inner product a·b + a2·b2 of two polynomials in one pass (the Xbrvdsp builds of the whole KEM; its own file so the benchmark program does not move)
 │   │   ├── mlkem.py, gen_kem.py      # The ML-KEM model (ACVP- and CCTV-checked) and the KEM test case
 │   │   ├── kem_report.py             # Cycles per operation and the share in Keccak, from the marker file
 │   │   ├── run_ct.sh, ct_main.c      # Constant-time study: one Decaps per simulation, valid and tampered ciphertexts (LEAKY=1: the teaching-aid leaky compare)
@@ -506,18 +507,18 @@ implicit-rejection key for a tampered ciphertext ([doc/lattice_crypto.md](doc/la
 
 | Operation | Reference | Xbrvdsp | Speed-up | Keccak's share with Xbrvdsp |
 |---|---|---|---|---|
-| KeyGen | 518,048 | 371,786 | 1.39× | 73% |
-| Encaps | 610,480 | 382,865 | 1.59× | 69% |
-| Decaps | 748,328 | 425,464 | 1.76× | 62% |
+| KeyGen | 518,048 | 371,911 | 1.39× | 73% |
+| Encaps | 610,480 | 383,053 | 1.59× | 69% |
+| Decaps | 748,328 | 425,600 | 1.76× | 62% |
 
 These use the fastest Keccak-f[1600]: bit-interleaved 32-bit lanes with Zbkb (`rori`, `andn`, `zip`/`unzip`), the
 permutation in assembly scheduled so that no store waits for the write-through cache's one-word write buffer
-(`gen_keccak_asm.py`), about 10,126 cycles a permutation (15,970 for the same algorithm in C)
+(`gen_keccak_asm.py`), about 10,124 cycles a permutation (15,970 for the same algorithm in C)
 against 39,174 for 64-bit lanes in plain C (29,258 for
 interleaved lanes without Zbkb; both measured with the 2 KB I-cache). Simulation, 10 Dec 2026, in lockstep with Spike
-([details](doc/lattice_crypto.md#step-7-a-keccak-scheduled-for-the-write-buffer)). The sampling, compression, encoding and copy loops outside Keccak work a word at a time (11 Dec 2026, [step 8](doc/lattice_crypto.md#step-8-sampling-compression-and-encoding-a-word-at-a-time)): Decaps was 597,809 cycles with Xbrvdsp and 912,304 for the reference arithmetic before it. The whole of ML-KEM-512 takes 1,605,397 cycles with Xbrvdsp (2,624,019 for the reference arithmetic; 8 KB I-cache; 2,177,235 and 3,169,586 before step 8; with the Keccak in C,
+([details](doc/lattice_crypto.md#step-7-a-keccak-scheduled-for-the-write-buffer)). The sampling, compression, encoding and copy loops outside Keccak work a word at a time (10 Dec 2026, [step 8](doc/lattice_crypto.md#step-8-sampling-compression-and-encoding-a-word-at-a-time)): Decaps was 597,809 cycles with Xbrvdsp and 912,304 for the reference arithmetic before it. The whole of ML-KEM-512 takes 1,606,215 cycles with Xbrvdsp (2,624,019 for the reference arithmetic; 8 KB I-cache; 2,177,235 and 3,169,586 before step 8; with the Keccak in C,
 2,835,898 and 3,825,685 on 3 Dec 2026, with call and return prediction, and 2,840,519 and 3,849,641 before it). With the 2 KB I-cache the
-build takes 1,742,383 (2,302,444 before step 8; 2,982,301 with the Keccak in C, before call and return prediction), 3.68× faster than the original reference
+build takes 1,743,152 (2,302,444 before step 8; 2,982,301 with the Keccak in C, before call and return prediction), 3.68× faster than the original reference
 build (6,406,500, plain-C Keccak, also 2 KB); the arithmetic mod q alone gave 1.19× while Keccak took three quarters of the time
 ([details](doc/lattice_crypto.md#step-6-a-faster-keccak)).
 

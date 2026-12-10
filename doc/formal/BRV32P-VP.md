@@ -1,7 +1,7 @@
 ---
 title: BRV32P Verification Plan
 docnum: BRV32P-VP
-revision: 1.8
+revision: 1.9
 date: 2026-12-10
 status: Released
 abstract: How the BRV32P RV32IMAC core and SoC are verified, and what the evidence shows. It sets out the verification strategy and its layers (Spike lockstep, riscv-formal and SVA proofs, constrained-random programs with functional coverage, cocotb and pyuvm unit benches, a UVM 1.2 environment, mutation testing, a board soak and side-channel checks), the environments, the testpoints and coverage model, the staged sign-off criteria V1 to V4 with their status, the results, the regression, and the gaps that remain with the plan for each.
@@ -20,6 +20,7 @@ abstract: How the BRV32P RV32IMAC core and SoC are verified, and what the eviden
 | 1.6 | 2026-12-10 | Brendan Lynskey | Gap G2: `pc_fwd` at depth 30 did not finish in a 14-hour local run either |
 | 1.7 | 2026-12-10 | Brendan Lynskey | REQ-PERF-3 result (RS 1.13): Decaps 597,809 cycles with the Keccak permutation in scheduled assembly (761,315 before); still Partly met |
 | 1.8 | 2026-12-10 | Brendan Lynskey | K15: the TVLA results of masked Keccak and the masked re-encryption (RS 1.14) |
+| 1.9 | 2026-12-10 | Brendan Lynskey | REQ-PERF-3 result (RS 1.15): Decaps 425,600 cycles, under the hand-optimised target; now Met |
 
 This plan is built from the repository by `tools/docs/build_docs.py`. The requirement tables, the test-plan tables
 and the sign-off table are copied in at build time from `doc/specification.md` and `doc/verification/testplan.md`,
@@ -285,7 +286,7 @@ build's Vivado report.
 |---|---|---|
 | REQ-PERF-1, CoreMark/MHz | CoreMark under EEMBC's rules in RTL simulation, its CRC validation passing, then on the board with the same cycle counts | 2.66 CoreMark/MHz at `-O2` and 3.01 at `-O3 -funroll-loops` (8 KB I-cache and call and return prediction, 3 Dec 2026; 2.56 and 2.91 before call and return prediction, 2.53 and 2.73 with the 2 KB I-cache), validation passing, Spike lockstep, in simulation. Met: On the board (Nexys A7, 50 MHz, B build, 2,000 iterations): 2.73 at `-O2` and 3.12 at `-O3 -funroll-loops`, validated, with the board's cycle count equal to the simulation's (5 Dec 2026); Embench 0.807 per MHz on the board, 19 of 19 pass, every benchmark's cycles equal to the simulation of the same program (6 Dec 2026) (`doc/industry_benchmarks.md`) |
 | REQ-PERF-2, Embench-IoT | The Embench scorer's speed and size scores for the default build | Met: speed 0.78 per MHz (8 KB I-cache and call and return prediction; 0.75 before call and return prediction, 0.59 with the 2 KB I-cache), size 1.20, 19 of 19 programs pass their own checks (simulation; `doc/industry_benchmarks.md`) |
-| REQ-PERF-3, ML-KEM-512 Decaps | `tests/bench/run_kem.sh` in lockstep with Spike, run in CI (`ci-mlkem.yml`) | Partly met: 597,809 cycles (RTL simulation, 8 KB I-cache and call and return prediction, the Keccak permutation in scheduled assembly; 761,315 with it in C, 631,373 with the 2 KB I-cache), under the 888,653 minimum, 1.40 times the 428,167 target |
+| REQ-PERF-3, ML-KEM-512 Decaps | `tests/bench/run_kem.sh` in lockstep with Spike, run in CI (`ci-mlkem.yml`) | Met: 425,600 cycles (RTL simulation, 8 KB I-cache and call and return prediction, lockstep with Spike; 597,809 before the word-wise sampling and encoding loops, 761,315 with the Keccak in C, 461,840 with the 2 KB I-cache), under the 888,653 minimum and under the 428,167 target by 2,567 cycles |
 | REQ-PERF-4, no unrecorded slowdown | A CI job that compares every kernel's cycles with a committed baseline | Met: `tests/bench/check_cycles.py` against `tests/bench/cycle_baseline.json`, 70 kernels, in `ci.yml` (6 Dec 2026) |
 
 ## Features and testpoints
