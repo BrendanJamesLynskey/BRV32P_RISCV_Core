@@ -20,7 +20,7 @@
 #                                                 and check against the model
 #                                                 (no simulation), every
 #                                                 Keccak variant
-#        MASKED=1 tests/bench/run_kem.sh ...      Decaps through the first-order masked path
+#        MASKED=1 tests/bench/run_kem.sh ...      (KECCAK defaults to bi_zbkb with MASKED=1) Decaps through the first-order masked path
 #                                                 (mlkem_masked.inc, doc/masked_mlkem.md): with LOCKSTEP=1 the build
 #                                                 ignores the seed values (-DMASK_SEED_LOCKSTEP: Spike's entropy is
 #                                                 not the core's), so masks are NOT random; LOCKSTEP=0 uses the core's
@@ -82,7 +82,8 @@ if [ "${HOST:-0}" = 1 ]; then
   exit 0
 fi
 
-KECCAK="${KECCAK:-64}"
+# the masked build hashes its public and unmasked values with the fastest Keccak (brief 11); KECCAK=64 gives the old one
+KECCAK="${KECCAK:-$([ "${MASKED:-0}" = 1 ] && echo bi_zbkb || echo 64)}"
 # keccak.c is built on its own: the Zbkb variant needs _zbkb in -march (rori, andn, zip, unzip)
 case "$KECCAK" in
   64)      kdefs=();                 kmarch="$MARCH"; suffix="" ;;

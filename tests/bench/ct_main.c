@@ -59,7 +59,7 @@ int kem_dk_share_g(const uint8_t *dk);
 int kem_decaps_masked_g(uint8_t *key, const uint8_t *c);
 #endif
 
-static uint8_t ct[KEM_CT_BYTES], key[32];
+static uint8_t ct[KEM_CT_BYTES] __attribute__((aligned(4))), key[32];
 
 /* the case is data, not an immediate: the code of every case is byte for byte the
    same, so no case differs in alignment or layout (a 0x5A immediate does not fit

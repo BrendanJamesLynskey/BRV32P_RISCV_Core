@@ -22,7 +22,7 @@ total = len(d) // rec
 # spread over the file: every (total/n)-th vector, so valid, tampered and random cases for several keys are all in
 idx = [i * total // n for i in range(n)]
 with open(sys.argv[2], 'w') as f:
-    f.write('#define LEAK_NV %d\nstatic const unsigned char leak_vec[%d][%d] = {\n' % (n, n, rec))
+    f.write('#define LEAK_NV %d\nstatic const unsigned char leak_vec[%d][%d] __attribute__((aligned(4))) = {\n' % (n, n, rec))
     for i in idx:
         f.write('{' + ','.join(str(b) for b in d[i * rec:(i + 1) * rec]) + '},\n')
     f.write('};\n')

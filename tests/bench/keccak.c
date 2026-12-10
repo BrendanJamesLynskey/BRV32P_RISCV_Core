@@ -258,12 +258,28 @@ static void permute(keccak_t *st)
 void keccak_absorb(keccak_t *st, const uint8_t *in, size_t len)
 {
   while (len) {
-    if ((st->pos & 7) == 0 && len >= 8 && st->pos + 8 <= st->rate) {
-      uint32_t e, o;                        /* a whole lane at once */
-      interleave(load32(in), load32(in + 4), &e, &o);
-      st->s.w[2 * (st->pos >> 3)] ^= e;
-      st->s.w[2 * (st->pos >> 3) + 1] ^= o;
-      st->pos += 8; in += 8; len -= 8;
+    if ((st->pos & 7) == 0 && len >= 8) {
+      /* whole lanes, as many as the rest of this block and the input hold, in one tight loop */
+      size_t n = (st->rate - st->pos) / 8;
+      if (n > len / 8)
+        n = len / 8;
+      uint32_t *w = st->s.w + 2 * (st->pos >> 3);
+      if (((uintptr_t)in & 3) == 0) {
+        for (size_t i = 0; i < n; i++, in += 8) {
+          uint32_t e, o;
+          interleave(*(const word_alias *)in, *(const word_alias *)(in + 4), &e, &o);
+          w[2 * i] ^= e;
+          w[2 * i + 1] ^= o;
+        }
+      } else {
+        for (size_t i = 0; i < n; i++, in += 8) {
+          uint32_t e, o;
+          interleave(load32(in), load32(in + 4), &e, &o);
+          w[2 * i] ^= e;
+          w[2 * i + 1] ^= o;
+        }
+      }
+      st->pos += 8 * n; len -= 8 * n;
     } else {
       xor_byte(st, st->pos++, *in++);
       len--;
@@ -292,11 +308,27 @@ void keccak_squeeze(keccak_t *st, uint8_t *out, size_t len)
       permute(st);
       st->pos = 0;
     }
-    if ((st->pos & 7) == 0 && len >= 8 && st->pos + 8 <= st->rate) {
-      uint32_t lo, hi;
-      deinterleave(st->s.w[2 * (st->pos >> 3)], st->s.w[2 * (st->pos >> 3) + 1], &lo, &hi);
-      store32(out, lo); store32(out + 4, hi);
-      st->pos += 8; out += 8; len -= 8;
+    if ((st->pos & 7) == 0 && len >= 8) {
+      /* whole lanes, as many as the rest of this block and the output hold, in one tight loop */
+      size_t n = (st->rate - st->pos) / 8;
+      if (n > len / 8)
+        n = len / 8;
+      const uint32_t *w = st->s.w + 2 * (st->pos >> 3);
+      if (((uintptr_t)out & 3) == 0) {
+        for (size_t i = 0; i < n; i++, out += 8) {
+          uint32_t lo, hi;
+          deinterleave(w[2 * i], w[2 * i + 1], &lo, &hi);
+          *(word_alias *)out = lo;
+          *(word_alias *)(out + 4) = hi;
+        }
+      } else {
+        for (size_t i = 0; i < n; i++, out += 8) {
+          uint32_t lo, hi;
+          deinterleave(w[2 * i], w[2 * i + 1], &lo, &hi);
+          store32(out, lo); store32(out + 4, hi);
+        }
+      }
+      st->pos += 8 * n; len -= 8 * n;
     } else {
       *out++ = get_byte(st, st->pos++);
       len--;
