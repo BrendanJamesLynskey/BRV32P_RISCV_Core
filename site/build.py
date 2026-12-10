@@ -65,7 +65,7 @@ FACTS = {
     "kemwhole": ("1.19×", "doc/lattice_crypto.md", "1.19×"),
     "energy": ("7.8×", "doc/lattice_crypto.md", "7.8× less"),
     "iso": ("3 mW", "doc/lattice_crypto.md", "That is 3 mW"),
-    "keccak": ("2.4×", "doc/lattice_crypto.md", "2.4× faster than the software Keccak"),
+    "keccak": ("1.9×", "doc/lattice_crypto.md", "about 1.9× faster (an estimate; no RTL written)"),
     "fmax": ("72.7 MHz", "README.md", "**72.7 MHz**"),
     "luts": ("15,684", "README.md", "15,684"),
     "ffs": ("10,954", "README.md", "10,954"),

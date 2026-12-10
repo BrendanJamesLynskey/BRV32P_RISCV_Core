@@ -1,8 +1,8 @@
 ---
 title: BRV32P Design Specification
 docnum: BRV32P-DS
-revision: 1.2
-date: 2026-12-08
+revision: 1.3
+date: 2026-12-10
 status: Released
 abstract: The micro-architecture specification of the BRV32P core and SoC: a five-stage in-order RV32IMAC pipeline with the ratified scalar-cryptography extensions and the custom Xbrvdsp extension (multiply-accumulate, address generators, hardware loop, GF(2⁸) and ML-KEM mod-q arithmetic), two-way instruction and data caches, an AXI4-Lite fabric, SRAM, peripherals, a secure-boot fuse block, a Zkr entropy source and an in-FPGA test harness. It describes every block's function, interface, latency and the reasons for its design, with the hazard rules, memory map, register maps, encodings and CSR map, so that an engineer new to the design can understand and modify it.
 ---
@@ -14,6 +14,7 @@ abstract: The micro-architecture specification of the BRV32P core and SoC: a fiv
 | 1.0 | 2026-12-03 | Brendan Lynskey | First issue of the formal document set |
 | 1.1 | 2026-12-08 | Brendan Lynskey | Brought in line with the specification (RS 1.5). Changes since 1.0 that had no revision row: the B extension, Zcb and Zicond, and `misa` 0x4080_1107; call and return prediction (BTB trained on jumps, return-address stack); the 8 KB instruction cache; unimplemented CSRs and writes to read-only CSRs trap, WFI is a no-op; Fmax and timing margins after the Fmax steps; the interrupt latency (REQ-INT-6: 2 cycles warm, bound 60, RTL simulation); the board min-entropy of the Zkr source (REQ-SEC-5 Met); REQ-SW-4 worded as nommu Linux; the timer's status clear no longer loses a same-clock match |
 | 1.2 | 2026-12-08 | Brendan Lynskey | The ASAP7 area is stated in kGE (about 127 kGE, tool estimate) and REQ-ASIC-2 is Met (RS 1.8). |
+| 1.3 | 2026-12-10 | Brendan Lynskey | REQ-PERF-3 limitation row: Decaps 597,809 cycles with the Keccak permutation in scheduled assembly (RS 1.13); the Keccak-unit estimate rescaled to 1.9×. |
 
 This document is built from `doc/formal/BRV32P-DS.md` by `tools/docs/build_docs.py`. Tables marked as copied are
 inserted at build time from the extension documents named beside them, so the encodings here cannot drift from
@@ -1013,7 +1014,7 @@ Each open limitation, with its effect and what comes next. Requirement statuses 
 |---|---|---|
 | Timing margin at the 50 MHz board clock: every board build has at least +0.5 ns, the smallest +0.907 ns (secure boot; 5 Dec 2026, one Vivado run per build; REQ-FPGA-5, **Met**) | Placement noise or a new feature on the critical path could cost the margin | Each new feature reports its effect on the slack; step 1a of [FM] continues |
 | CoreMark 2.66 per MHz at `-O2`, 3.01 at `-O3 -funroll-loops` (8 KB I-cache, call and return prediction), in simulation; on the board 2.73 and 3.12 with the B extension, validated, cycles equal to the simulation's (REQ-PERF-1, **Met**); Embench-IoT 0.78 per MHz speed (0.75 before call and return prediction, 0.59 with the 2 KB I-cache) and 1.20 size; on the board 0.807 per MHz with the B build, 19 of 19 pass (REQ-PERF-2, **Met**); a CI gate on benchmark cycles (REQ-PERF-4, **Met**) | Lost cycles in CoreMark are 32% load-use, 29% conditional-branch mispredicts, 15% multiply-use, 13% straddles, 5% jumps, calls and returns; in Embench 22% are instruction-cache misses (55% with the 2 KB I-cache); a kernel slowdown fails CI unless it is recorded | — |
-| ML-KEM-512 Decaps 761,315 cycles (8 KB I-cache and call and return prediction; 762,812 before it, 800,126 with the 2 KB I-cache): under the portable-C Cortex-M4 figure (888,653), 1.78 times the hand-optimised one (428,167) (REQ-PERF-3, **Partly met**) | Keccak is about half of Decaps on this core | Next: Keccak acceleration (see below) |
+| ML-KEM-512 Decaps 597,809 cycles (8 KB I-cache and call and return prediction, the Keccak permutation in scheduled assembly; 761,315 with it in C, 631,373 with the 2 KB I-cache): under the portable-C Cortex-M4 figure (888,653), 1.40 times the hand-optimised one (428,167) (REQ-PERF-3, **Partly met**) | Keccak is 44% of Decaps on this core; about 335,000 cycles are elsewhere (sampling, compression) | Next: the sampling and compression loops, or Keccak acceleration (see below) |
 | Chip estimate states the clock (88.7 MHz sky130, 781 MHz ASAP7), the area in mm² and kGE and the extrapolated benchmarks (REQ-ASIC-2, **Met**, for the 2 KB I-cache build put through the flow) | The extrapolations rest on simulated cycles and an estimated clock; the 8 KB default build has not been through the flow | Next: the default build through the flow; slow-corner timing on sky130 and the typical corner on ASAP7 |
 | A 4-entry return-address stack and a 64-entry BTB shared by branches and jumps | Calls nested deeper than 4 mispredict the outer returns; jumps take BTB entries from taken branches (CoreMark's conditional mispredicts rise from 8.9% to 10.3%) | A 128-entry BTB was measured (+0.9% CoreMark, +1,175 LUTs and +3,773 flip-flops) and not taken; the BTB in block RAM would change that trade |
 | Predictor tables and register file in flip-flops | 4,668 flip-flops on the FPGA (the predictor); 31.6% of the core's area on sky130 | Next: the tables in block RAM indexed from the next PC on the FPGA; SRAM or register-file macros on a chip |
@@ -1038,7 +1039,7 @@ measured; none is claimed as done.
 | Order | Improvement | Why |
 |---|---|---|
 | 1 | The RISC-V architectural tests (RISCOF) as a pass table (WFI and CSR trapping were done on 3 Dec 2026) | What the privileged specification requires; compliance evidence beside the riscv-formal proofs and the Spike lockstep |
-| 2 | Keccak acceleration | Keccak is about half of ML-KEM Decaps on this core; a Keccak unit is estimated at about 2.4× on the whole ML-KEM build (an estimate in [LC]; no RTL written) |
+| 2 | Keccak acceleration | Keccak is 44% of ML-KEM Decaps on this core after the scheduled software Keccak; a Keccak unit is estimated at about 1.9× on the whole ML-KEM build (an estimate in [LC]; no RTL written; a custom instruction needs the owner's decision) |
 | 3 | Memory protection and User mode (PMP or ePMP, `mseccfg`), the standard `mtime` timer and a standard interrupt controller | Isolation of untrusted code; the platform pieces operating systems expect |
 | 4 | A RISC-V Debug Module with GDB and OpenOCD, verified with the RISC-V debug tests, and RISC-V Efficient Trace over the board's Ethernet | Breakpoints and register inspection on the board; the Ethernet PHY's 50 MHz reference is the core clock, so trace needs no clock crossing |
 | 5 | Security evidence to standard methods: the leakage test scaled to 100,000 traces, the SP 800-90B assessment of the entropy source inside a core build (the board bench gave 0.566 to 0.774 bit per sample), a simulated fault-injection campaign on the secure-boot and Decaps compares | Moves the security results from self-assessment towards standard evidence |

@@ -1,8 +1,8 @@
 ---
 title: BRV32P Datasheet
 docnum: BRV32P-DSH
-revision: 1.6
-date: 2026-12-09
+revision: 1.7
+date: 2026-12-10
 status: Released
 abstract: BRV32P is a 32-bit RISC-V soft core (RV32IMACB, Machine mode) with a five-stage in-order pipeline, branch prediction, an 8 KB instruction cache and a 2 KB data cache, an AXI4-Lite fabric and a small peripheral set. It implements the ratified B extension (Zba, Zbb, Zbs), Zcb and Zicond, and adds the ratified scalar-cryptography extensions (Zbkb, Zbkc, Zbkx, Zknh, Zkne, Zknd), a Zkr entropy source, and its own Xbrvdsp extension for signal processing, finite fields and ML-KEM arithmetic. This datasheet gives the features, interfaces, parameters, memory map, performance, FPGA and ASIC implementation results, security features, software support, verification status and known limitations. Every number names its source document and whether it was measured on the board, came from simulation or is a tool estimate.
 ---
@@ -38,7 +38,7 @@ abstract: BRV32P is a 32-bit RISC-V soft core (RV32IMACB, Machine mode) with a f
 <tr><td>ASIC, routed</td><td>sky130 88.7 MHz, 0.711 mm²; ASAP7 781 MHz, 0.0111 mm² (2 KB I-cache build; the 8 KB default has not been through the flow)</td><td>Tool</td><td><code>doc/asic_estimate.md</code></td></tr>
 <tr><td>ML-KEM-512 at 50 MHz</td><td>KeyGen 25.8, Encaps 26.2, Decaps 27.9 ms; Decaps equal cycles for valid and tampered input (6 keys)</td><td>Board</td><td><code>doc/kem_demo.md</code>, <code>doc/constant_time.md</code></td></tr>
 <tr><td>Random programs vs Spike</td><td>431,759, no core mismatch</td><td>Board</td><td><code>doc/board_soak.md</code></td></tr>
-<tr><td>Extension speed-ups</td><td>up to 14.5× (kernels); 1.22–1.41× (whole ML-KEM); Decaps 761,315 cycles (8 KB I-cache), under the Cortex-M4 portable-C 888,653</td><td>Sim</td><td><code>README.md</code></td></tr>
+<tr><td>Extension speed-ups</td><td>up to 14.5× (kernels); 1.30–1.53× (whole ML-KEM); Decaps 597,809 cycles (8 KB I-cache), under the Cortex-M4 portable-C 888,653</td><td>Sim</td><td><code>README.md</code></td></tr>
 <tr><td>Board build power</td><td>0.287 W at 50 MHz</td><td>Tool</td><td><code>doc/board_bringup.md</code></td></tr>
 </tbody></table>
 
@@ -302,8 +302,8 @@ CPI 1.65 to 1.77). The kernel windows here differ from the benchmark table below
 
 Cycles for the same computation in plain C (RV32IMC) and with the extensions, from the DSP benchmark table of
 `README.md` (simulation, warm caches, after the multiplier pipelining of `doc/fmax_study.md` step 1b). The ML-KEM-512
-rows are whole operations with the fastest Keccak (bit-interleaved lanes with Zbkb) in both builds, re-measured on
-2 Dec 2026 after step 1b (`README.md`).
+rows are whole operations with the fastest Keccak (bit-interleaved lanes with Zbkb, the permutation in scheduled
+assembly) in both builds, measured on 10 Dec 2026 with the 8 KB I-cache and call and return prediction (`README.md`).
 
 <!-- data:cycles -->
 | Workload | Plain kernel | Cycles | Extension kernel | Cycles | Extension used | Speed-up |
@@ -322,17 +322,17 @@ rows are whole operations with the fastest Keccak (bit-interleaved lanes with Zb
 | ML-KEM inverse NTT | mlkem_invntt | 34600 | mlkem_invntt_x2 | 4553 | Xbrvdsp mod q | 7.60 |
 | ML-KEM base multiplication | mlkem_basemul | 11808 | mlkem_basemul_x | 3602 | Xbrvdsp mod q | 3.28 |
 | ML-KEM polynomial product | mlkem_polymul | 94814 | mlkem_polymul_x | 15849 | Xbrvdsp mod q | 5.98 |
-| ML-KEM-512 KeyGen | reference | 813225 | Xbrvdsp | 668773 | Xbrvdsp mod q | 1.22 |
-| ML-KEM-512 Encaps | reference | 938981 | Xbrvdsp | 713517 | Xbrvdsp mod q | 1.32 |
-| ML-KEM-512 Decaps | reference | 1119630 | Xbrvdsp | 800126 | Xbrvdsp mod q | 1.40 |
+| ML-KEM-512 KeyGen | reference | 611069 | Xbrvdsp | 468267 | Xbrvdsp mod q | 1.30 |
+| ML-KEM-512 Encaps | reference | 734841 | Xbrvdsp | 514478 | Xbrvdsp mod q | 1.43 |
+| ML-KEM-512 Decaps | reference | 912304 | Xbrvdsp | 597809 | Xbrvdsp mod q | 1.53 |
 
 ![Cycles, plain RV32IMC against the extension build, log scale. Simulation; data from README.md (DSP benchmarks and ML-KEM-512), the table above.](fig/dsh_cycles.svg)
 
 ![Speed-up of the extension build over plain RV32IMC (plain cycles / extension cycles). Simulation; computed from the table above.](fig/dsh_speedup.svg)
 
-Whole operations gain less than kernels because Keccak (SHA-3) takes 55% to 68% of the time in the extension
-build (`README.md`). The whole of ML-KEM-512 (four operations) takes 2,835,898 cycles with Xbrvdsp and the Zbkb
-Keccak (8 KB I-cache and call and return prediction, simulation, `README.md`). With the 2 KB I-cache it took 2,982,301, 2.15× fewer than the original reference build's 6,406,500 measured with the same cache.
+Whole operations gain less than kernels because Keccak (SHA-3) takes 44% to 58% of the time in the extension
+build (`README.md`). The whole of ML-KEM-512 (four operations) takes 2,177,235 cycles with Xbrvdsp and the Zbkb
+Keccak in scheduled assembly (8 KB I-cache and call and return prediction, simulation, `README.md`; 2,835,898 with the Keccak in C). With the 2 KB I-cache it takes 2,302,444, 2.78× fewer than the original reference build's 6,406,500 measured with the same cache.
 
 ### Standard benchmarks
 
@@ -344,7 +344,7 @@ Performance is specified by industry-standard benchmarks at the fixed 50 MHz boa
 |---|---|---|---|---|
 | CoreMark/MHz | At least 2.5 (default build); 3.0 should be reached (fastest build) | Met: 2.66 (`-O2`, meets 2.5); 3.01 (`-O3 -funroll-loops`, reaches 3.0); 8 KB I-cache and call and return prediction (2.56 and 2.91 before it; 2.53 and 2.73 with the 2 KB I-cache). Met on the board: 2.73 (`-O2`) and 3.12 (`-O3 -funroll-loops`) with B, validated, cycles equal to the simulation's | Sim, Board | `doc/industry_benchmarks.md`, REQ-PERF-1 |
 | Embench-IoT | Speed and size scores reported (default build) | Met: speed 0.78 per MHz, size 1.20 (19 of 19 programs; 8 KB I-cache and call and return prediction; 0.75 before it, 0.59 with the 2 KB I-cache) | Sim | `doc/industry_benchmarks.md`, REQ-PERF-2 |
-| ML-KEM-512 Decaps, fastest build | No more than pqm4's Cortex-M4 portable C (888,653 cycles); approach the hand-optimised 428,167 | 761,315 cycles (8 KB I-cache and call and return prediction; 762,812 before it, 800,126 with the 2 KB I-cache): under the portable-C figure, 1.78 times the hand-optimised one (Partly met) | Sim | `tests/bench/run_kem.sh`, REQ-PERF-3 |
+| ML-KEM-512 Decaps, fastest build | No more than pqm4's Cortex-M4 portable C (888,653 cycles); approach the hand-optimised 428,167 | 597,809 cycles (8 KB I-cache and call and return prediction, the Keccak permutation in scheduled assembly; 761,315 with it in C, 631,373 with the 2 KB I-cache): under the portable-C figure, 1.40 times the hand-optimised one (Partly met) | Sim | `tests/bench/run_kem.sh`, REQ-PERF-3 |
 | Slowdown gate | CI fails on an unrecorded increase in any kernel's cycles | Met: 70 kernels against a committed baseline (`tests/bench/check_cycles.py`) | Sim | `doc/specification.md`, REQ-PERF-4 |
 
 The CoreMark and Embench figures are **simulation** (Verilator, cycle-exact for the RTL; `doc/industry_benchmarks.md`);
@@ -573,8 +573,8 @@ and fixed"); notable ones are in the Errata section below.
 In the order planned, each chosen by what it is measured to gain and kept within the 50 MHz board clock:
 
 1. The RISC-V architectural tests (RISCOF) as a pass table (E1, WFI and CSR trapping, done 3 Dec 2026).
-2. Keccak acceleration: Keccak is about half of Decaps; a Keccak unit is estimated at about 2.4× on the whole ML-KEM
-   build (`doc/lattice_crypto.md`, an estimate).
+2. Keccak acceleration: Keccak is 44% of Decaps after the scheduled software Keccak; a Keccak unit is estimated at
+   about 1.9× on the whole ML-KEM build (`doc/lattice_crypto.md`, an estimate), and needs the owner's decision.
 3. Memory protection and User mode (PMP or ePMP), the standard `mtime` timer and interrupt controller.
 4. A RISC-V Debug Module (GDB, OpenOCD) and RISC-V Efficient Trace over the board's Ethernet.
 5. Security evidence to standard methods: 100,000-trace leakage tests, the SP 800-90B result for the source inside a core build (the board bench gave 0.566 to 0.774 bit per sample), simulated fault
@@ -699,3 +699,4 @@ The board build and loading procedure are in `doc/board_bringup.md`; the ten-min
 | 1.4 | 2026-12-08 | Brendan Lynskey | Verification rows: the I-cache proof and both cache proofs unbounded (2 and 4 sets); the real divider and the multiply's half select proved at unit level |
 | 1.5 | 2026-12-09 | Brendan Lynskey | Verification rows: the full-depth riscv-formal run (113 of 115 pass, `pc_fwd` unfinished at 30; `liveness` fails at 40), the core's 32-bit multiply proved, the cache proofs at the built sizes (RS 1.10) |
 | 1.6 | 2026-12-09 | Brendan Lynskey | Verification rows (brief 08): `liveness` passes at its derived horizon of 41 (it failed at 40); the I-cache proved at its built 256 sets; `pc_fwd` at 30 not finished |
+| 1.7 | 2026-12-10 | Brendan Lynskey | ML-KEM figures with the Keccak permutation in scheduled assembly (RS 1.13): Decaps 597,809 cycles (761,315 before), the whole-operation rows of the benchmark table and chart re-measured with the 8 KB I-cache, the Keccak-unit estimate rescaled to 1.9×. |

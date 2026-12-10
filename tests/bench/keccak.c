@@ -128,6 +128,19 @@ void rot64(uint32_t *re, uint32_t *ro, uint32_t e, uint32_t o, unsigned n)
     CHI(4);                                                             \
   } while (0)
 
+#if defined(KECCAK_ASM) && defined(KECCAK_BI_ZBKB) && defined(__riscv_zbkb)
+/* The same permutation in assembly (gen_keccak_asm.py, which says how it is
+   scheduled): one round per pass as below, but with every store placed so
+   that it does not wait for the write buffer, and no load-use stall. */
+void keccak_f1600_bi_asm(uint32_t w[50]);
+
+void keccak_f1600_bi(uint32_t w[50])
+{
+  BENCH_MARK(10);
+  keccak_f1600_bi_asm(w);
+  BENCH_MARK(11);
+}
+#else
 /* One round per pass, reading one array and writing the other, so after 24
    rounds the result is back in w. (Two rounds per pass was the first
    version: 3.4 KB of straight-line code, which does not fit the 2 KB
@@ -143,6 +156,7 @@ void keccak_f1600_bi(uint32_t w[50])
   }
   BENCH_MARK(11);
 }
+#endif
 
 /* zip and unzip (Zbkb): unzip32 gathers a word's even bits into its low
    half and its odd bits into its high half; zip32 is the inverse */
@@ -194,13 +208,25 @@ static inline void deinterleave(uint32_t e, uint32_t o, uint32_t *lo, uint32_t *
   *hi = zip32((e >> 16) | (o & 0xFFFF0000u));
 }
 
+/* Little-endian words from and to bytes. When the address is a multiple of
+   4 it is one lw or sw (the machine is little-endian, as the lane view of
+   keccak_t already assumes): every store costs a write-through to memory,
+   so four byte stores take about four times as long as one word store. */
+typedef uint32_t __attribute__((may_alias)) word_alias;
+
 static uint32_t load32(const uint8_t *p)
 {
+  if (((uintptr_t)p & 3) == 0)
+    return *(const word_alias *)p;
   return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
 }
 
 static void store32(uint8_t *p, uint32_t v)
 {
+  if (((uintptr_t)p & 3) == 0) {
+    *(word_alias *)p = v;
+    return;
+  }
   p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); p[2] = (uint8_t)(v >> 16); p[3] = (uint8_t)(v >> 24);
 }
 
