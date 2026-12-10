@@ -5,7 +5,7 @@ table the document quotes) and site/data/leakage.json (the t-traces the site sec
 
 All of it is SIMULATED (a power model of the RTL's register toggles and weights plus placeholder Gaussian noise).
 
-usage: [KSEP=<n>] make_report.py [seed]       (default seed 26, KSEP 1)"""
+usage: [KSEP=<n>] [ONLY=<name,...>] make_report.py [seed]       (default seed 26, KSEP 1)"""
 import json, os, sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -42,7 +42,18 @@ RESULTS = [
     ("null_compare", "Null run: masked compare of shares, shares separated, identical inputs, random labels", "masked", "3nk" + KSEP, 2000, "36"),
     ("null_compare_iso5", "Null run: five-write C-level compare, identical inputs, random labels", "masked", "6n", 2000, "36"),
     ("aes_unmasked", "AES-128 first round, Zkne, unmasked", "unmasked", "4", 6000, "25"),
+    # brief 10: the masked Keccak and the masked re-encryption
+    ("keccak_masked", "Masked Keccak-f[1600], one round, shares separated", "masked", "7k" + KSEP, 2000, "41"),
+    ("keccak_broken", "Masked Keccak-f[1600], one round, broken mask (chi on recombined lanes)", "brokenk", "7", 2000, "41"),
+    ("null_keccak", "Null run: masked Keccak round, identical inputs, random labels", "masked", "7nk" + KSEP, 2000, "43"),
+    ("interval_masked", "Re-encryption compare, interval check of two coefficients, shares separated", "masked", "8k" + KSEP, 3000, "41"),
+    ("interval_broken", "Re-encryption compare, interval check, broken mask", "broken", "8", 3000, "41"),
+    ("cbd_masked", "Re-encryption sampling, masked centred binomial (B2A) of one coefficient, shares separated", "masked", "9k" + KSEP, 3000, "41"),
+    ("cbd_broken", "Re-encryption sampling, masked centred binomial, broken mask", "broken", "9", 3000, "41"),
 ]
+# ONLY=<name,name,...>: run just those results and merge them into the existing summary.json, results.md and
+# site/data/leakage.json, leaving the other results (whose traces need not be on this machine) as they are
+ONLY = [x for x in os.environ.get("ONLY", "").split(",") if x]
 MODELS = ["hd", "hw", "hdhw"]
 
 
@@ -50,6 +61,8 @@ def main():
     os.makedirs(DOC, exist_ok=True)
     summary, site = [], {"sigma": SIGMA, "label_note": "simulated; noise placeholder", "results": []}
     for name, label, build, tgt, n, *sd in RESULTS:
+        if ONLY and name not in ONLY:
+            continue
         if not os.path.exists(os.path.join(tvla.BUILD, "%s_t%s_s%s.trace" % (build, tgt, sd[0] if sd else SEED))):
             print("skipped (no trace):", name); continue
         tr, cls = tvla.load_runs(build, tgt, [sd[0] if sd else SEED])
@@ -91,6 +104,18 @@ def main():
         summary.append(rec)
         json.dump(rec, open(os.path.join(DOC, name + ".json"), "w"), indent=1)
         print(name, n, {m: (round(per_model[m]["max_abs_t"], 1), per_model[m]["verdict"]) for m in MODELS}, flush=True)
+    if ONLY:                                          # merge: the new results replace their names, the rest stay
+        order = [r[0] for r in RESULTS]
+        old = {r["name"]: r for r in json.load(open(os.path.join(DOC, "summary.json")))}
+        old.update({r["name"]: r for r in summary})
+        summary = sorted(old.values(), key=lambda r: order.index(r["name"]) if r["name"] in order else len(order))
+        olds = json.load(open(SITE))
+        ids = {r["id"] for r in site["results"]}
+        site["results"] = [r for r in olds["results"] if r["id"] not in ids] + site["results"]
+        json.dump(summary, open(os.path.join(DOC, "summary.json"), "w"), indent=1)
+        write_tables(summary, site)
+        print("wrote", DOC, "(merged:", ", ".join(ONLY) + ")")
+        return
     json.dump(summary, open(os.path.join(DOC, "summary.json"), "w"), indent=1)
     # second order, small N, on the build whose first order passes; window = the first two loop iterations
     so = []
@@ -112,6 +137,11 @@ def main():
         print(rec["name"], rec["first_order_max_abs_t_in_window"], rec["second_order_max_abs_t"], flush=True)
     json.dump(so, open(os.path.join(DOC, "second_order.json"), "w"), indent=1)
     json.dump(tvla.selfcheck(verbose=False), open(os.path.join(DOC, "selfcheck.json"), "w"), indent=1)
+    write_tables(summary, site)
+    print("wrote", DOC)
+
+
+def write_tables(summary, site):
     with open(os.path.join(DOC, "results.md"), "w") as f:
         f.write("| Result | Build | N (fixed / random) | cycles | HD model max abs t | HW model max abs t | HD+HW model max abs t |\n|---|---|---|---|---|---|---|\n")
         for r in summary:
@@ -121,7 +151,6 @@ def main():
                                                                           r["window_cycles"], cell("hd"), cell("hw"), cell("hdhw")))
     os.makedirs(os.path.dirname(SITE), exist_ok=True)
     json.dump(site, open(SITE, "w"), separators=(",", ":"))
-    print("wrote", DOC)
 
 
 if __name__ == "__main__":

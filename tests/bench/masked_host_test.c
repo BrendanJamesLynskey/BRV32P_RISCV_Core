@@ -43,6 +43,44 @@ int main(int argc, char **argv)
     }
   printf("masked_cbd: eta 2, 3 x 20 random inputs: %s\n", bad ? "FAIL" : "pass");
 
+  /* 2a: the compare's intervals: for every y, (x - lo) mod q < w exactly for the x that Compress_d maps to y */
+  {
+    unsigned ibad = 0;
+    for (unsigned d = 4; d <= 10; d += 6)
+      for (uint32_t x = 0; x < Q; x++) {
+        uint32_t y = compress_one(x, d);
+        for (uint32_t yy = 0; yy < (1u << d); yy++) {
+          uint32_t lo, w;
+          iv_of(yy, d, &lo, &w);
+          if ((((x + Q - lo) % Q) < w) != (yy == y)) ibad++;
+        }
+      }
+    printf("compare intervals: d = 10 and 4, every x and y: %s\n", ibad ? "FAIL" : "pass");
+    bad += ibad;
+  }
+
+  /* 2b: masked Keccak (keccak_masked.inc): the shared sponges against the plain ones, random inputs and splits */
+  {
+    unsigned kbad = 0;
+    for (unsigned rep = 0; rep < 20; rep++) {
+      uint8_t m[32], m0[32], m1[32], h[32], in[65], g[64], g0[64], g1[64], o[192], o0[192], o1[192];
+      for (unsigned i = 0; i < 32; i++) { m[i] = rnd(); m0[i] = rnd(); m1[i] = m[i] ^ m0[i]; h[i] = rnd(); }
+      memcpy(in, m, 32); memcpy(in + 32, h, 32);
+      sha3_512(g, in, 64);
+      km_sha3_512(g0, g1, m0, m1, h, &rng);
+      for (unsigned i = 0; i < 64; i++) if ((g0[i] ^ g1[i]) != g[i]) kbad++;
+      for (unsigned eta = 2; eta <= 3; eta++) {
+        in[32] = (uint8_t)(rep + eta);
+        memcpy(in, m, 32);
+        shake256(o, 64 * eta, in, 33);
+        km_prf(o0, o1, eta, m0, m1, in[32], &rng);
+        for (unsigned i = 0; i < 64 * eta; i++) if ((o0[i] ^ o1[i]) != o[i]) kbad++;
+      }
+    }
+    printf("masked Keccak: SHA3-512 and SHAKE256 (64 eta bytes, eta 2, 3), 20 random inputs: %s\n", kbad ? "FAIL" : "pass");
+    bad += kbad;
+  }
+
   /* 3 */
   if (argc > 1) {
     FILE *f = fopen(argv[1], "rb");

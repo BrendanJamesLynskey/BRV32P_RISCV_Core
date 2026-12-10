@@ -1,7 +1,7 @@
 ---
 title: BRV32P Verification Plan
 docnum: BRV32P-VP
-revision: 1.7
+revision: 1.8
 date: 2026-12-10
 status: Released
 abstract: How the BRV32P RV32IMAC core and SoC are verified, and what the evidence shows. It sets out the verification strategy and its layers (Spike lockstep, riscv-formal and SVA proofs, constrained-random programs with functional coverage, cocotb and pyuvm unit benches, a UVM 1.2 environment, mutation testing, a board soak and side-channel checks), the environments, the testpoints and coverage model, the staged sign-off criteria V1 to V4 with their status, the results, the regression, and the gaps that remain with the plan for each.
@@ -19,6 +19,7 @@ abstract: How the BRV32P RV32IMAC core and SoC are verified, and what the eviden
 | 1.5 | 2026-12-09 | Brendan Lynskey | Formal (brief 08): the liveness horizon derived from the pipeline's worst case (31 cycles; `liveness` passes at 41); the I-cache proved at its built 256 sets and the frame lemma's valid and LRU bits at the built sizes; REQ-VER-2's criterion reworded (owner, 9 Dec 2026); gap G2 updated |
 | 1.6 | 2026-12-10 | Brendan Lynskey | Gap G2: `pc_fwd` at depth 30 did not finish in a 14-hour local run either |
 | 1.7 | 2026-12-10 | Brendan Lynskey | REQ-PERF-3 result (RS 1.13): Decaps 597,809 cycles with the Keccak permutation in scheduled assembly (761,315 before); still Partly met |
+| 1.8 | 2026-12-10 | Brendan Lynskey | K15: the TVLA results of masked Keccak and the masked re-encryption (RS 1.14) |
 
 This plan is built from the repository by `tools/docs/build_docs.py`. The requirement tables, the test-plan tables
 and the sign-off table are copied in at build time from `doc/specification.md` and `doc/verification/testplan.md`,
@@ -390,7 +391,7 @@ the directed tests kill 11 of 11 seeded RTL faults (`tests/mutants/`, run nightl
 | K12 | Board soak, A extension | about 54,000 programs, 12 mismatches, all a Spike reservation artefact (shown for 11 with a patched Spike; the 12th shows the same pattern) | measured on the board | `doc/board_soak.md` |
 | K13 | In-FPGA harness | 76 of 76 unit checks; on the board, 60 of 60 soak programs through the harness | simulation and board | `doc/test_harness.md` |
 | K14 | Constant-time Decaps | spread 0 cycles (reference C and Xbrvdsp, simulation); equal valid and tampered for 6 keys on the board (Xbrvdsp); leaky variant spreads 7,359 | simulation and board | `doc/constant_time.md` |
-| K15 | TVLA, masked Decaps after share separation | largest abs(t) 3.9 (decode) and 3.5 (compare of shares), threshold 4.5; before the fix 18.8 and 199.3; second order fails (31.5) as expected | simulation (model) | `doc/leakage_assessment.md` |
+| K15 | TVLA, masked Decaps after share separation | largest abs(t) 3.9 (decode; 3.6 when re-run on 10 Dec 2026) and 3.5 (compare of shares), threshold 4.5; before the fix 18.8 and 199.3; second order fails (31.5) as expected; added 10 Dec 2026: masked Keccak round 3.4, the re-encryption's interval check 3.4, masked sampling 3.0, their broken builds 61.1, 45.8 and 8.0 | simulation (model) | `doc/leakage_assessment.md` |
 
 Five of the seven mutation survivors (R4, `03-cocotb-pyuvm.md`, section 4) each change nothing visible at the block's pins:
 

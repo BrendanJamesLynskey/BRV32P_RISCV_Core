@@ -1,10 +1,10 @@
 ---
 title: BRV32P Requirements Specification
 docnum: BRV32P-RS
-revision: 1.13
+revision: 1.14
 date: 2026-12-10
 status: Released
-abstract: The requirements of the BRV32P RISC-V core and its SoC, in the layout of ISO/IEC/IEEE 29148. Each of the 87 requirements has an identifier, an acceptance criterion, a verification method and a status, and the traceability table links each one to its evidence in the repository, including what ran on the FPGA board. The requirement, traceability and rationale tables are copied at build time from doc/specification.md, the maintained specification, so this document cannot disagree with it. Performance is specified by industry-standard benchmarks at the fixed 50 MHz board clock. 73 requirements are met, 7 partly met and 7 pending, and none is not met; each open one is listed with what comes next.
+abstract: The requirements of the BRV32P RISC-V core and its SoC, in the layout of ISO/IEC/IEEE 29148. Each of the 87 requirements has an identifier, an acceptance criterion, a verification method and a status, and the traceability table links each one to its evidence in the repository, including what ran on the FPGA board. The requirement, traceability and rationale tables are copied at build time from doc/specification.md, the maintained specification, so this document cannot disagree with it. Performance is specified by industry-standard benchmarks at the fixed 50 MHz board clock. 74 requirements are met, 6 partly met and 7 pending, and none is not met; each open one is listed with what comes next.
 ---
 
 ## Document control
@@ -34,6 +34,7 @@ abstract: The requirements of the BRV32P RISC-V core and its SoC, in the layout 
 | 1.11 | 2026-12-09 | REQ-VER-2's acceptance criterion reworded, the owner's decision of 9 Dec 2026: it was "Formal checks run in CI; their depth is stated", which the reading rules keep Partly met for ever, because a bounded model check cannot be unbounded by nature; it now reads "The riscv-formal checks pass at the full `checks.cfg` depths with no failures and no unfinished checks, in a committed run, and the caches, the bus and the arithmetic units are proved unbounded (k-induction or PDR) or for all inputs, at the built sizes or with a proved per-set argument." Evidence: the liveness horizon derived from the pipeline's worst case (31 cycles, owner's decision of 9 Dec; `liveness` fails at 40 and passes at 41, GitHub run 48372914415); the I-cache proved against a flat memory at its built 256 sets and the per-set frame lemma's valid and LRU part at the built sizes (the valid and LRU memories mapped to flip-flops in the proof script; run 48373809987; seven seeded faults caught). `pc_fwd` at depth 30 has not finished, so REQ-ISA-4 and REQ-VER-2 stay Partly met (73 met, 7 partly met, 0 not met, 7 pending). |
 | 1.12 | 2026-12-10 | Formal evidence only, no status changed: `pc_fwd` at depth 30 did not finish locally either: one solver (boolector), 13 h 58 min until its 50,300 s cap (10 Dec 2026), all of it in the single query of the assertion at step 30, peak memory 4.4 GB. REQ-ISA-4 and REQ-VER-2 stay Partly met (73 met, 7 partly met, 0 not met, 7 pending). |
 | 1.13 | 2026-12-10 | REQ-PERF-3 evidence, no requirement or status changed: the Keccak-f[1600] permutation of the fastest ML-KEM build is now assembly scheduled so that no store waits for the write-through cache's one-word write buffer (`tests/bench/gen_keccak_asm.py`, `doc/lattice_crypto.md` step 7): 10,102 cycles a permutation (15,970 in C), and Decaps 597,809 cycles (761,315 before), RTL simulation in lockstep with Spike, the FIPS 202 digests and the ML-KEM known-answer test passing. That is 1.40 times the hand-optimised Cortex-M4 figure (428,167), so REQ-PERF-3 stays Partly met. Compliance summary unchanged: 73 met, 7 partly met, 0 not met, 7 pending. |
+| 1.14 | 2026-12-10 | REQ-SEC-6 now met, the criterion unchanged: masked Keccak-f[1600] (G and the PRF on boolean shares, the ISW AND in chi, the round in assembly with the share rules), the masked re-encryption (masked centred binomial sampling, each share through the polynomial back end, the message to arithmetic shares) and a compare on shares that checks each coefficient against the interval of the ciphertext's, so the message is no longer recombined; the separated build runs in Spike lockstep locally and in the CI job `kem-masked` (shown to fail on a broken build); the D7 test gives zero spread (4,823,414 and 4,267,069 cycles, RTL simulation). REQ-SEC-7 gains the simulated results of the three new windows (pass; their broken builds fail) and stays Partly met (no board capture). Compliance summary recounted: 74 met, 6 partly met, 0 not met, 7 pending. |
 
 **Change control.** The specification in `doc/specification.md` is the controlled source of every requirement, acceptance
 criterion and status. A change to it is a reviewed commit, and the git history records each one. This document adds the
@@ -441,18 +442,19 @@ Counted from the status column of the requirement tables in `doc/specification.m
 | FPGA | 5 | 1 | 0 | 0 | 6 |
 | ASIC | 3 | 0 | 0 | 0 | 3 |
 | SW | 3 | 0 | 0 | 1 | 4 |
-| SEC | 4 | 3 | 0 | 0 | 7 |
+| SEC | 5 | 2 | 0 | 0 | 7 |
 | VS | 0 | 0 | 0 | 6 | 6 |
 | TH | 19 | 0 | 0 | 0 | 19 |
 | VER | 7 | 1 | 0 | 0 | 8 |
-| **All** | **73** | **7** | **0** | **7** | **87** |
+| **All** | **74** | **6** | **0** | **7** | **87** |
 
-![Requirement status by area, counted from the status column of doc/specification.md (8 December 2026). A count of statuses, not a measurement.](fig/rs_compliance.svg)
+![Requirement status by area, counted from the status column of doc/specification.md (10 December 2026). A count of statuses, not a measurement.](fig/rs_compliance.svg)
 
 The core, its extensions, the bus, the test harness, the board clock and the board results are met, including the
 benchmarks on the board (REQ-PERF-1, REQ-PERF-2), the CI gate on benchmark cycles (REQ-PERF-4), the +0.5 ns timing
 margin in every board build (REQ-FPGA-5), the seeded-fault check of the directed tests (REQ-VER-4) and the entropy
-source's min-entropy measured on the board with the NIST SP 800-90B tool (REQ-SEC-5). No requirement
+source's min-entropy measured on the board with the NIST SP 800-90B tool (REQ-SEC-5) and the first-order masked Decaps with
+masked Keccak and the masked re-encryption (REQ-SEC-6). No requirement
 is Not met. The open items fall into four groups:
 
 - **Benchmarks.** ML-KEM Decaps meets its minimum and is short of its target (REQ-PERF-3).
@@ -462,7 +464,7 @@ is Not met. The open items fall into four groups:
   2026) failed `liveness` at depth 40, a horizon one cycle short of the pipeline's derived worst case; at the derived
   41 it passes. `pc_fwd` did not finish at depth 30, neither in GitHub's job limit nor in a 14-hour local run.
 - **Board measurements not yet made.** Power, leakage, the voltage sensor and the FIR audio path.
-- **Work not yet built.** Linux without an MMU (REQ-SW-4) and masked Keccak.
+- **Work not yet built.** Linux without an MMU (REQ-SW-4).
 
 ### Open requirements
 
@@ -476,8 +478,7 @@ the cited document; nothing below is claimed as done.
 | REQ-FPGA-3 | Partly met | 0.287 W against the 2.0 W limit, a Vivado estimate | Next: a measurement of the board's power with a USB power meter on the board's supply, which the criterion now requires beside the estimate |
 | REQ-SW-4 | Pending | Linux (with an MMU) boots on the QEMU model only; no kernel without an MMU has been built for the core. The A extension it needs is built | Next: a nommu kernel configuration, firmware to start it, and the UART and timer drivers; the pass condition is a shell prompt on the RTL's UART |
 | REQ-SEC-2 | Partly met | The audio path passes in simulation (FIR 287.2 cycles per sample plain, 89.7 with Xbrvdsp). The microphone path ran on the board in the STFT demonstration | Next: the FIR audio path on the board |
-| REQ-SEC-6 | Partly met | Masked Decaps matches the unmasked results (+29.4% cycles for the reference C, +34.7% for Xbrvdsp), with zero cycle spread. Keccak and the re-encryption are not masked | Next: masked Keccak, a masked re-encryption, and Spike lockstep of the separated build in CI |
-| REQ-SEC-7 | Partly met | Simulated assessment only (a Hamming-distance and Hamming-weight model): after share separation the masked windows pass first order, and the unmasked and broken builds fail | Next: the board capture with an external instrument on the board's supply, which needs the voltage-sensor path |
+| REQ-SEC-7 | Partly met | Simulated assessment only (a Hamming-distance and Hamming-weight model): after share separation the masked windows pass first order, including the masked Keccak round, the re-encryption's interval check and the masked sampling (10 Dec 2026), and the unmasked and broken builds fail | Next: the board capture with an external instrument on the board's supply, which needs the voltage-sensor path |
 | REQ-VS-1 to REQ-VS-6 | Pending | The sensor is built, simulated with a behavioural delay model, placed and timed in Vivado. Phase 2 ran once on the board (7 Dec 2026): about 18 ps per tap, but the load bench moves VCCINT by about 0.6 mV, less than one tap, so no calibration yet | Next: a larger load step (or sub-tap dithering) and phase 2 again, for the static calibration and idle noise in millivolts, then phases 3 and 4 of `doc/vsensor.md`: load steps with an external probe, then a sensor-only leakage test |
 | REQ-VER-2 | Partly met | Criterion reworded 9 Dec 2026 (owner). riscv-formal at the full `checks.cfg` depths: every check has a committed PASS except `pc_fwd` at 30, not finished (`liveness` passes at its derived 41). Proved unbounded at the built sizes: the D-cache at 64 sets and the I-cache at 256 sets against a flat memory (9 Dec 2026), the AXI fabric (PDR); the divider unbounded and the core's 32-bit multiply for all operands | Next: `pc_fwd` at depth 30 (as REQ-ISA-4) |
 
