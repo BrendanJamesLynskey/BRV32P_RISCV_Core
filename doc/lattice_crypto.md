@@ -15,6 +15,7 @@ what it does to the transform.
 | 4 | The whole of ML-KEM (KeyGen, Encaps, Decaps, with Keccak) on the core, run in CI, checked against the same model | **done** |
 | 5 | Power from simulated activity, not Vivado's vectorless default | **done** |
 | 6 | A faster Keccak in software (bit-interleaved 32-bit lanes, with Zbkb), whole ML-KEM re-measured | **done** |
+| 7 | The same Keccak scheduled by hand for the write buffer (assembly), whole ML-KEM re-measured | **done** |
 
 ## The instructions
 
@@ -477,3 +478,75 @@ extension build. Beyond that the limit is everything else (the 1.24 million cycl
 encoding and the kernels), so Keccak would be under 2% and the next costs would be the stores of the polynomial kernels and
 the byte loops of sampling. A narrower step, instructions only for the rotation-and-xor of theta and rho, would
 gain much less over `rori` and `andn`, which already make a round about 530 instructions.
+
+## Step 7: a Keccak scheduled for the write buffer
+
+Step 6 left Keccak-f[1600] at 15,970 cycles a permutation (Xbrvdsp build, 8 KB I-cache, RTL simulation), still 55% of
+Decaps. A profile of one Decaps on the core (each cycle charged to the function of the next instruction to retire,
+from the pipeline trace) put 417,511 of its 761,310 cycles in the permutation, at 1.48 cycles per instruction, and the
+cause breakdown (`cpi_breakdown.py`) put almost all of the excess in the data cache: in a warm permutation the
+D-cache is held for about 0.5 cycles per instruction. The state is in the cache, so these are not misses. They are
+stores waiting: the D-cache is write-through with a one-word write buffer, and a store waits while the one before it
+is still being written (the same limit as the NTT's, "What limits it now: stores" above). GCC emits each plane's ten
+stores close together, so nearly every one of the 50 stores of a round waits.
+
+`gen_keccak_asm.py` writes the permutation in assembly (`keccak_f1600_bi_asm`, built by `run_kem.sh` for the
+`bi_zbkb` build on the core; the host and the other builds keep the C). It is the same algorithm as step 6: bit-interleaved
+lanes, one round per pass from one 50-word array to the other, `rori` for rho and `andn` for chi. What changes is the
+schedule:
+
+- an output plane is done as two halves, its five even words and its five odd words. With interleaved lanes an even
+  output word comes from the even input word (an even rotation) or the odd one (an odd rotation), so the two halves are
+  independent: 5 loads, 5 xors with theta's D, up to 5 `rori`, 10 instructions of chi, 5 stores;
+- the five results of a half-plane stay in registers and are stored one every five instructions through the next
+  half-plane's work, two register sets taking turns; the last half-plane's stores go into the next round's column
+  parities, before the loads of the words they write;
+- each load is issued several instructions before its first use, so there is no load-use stall either.
+
+The registers: the two arrays and the round constants, theta's D (ten words), two sets of seven, and one for chi:
+28 of the 28 the ABI leaves free besides `sp`, `gp` and `tp`. Computing the next round's column parities while the
+outputs are still in registers (the "lazy theta" of some implementations) would save the 50 loads of a round but
+needs ten more registers, so it is not done.
+
+| Keccak-f[1600], Xbrvdsp build, 8 KB I-cache | C (step 6) | Assembly (step 7) |
+|---|---|---|
+| Cycles per permutation (mean of 105) | 15,970 | **10,102** |
+| Instructions per permutation (the first one, between its markers) | 10,793 | 9,957 |
+| Cycles per instruction, Decaps's permutations | 1.48 | 1.01 |
+| Code, the permutation function | 1,862 bytes | 1,672 bytes (the round loop 1,556) and 192 bytes of round constants |
+
+The whole of ML-KEM-512 (`KECCAK=bi_zbkb tests/bench/run_kem.sh`), before and after on the same RTL, every run checked byte for byte
+against the model, the FIPS 202 digests checked first (SHA3-256, SHA3-512, SHAKE128 and SHAKE256 against `hashlib`), and the whole run in lockstep with Spike
+(RTL simulation, 10 Dec 2026):
+
+| Build | KeyGen | Encaps | Decaps | All four | One permutation |
+|---|---|---|---|---|---|
+| Xbrvdsp, 8 KB I-cache, before | 636,533 | 677,959 | 761,315 | 2,835,898 | 15,970 |
+| Xbrvdsp, 8 KB I-cache, after | 468,267 | 514,478 | **597,809** | 2,177,235 | 10,102 |
+| Reference C, 8 KB I-cache, before | 777,812 | 898,164 | 1,075,374 | 3,825,685 | 15,934 |
+| Reference C, 8 KB I-cache, after | 611,069 | 734,841 | 912,304 | 3,169,586 | 10,094 |
+| Xbrvdsp, 2 KB I-cache, before | 668,328 | 712,483 | 798,688 | 2,977,942 | 16,682 |
+| Xbrvdsp, 2 KB I-cache, after | 494,956 | 544,932 | 631,373 | 2,302,444 | 10,801 |
+| Reference C, 2 KB I-cache, before | 808,975 | 933,334 | 1,113,721 | 3,969,690 | 16,664 |
+| Reference C, 2 KB I-cache, after | 637,448 | 766,074 | 946,694 | 3,296,967 | 10,803 |
+| Xbrvdsp with B (`-march=rv32imac_zicsr_zba_zbb_zbs`), 8 KB, before | 629,978 | 673,004 | 758,377 | 2,818,504 | 15,968 |
+| Xbrvdsp with B, 8 KB, after | 462,843 | 509,694 | 594,429 | 2,160,294 | 10,097 |
+| Xbrvdsp with B, Zcb and Zicond, 8 KB, before | 629,130 | 671,895 | 756,175 | 2,812,151 | 15,948 |
+| Xbrvdsp with B, Zcb and Zicond, 8 KB, after | 461,605 | 509,245 | **593,729** | 2,157,239 | 10,093 |
+
+The "before" rows reproduce the earlier published figures exactly where those were taken on this RTL (761,315, 758,377
+and 756,175); the 2 KB rows are re-runs on the current RTL (with call and return prediction), so they differ from the
+800,126 measured before it. Decaps is 21.5% faster in the Xbrvdsp build (1.27×) and the permutation 1.58×. Keccak is now
+44% of Decaps (262,817 of 597,809 cycles), down from 55%. Outside the permutation the absorb and squeeze also gained a little: they move whole words with
+`lw` and `sw` when the byte buffer is word-aligned (four byte stores cost about four write-throughs), and the profile's
+`keccak_squeeze` fell from 26,186 to 17,688 cycles in one Decaps.
+
+**Against the Cortex-M4 figures (REQ-PERF-3).** 597,809 cycles is under pqm4's portable-C Decaps (888,653) and 1.40
+times its hand-optimised one (428,167), against 1.78 times before. The fastest build measured, with B, Zcb and Zicond, is
+593,729 (1.39 times). The remaining Decaps profile (Xbrvdsp, 8 KB): the permutation 262,683 cycles (44%), centred
+binomial sampling 83,064 (14%, a byte loop over the PRF output), the encryption's compression and encoding 68,669
+(11%), `kem_decaps` itself, with what GCC inlined into it, 62,878 (11%), the base multiplication 31,788, absorb, squeeze and
+SampleNTT about 43,000, and the NTTs about 34,000. Even a free Keccak would leave about 335,000 cycles, so the
+target cannot be reached by Keccak alone: the sampling and compression loops are the next software costs, and a
+Keccak instruction (estimated in step 6) the next hardware one. Against this software Keccak, step 6's estimated unit (150 to 250 cycles a permutation) would take the whole of ML-KEM-512 from 2,177,235 to about 1.13 to 1.14 million cycles, about 1.9× faster (an estimate; no RTL written), and needs the owner's decision.
+

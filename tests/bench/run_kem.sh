@@ -8,7 +8,10 @@
 #                                                 which Keccak-f[1600]: 64-bit
 #                                                 lanes (default), bit-
 #                                                 interleaved 32-bit lanes, or
-#                                                 those with Zbkb (keccak.c)
+#                                                 those with Zbkb (keccak.c; on
+#                                                 the core the permutation is the
+#                                                 scheduled assembly that
+#                                                 gen_keccak_asm.py writes)
 #        PIPE=<file or fifo> tests/bench/run_kem.sh ...
 #                                                 also write the pipeline trace
 #                                                 there (gigabytes: use a fifo
@@ -83,7 +86,7 @@ KECCAK="${KECCAK:-64}"
 case "$KECCAK" in
   64)      kdefs=();                 kmarch="$MARCH"; suffix="" ;;
   bi)      kdefs=(-DKECCAK_BI);      kmarch="$MARCH"; suffix="_bi" ;;
-  bi_zbkb) kdefs=(-DKECCAK_BI_ZBKB); kmarch="$MARCH_ZK"; suffix="_bi_zbkb" ;;
+  bi_zbkb) kdefs=(-DKECCAK_BI_ZBKB -DKECCAK_ASM); kmarch="$MARCH_ZK"; suffix="_bi_zbkb" ;;
   *) echo "unknown KECCAK: $KECCAK (64, bi or bi_zbkb)"; exit 2 ;;
 esac
 
@@ -96,6 +99,12 @@ fi
 CFLAGS=(-O2 -falign-loops=4 -mabi=ilp32 -mcmodel=medany -ffreestanding -I "$B" -I "$HERE")
 "${CROSS}gcc" "${CFLAGS[@]}" -march="$MARCH_ZK" -c "$HERE/mlkem_x.c" -o "$B/mlkem_x.o"
 "${CROSS}gcc" "${CFLAGS[@]}" "${kdefs[@]}" -march="$kmarch" -c "$HERE/keccak.c" -o "$B/keccak$suffix.o"
+kobjs=("$B/keccak$suffix.o")
+if [ "$KECCAK" = bi_zbkb ]; then       # the permutation in scheduled assembly (gen_keccak_asm.py)
+  python3 "$HERE/gen_keccak_asm.py" > "$B/keccak_bi_asm.S"
+  "${CROSS}gcc" -march="$kmarch" -mabi=ilp32 -c "$B/keccak_bi_asm.S" -o "$B/keccak_bi_asm.o"
+  kobjs+=("$B/keccak_bi_asm.o")
+fi
 
 . "$HERE/sim.sh"                      # SIM=verilator for a fast simulator (sim.sh)
 sim_build "$B/simkem" $MEM_WORDS
@@ -111,7 +120,7 @@ for be in "${backends[@]}"; do
   esac
   elf="$B/kem_$be$suffix.elf"
   "${CROSS}gcc" "${CFLAGS[@]}" "${defs[@]}" "${MDEF[@]}" -march="$MARCH" -static -nostdlib -nostartfiles -T "$HERE/link_kem.ld" \
-    "$HERE/crt.S" "$HERE/kem_main.c" "$B/keccak$suffix_k.o" "$HERE/mlkem_kem.c" "${srcs[@]}" -o "$elf"
+    "$HERE/crt.S" "$HERE/kem_main.c" "${kobjs[@]}" "$HERE/mlkem_kem.c" "${srcs[@]}" -o "$elf"
   "${CROSS}objcopy" -O binary "$elf" "$B/kem_$be$suffix.bin"
   python3 "$ROOT/tests/isa/elf2hex.py" "$B/kem_$be$suffix.bin" "$B/kem_$be$suffix.hex"
   "${CROSS}objdump" -d "$elf" > "$B/kem_$be$suffix.dis"

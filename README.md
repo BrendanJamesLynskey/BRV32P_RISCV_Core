@@ -171,6 +171,7 @@ BRV32P_RISCV_Core/
 │   │   ├── sim.sh                    # Build/run the testbench with Icarus or (SIM=verilator) Verilator
 │   │   ├── run_kem.sh                # The whole of ML-KEM-512 (kem_main.c), reference and Xbrvdsp builds, three Keccak variants
 │   │   ├── keccak.c                  # Keccak-f[1600], SHA3-256/512, SHAKE128/256 in C: 64-bit lanes, or bit-interleaved 32-bit lanes (with Zbkb)
+│   │   ├── gen_keccak_asm.py         # Writes the bit-interleaved Zbkb permutation in assembly, scheduled so no store waits for the write buffer
 │   │   ├── mlkem_kem.c               # FIPS 203 K-PKE and ML-KEM on either polynomial back end
 │   │   ├── mlkem.py, gen_kem.py      # The ML-KEM model (ACVP- and CCTV-checked) and the KEM test case
 │   │   ├── kem_report.py             # Cycles per operation and the share in Keccak, from the marker file
@@ -503,13 +504,18 @@ implicit-rejection key for a tampered ciphertext ([doc/lattice_crypto.md](doc/la
 
 | Operation | Reference | Xbrvdsp | Speed-up | Keccak's share with Xbrvdsp |
 |---|---|---|---|---|
-| KeyGen | 777,812 | 636,533 | 1.22× | 68% |
-| Encaps | 898,164 | 677,959 | 1.32× | 61% |
-| Decaps | 1,075,374 | 761,315 | 1.41× | 55% |
+| KeyGen | 611,069 | 468,267 | 1.30× | 58% |
+| Encaps | 734,841 | 514,478 | 1.43× | 51% |
+| Decaps | 912,304 | 597,809 | 1.53× | 44% |
 
-These use the fastest Keccak-f[1600]: bit-interleaved 32-bit lanes with Zbkb (`rori`, `andn`, `zip`/`unzip`),
-15,970 cycles a permutation (15,934 in the reference build) against 39,174 for 64-bit lanes in plain C (29,258 for
-interleaved lanes without Zbkb; both measured with the 2 KB I-cache). The whole of ML-KEM-512 takes 2,835,898 cycles with Xbrvdsp (3,825,685 for the reference arithmetic; simulation, 3 Dec 2026, with call and return prediction and the 8 KB I-cache; 2,840,519 and 3,849,641 before call and return prediction). With the 2 KB I-cache the same build took 2,982,301, 2.15× faster than the original reference
+These use the fastest Keccak-f[1600]: bit-interleaved 32-bit lanes with Zbkb (`rori`, `andn`, `zip`/`unzip`), the
+permutation in assembly scheduled so that no store waits for the write-through cache's one-word write buffer
+(`gen_keccak_asm.py`), 10,102 cycles a permutation (10,094 in the reference build; 15,970 for the same algorithm in C)
+against 39,174 for 64-bit lanes in plain C (29,258 for
+interleaved lanes without Zbkb; both measured with the 2 KB I-cache). Simulation, 10 Dec 2026, in lockstep with Spike
+([details](doc/lattice_crypto.md#step-7-a-keccak-scheduled-for-the-write-buffer)). The whole of ML-KEM-512 takes 2,177,235 cycles with Xbrvdsp (3,169,586 for the reference arithmetic; 8 KB I-cache; with the Keccak in C,
+2,835,898 and 3,825,685 on 3 Dec 2026, with call and return prediction, and 2,840,519 and 3,849,641 before it). With the 2 KB I-cache the
+build takes 2,302,444 (2,982,301 with the Keccak in C, before call and return prediction), 2.78× faster than the original reference
 build (6,406,500, plain-C Keccak, also 2 KB); the arithmetic mod q alone gave 1.19× while Keccak took three quarters of the time
 ([details](doc/lattice_crypto.md#step-6-a-faster-keccak)).
 
