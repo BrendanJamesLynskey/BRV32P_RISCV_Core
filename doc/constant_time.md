@@ -65,7 +65,7 @@ entries. So `ct_main.c` takes the case from a volatile word in `.data`, and ever
 
 ## Measured cycles
 
-Each case is its own simulation (Icarus, a cold core), one Decaps, the cycles between marker 0 and marker 1.
+Each case is its own simulation (Icarus, or Verilator for the masked builds in CI, with the same cycles between the markers; a cold core), one Decaps, the cycles between marker 0 and marker 1.
 A case is the valid ciphertext with one byte changed, or a random ciphertext. Raw log: [data/ct_sweep.log](data/ct_sweep.log);
 the data behind the plot is [const_time.json](const_time.json).
 

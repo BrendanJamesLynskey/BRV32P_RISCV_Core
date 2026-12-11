@@ -1,0 +1,288 @@
+# brief 12 evidence runs, 2026-12-11 10:40:43 UTC, worktree commit 155475e + working tree; shared i7-3770, heavy slot 2, MemoryMax=12G, one run at a time
+== k4y: METHOD=lemmas SOLVER=yices PCFWD_K=4: DONE (PASS, rc=0); wall 21 s incl. Yosys; sby clock 19 s; cgroup peak 271 MiB
+   summary: engine_0 (smtbmc yices) returned pass for basecase
+   summary: engine_0 (smtbmc yices) returned pass for induction
+   summary: engine_0 did not produce any traces
+   sby| [options]
+   sby| mode prove
+   sby| expect pass,fail
+   sby| append 0
+   sby| depth 4
+   sby| 
+   sby| [engines]
+   sby| smtbmc yices
+   sby| 
+   sby| [script]
+   sby| verilog_defaults -add -I<scratch>/fin_k4y/riscv-formal-run/src/rtl/pkg -DBRV32P_ENTROPY_FORMAL -I<repo>/tests/formal/brv32p -DBRV32P_PCFWD_PROPS
+   sby| prep -flatten -nordff -top rvfi_testbench
+   sby| chformal -early
+   sby| connect -set checker_inst.pf_core_g_npc wrapper.uut.pf_g_npc
+   sby| connect -set checker_inst.pf_core_g_v wrapper.uut.pf_g_v
+   sby| 
+   sby| [files]
+   sby| <scratch>/fin_k4y/riscv-formal-run/cores/brv32p/../../checks/rvfi_macros.vh
+   sby| <scratch>/fin_k4y/riscv-formal-run/cores/brv32p/../../checks/rvfi_channel.sv
+   sby| <scratch>/fin_k4y/riscv-formal-run/cores/brv32p/../../checks/rvfi_testbench.sv
+   checker copy vs riscv-formal's rvfi_pc_fwd_check.sv (diff: only the appended lemma block):
+   diff| 52a53,63
+   diff| > 	// brief 12: added before the endmodule of riscv-formal's rvfi_pc_fwd_check.sv by tests/formal/run_subset.sh
+   diff| > 	// METHOD=lemmas (the module's own text is not changed). An assertion, proved with the rest: once the checker holds
+   diff| > 	// the next pc of record insn_order-1 (expect_pc), and record insn_order has not yet gone by, that value is the core's
+   diff| > 	// ghost (the next pc of the last record, pcfwd_props.vh). pf_core_g_* are joined to the core's ghost after
+   diff| > 	// flattening (Yosys connect, in the sby script); an unconnected wire would be free and fail this assertion.
+   diff| > 	(* keep *) wire [`RISCV_FORMAL_XLEN-1:0] pf_core_g_npc;
+   diff| > 	(* keep *) wire pf_core_g_v;
+   diff| > 	always @* begin
+   diff| > 		if (expect_pc_valid && rvfi_order[64*`RISCV_FORMAL_CHANNEL_IDX +: 64] == insn_order)
+   diff| > 			pf_link: assert (pf_core_g_v && expect_pc == pf_core_g_npc);
+   diff| > 	end
+   assumptions in the model (yosys-smt2-assume):
+     
+     rvfi_pc_fwd_check.sv:38.5-38.26
+     rvfi_pc_fwd_check.sv:39.5-39.49
+     wrapper.sv:75.10-75.76
+     wrapper.sv:76.10-76.77
+     rvfi_testbench.sv:30.14-30.42
+   assertions in the model: 94 (including rvfi_pc_fwd_check.sv:41, the check itself: 1)
+== k1y: METHOD=lemmas SOLVER=yices PCFWD_K=1: DONE (PASS, rc=0); wall 18 s incl. Yosys; sby clock 17 s; cgroup peak 268 MiB
+   summary: engine_0 (smtbmc yices) returned pass for basecase
+   summary: engine_0 (smtbmc yices) returned pass for induction
+   summary: engine_0 did not produce any traces
+== k2y: METHOD=lemmas SOLVER=yices PCFWD_K=2: DONE (PASS, rc=0); wall 18 s incl. Yosys; sby clock 17 s; cgroup peak 272 MiB
+   summary: engine_0 (smtbmc yices) returned pass for basecase
+   summary: engine_0 (smtbmc yices) returned pass for induction
+   summary: engine_0 did not produce any traces
+== k3y: METHOD=lemmas SOLVER=yices PCFWD_K=3: DONE (PASS, rc=0); wall 18 s incl. Yosys; sby clock 17 s; cgroup peak 272 MiB
+   summary: engine_0 (smtbmc yices) returned pass for basecase
+   summary: engine_0 (smtbmc yices) returned pass for induction
+   summary: engine_0 did not produce any traces
+== k4b: METHOD=lemmas SOLVER=boolector PCFWD_K=4: DONE (PASS, rc=0); wall 16 s incl. Yosys; sby clock 15 s; cgroup peak 270 MiB
+   summary: engine_0 (smtbmc boolector) returned pass for basecase
+   summary: engine_0 (smtbmc boolector) returned pass for induction
+   summary: engine_0 did not produce any traces
+== controls (each must not pass)
+-- wrongconn: s/wrapper.uut.pf_g_npc/wrapper.uut.pc_if/
+   engine_0.induction: ##   0:00:37  Assert failed in rvfi_testbench: checker_inst.pf_link
+   summary: Elapsed clock time [H:MM:SS (secs)]: 0:00:46 (46)
+   summary: engine_0 (smtbmc yices) returned pass for basecase
+   summary: engine_0 (smtbmc yices) returned FAIL for induction
+   DONE (UNKNOWN, rc=4)
+-- noconn: /^connect -set/d
+   engine_0.induction: ##   0:00:43  Assert failed in rvfi_testbench: checker_inst.pf_link
+   summary: Elapsed clock time [H:MM:SS (secs)]: 0:00:53 (53)
+   summary: engine_0 (smtbmc yices) returned pass for basecase
+   summary: engine_0 (smtbmc yices) returned FAIL for induction
+   DONE (UNKNOWN, rc=4)
+-- nolink: riscv-formal's checker without the link lemma, no connect
+   engine_0.induction: ##   0:00:52  Assert failed in rvfi_testbench: rvfi_pc_fwd_check.sv:41.6-41.69 (_witness_.check_flatten_checker_inst__rvfi_pc_fwd_check_sv_41_assert_63)
+   summary: Elapsed clock time [H:MM:SS (secs)]: 0:01:02 (62)
+   summary: engine_0 (smtbmc yices) returned pass for basecase
+   summary: engine_0 (smtbmc yices) returned FAIL for induction
+   DONE (UNKNOWN, rc=4)
+== non-vacuity: cover pf_c_pair (two records in a row compared by P), mode cover, depth 20
+   summary: Elapsed clock time [H:MM:SS (secs)]: 0:02:40 (160)
+   summary: engine_0 (smtbmc yices) returned pass
+   DONE (PASS, rc=0)
+   engine_0: ##   0:02:30  Reached cover statement in step 7 at rvfi_testbench: wrapper.uut.pf_c_pair
+# 2026-12-11 10:47:40 UTC end
+
+== induction lengths (sby log lines): k4y and k4b: base case steps 0 to 3, induction successful at 'step 3' (one antecedent step); k1y: base case step 0 only, induction at 'step 0' (see doc/verification/01-formal.md section 5b on why the k = 1 run alone leaves step 1 uncovered)
+-- k4y
+   basecase: ##   0:00:00  Checking assertions in step 0..
+   induction: ##   0:00:00  Trying induction in step 4..
+   induction: ##   0:00:01  Trying induction in step 3..
+   basecase: ##   0:00:01  Checking assertions in step 1..
+   basecase: ##   0:00:02  Checking assertions in step 2..
+   basecase: ##   0:00:03  Checking assertions in step 3..
+   induction: ##   0:00:12  Temporal induction successful.
+-- k1y
+   basecase: ##   0:00:00  Checking assertions in step 0..
+   induction: ##   0:00:00  Trying induction in step 1..
+   induction: ##   0:00:01  Trying induction in step 0..
+   induction: ##   0:00:09  Temporal induction successful.
+-- k4b
+   induction: ##   0:00:00  Trying induction in step 4..
+   basecase: ##   0:00:00  Checking assertions in step 0..
+   induction: ##   0:00:01  Trying induction in step 3..
+   basecase: ##   0:00:01  Checking assertions in step 1..
+   basecase: ##   0:00:02  Checking assertions in step 2..
+   basecase: ##   0:00:02  Checking assertions in step 3..
+   induction: ##   0:00:07  Temporal induction successful.
+
+== full sby log of the k4y run
+SBY 10:40:44 [checks/pc_fwd_ch0] Removing directory '<scratch>/fin_k4y/riscv-formal-run/cores/brv32p/checks/pc_fwd_ch0'.
+SBY 10:40:44 [checks/pc_fwd_ch0] Writing '<scratch>/fin_k4y/riscv-formal-run/cores/brv32p/checks/pc_fwd_ch0/src/defines.sv'.
+SBY 10:40:44 [checks/pc_fwd_ch0] Writing '<scratch>/fin_k4y/riscv-formal-run/cores/brv32p/checks/pc_fwd_ch0/src/pc_fwd_ch0.sv'.
+SBY 10:40:44 [checks/pc_fwd_ch0] Copy '<scratch>/fin_k4y/riscv-formal-run/cores/brv32p/../../checks/rvfi_macros.vh' to '<scratch>/fin_k4y/riscv-formal-run/cores/brv32p/checks/pc_fwd_ch0/src/rvfi_macros.vh'.
+SBY 10:40:44 [checks/pc_fwd_ch0] Copy '<scratch>/fin_k4y/riscv-formal-run/cores/brv32p/../../checks/rvfi_channel.sv' to '<scratch>/fin_k4y/riscv-formal-run/cores/brv32p/checks/pc_fwd_ch0/src/rvfi_channel.sv'.
+SBY 10:40:44 [checks/pc_fwd_ch0] Copy '<scratch>/fin_k4y/riscv-formal-run/cores/brv32p/../../checks/rvfi_testbench.sv' to '<scratch>/fin_k4y/riscv-formal-run/cores/brv32p/checks/pc_fwd_ch0/src/rvfi_testbench.sv'.
+SBY 10:40:44 [checks/pc_fwd_ch0] Copy '<scratch>/fin_k4y/riscv-formal-run/cores/brv32p/checks/pcfwd_lemma/rvfi_pc_fwd_check.sv' to '<scratch>/fin_k4y/riscv-formal-run/cores/brv32p/checks/pc_fwd_ch0/src/rvfi_pc_fwd_check.sv'.
+SBY 10:40:44 [checks/pc_fwd_ch0] engine_0: smtbmc yices
+SBY 10:40:44 [checks/pc_fwd_ch0] base: starting process "cd checks/pc_fwd_ch0/src; yosys -ql ../model/design.log ../model/design.ys"
+SBY 10:40:46 [checks/pc_fwd_ch0] base: Warning: Drivers conflicting with a constant 1'0 driver:
+SBY 10:40:46 [checks/pc_fwd_ch0] base: port Q[1] of cell $procdff$26853 ($dff)
+SBY 10:40:46 [checks/pc_fwd_ch0] base: port Q[2] of cell $procdff$26853 ($dff)
+SBY 10:40:46 [checks/pc_fwd_ch0] base: port Q[3] of cell $procdff$26853 ($dff)
+SBY 10:40:46 [checks/pc_fwd_ch0] base: port Q[5] of cell $procdff$26853 ($dff)
+SBY 10:40:46 [checks/pc_fwd_ch0] base: port Q[6] of cell $procdff$26853 ($dff)
+SBY 10:40:46 [checks/pc_fwd_ch0] base: port Q[7] of cell $procdff$26853 ($dff)
+SBY 10:40:46 [checks/pc_fwd_ch0] base: port Q[8] of cell $procdff$26853 ($dff)
+SBY 10:40:46 [checks/pc_fwd_ch0] base: port Q[9] of cell $procdff$26853 ($dff)
+SBY 10:40:46 [checks/pc_fwd_ch0] base: port Q[10] of cell $procdff$26853 ($dff)
+SBY 10:40:46 [checks/pc_fwd_ch0] base: port Q[11] of cell $procdff$26853 ($dff)
+SBY 10:40:46 [checks/pc_fwd_ch0] base: port Q[12] of cell $procdff$26853 ($dff)
+SBY 10:40:46 [checks/pc_fwd_ch0] base: port Q[13] of cell $procdff$26853 ($dff)
+SBY 10:40:46 [checks/pc_fwd_ch0] base: port Q[14] of cell $procdff$26853 ($dff)
+SBY 10:40:46 [checks/pc_fwd_ch0] base: port Q[15] of cell $procdff$26853 ($dff)
+SBY 10:40:46 [checks/pc_fwd_ch0] base: port Q[16] of cell $procdff$26853 ($dff)
+SBY 10:40:46 [checks/pc_fwd_ch0] base: port Q[17] of cell $procdff$26853 ($dff)
+SBY 10:40:46 [checks/pc_fwd_ch0] base: port Q[18] of cell $procdff$26853 ($dff)
+SBY 10:40:46 [checks/pc_fwd_ch0] base: port Q[19] of cell $procdff$26853 ($dff)
+SBY 10:40:46 [checks/pc_fwd_ch0] base: port Q[20] of cell $procdff$26853 ($dff)
+SBY 10:40:46 [checks/pc_fwd_ch0] base: port Q[21] of cell $procdff$26853 ($dff)
+SBY 10:40:46 [checks/pc_fwd_ch0] base: port Q[22] of cell $procdff$26853 ($dff)
+SBY 10:40:46 [checks/pc_fwd_ch0] base: port Q[23] of cell $procdff$26853 ($dff)
+SBY 10:40:46 [checks/pc_fwd_ch0] base: port Q[24] of cell $procdff$26853 ($dff)
+SBY 10:40:46 [checks/pc_fwd_ch0] base: port Q[25] of cell $procdff$26853 ($dff)
+SBY 10:40:46 [checks/pc_fwd_ch0] base: port Q[26] of cell $procdff$26853 ($dff)
+SBY 10:40:46 [checks/pc_fwd_ch0] base: port Q[27] of cell $procdff$26853 ($dff)
+SBY 10:40:46 [checks/pc_fwd_ch0] base: port Q[28] of cell $procdff$26853 ($dff)
+SBY 10:40:46 [checks/pc_fwd_ch0] base: port Q[29] of cell $procdff$26853 ($dff)
+SBY 10:40:46 [checks/pc_fwd_ch0] base: port Q[30] of cell $procdff$26853 ($dff)
+SBY 10:40:46 [checks/pc_fwd_ch0] base: port Q[31] of cell $procdff$26853 ($dff)
+SBY 10:40:46 [checks/pc_fwd_ch0] base: Warning: Drivers conflicting with a constant 1'1 driver:
+SBY 10:40:46 [checks/pc_fwd_ch0] base: port Q[0] of cell $procdff$26853 ($dff)
+SBY 10:40:46 [checks/pc_fwd_ch0] base: port Q[4] of cell $procdff$26853 ($dff)
+SBY 10:40:46 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_pc_fwd_check.\pf_core_g_npc [31] is used but has no driver.
+SBY 10:40:46 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_pc_fwd_check.\pf_core_g_npc [30] is used but has no driver.
+SBY 10:40:46 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_pc_fwd_check.\pf_core_g_npc [29] is used but has no driver.
+SBY 10:40:46 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_pc_fwd_check.\pf_core_g_npc [28] is used but has no driver.
+SBY 10:40:46 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_pc_fwd_check.\pf_core_g_npc [27] is used but has no driver.
+SBY 10:40:46 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_pc_fwd_check.\pf_core_g_npc [26] is used but has no driver.
+SBY 10:40:46 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_pc_fwd_check.\pf_core_g_npc [25] is used but has no driver.
+SBY 10:40:46 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_pc_fwd_check.\pf_core_g_npc [24] is used but has no driver.
+SBY 10:40:46 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_pc_fwd_check.\pf_core_g_npc [23] is used but has no driver.
+SBY 10:40:46 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_pc_fwd_check.\pf_core_g_npc [22] is used but has no driver.
+SBY 10:40:46 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_pc_fwd_check.\pf_core_g_npc [21] is used but has no driver.
+SBY 10:40:46 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_pc_fwd_check.\pf_core_g_npc [20] is used but has no driver.
+SBY 10:40:46 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_pc_fwd_check.\pf_core_g_npc [19] is used but has no driver.
+SBY 10:40:46 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_pc_fwd_check.\pf_core_g_npc [18] is used but has no driver.
+SBY 10:40:46 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_pc_fwd_check.\pf_core_g_npc [17] is used but has no driver.
+SBY 10:40:46 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_pc_fwd_check.\pf_core_g_npc [16] is used but has no driver.
+SBY 10:40:46 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_pc_fwd_check.\pf_core_g_npc [15] is used but has no driver.
+SBY 10:40:46 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_pc_fwd_check.\pf_core_g_npc [14] is used but has no driver.
+SBY 10:40:46 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_pc_fwd_check.\pf_core_g_npc [13] is used but has no driver.
+SBY 10:40:46 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_pc_fwd_check.\pf_core_g_npc [12] is used but has no driver.
+SBY 10:40:46 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_pc_fwd_check.\pf_core_g_npc [11] is used but has no driver.
+SBY 10:40:46 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_pc_fwd_check.\pf_core_g_npc [10] is used but has no driver.
+SBY 10:40:46 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_pc_fwd_check.\pf_core_g_npc [9] is used but has no driver.
+SBY 10:40:46 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_pc_fwd_check.\pf_core_g_npc [8] is used but has no driver.
+SBY 10:40:46 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_pc_fwd_check.\pf_core_g_npc [7] is used but has no driver.
+SBY 10:40:46 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_pc_fwd_check.\pf_core_g_npc [6] is used but has no driver.
+SBY 10:40:46 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_pc_fwd_check.\pf_core_g_npc [5] is used but has no driver.
+SBY 10:40:46 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_pc_fwd_check.\pf_core_g_npc [4] is used but has no driver.
+SBY 10:40:46 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_pc_fwd_check.\pf_core_g_npc [3] is used but has no driver.
+SBY 10:40:46 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_pc_fwd_check.\pf_core_g_npc [2] is used but has no driver.
+SBY 10:40:46 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_pc_fwd_check.\pf_core_g_npc [1] is used but has no driver.
+SBY 10:40:46 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_pc_fwd_check.\pf_core_g_npc [0] is used but has no driver.
+SBY 10:40:46 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_pc_fwd_check.\pf_core_g_v is used but has no driver.
+SBY 10:40:47 [checks/pc_fwd_ch0] base: Warning: Drivers conflicting with a constant 1'0 driver:
+SBY 10:40:47 [checks/pc_fwd_ch0] base: port Q[1] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26853 ($dff)
+SBY 10:40:47 [checks/pc_fwd_ch0] base: port Q[2] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26853 ($dff)
+SBY 10:40:47 [checks/pc_fwd_ch0] base: port Q[3] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26853 ($dff)
+SBY 10:40:47 [checks/pc_fwd_ch0] base: port Q[5] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26853 ($dff)
+SBY 10:40:47 [checks/pc_fwd_ch0] base: port Q[6] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26853 ($dff)
+SBY 10:40:47 [checks/pc_fwd_ch0] base: port Q[7] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26853 ($dff)
+SBY 10:40:47 [checks/pc_fwd_ch0] base: port Q[8] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26853 ($dff)
+SBY 10:40:47 [checks/pc_fwd_ch0] base: port Q[9] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26853 ($dff)
+SBY 10:40:47 [checks/pc_fwd_ch0] base: port Q[10] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26853 ($dff)
+SBY 10:40:47 [checks/pc_fwd_ch0] base: port Q[11] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26853 ($dff)
+SBY 10:40:47 [checks/pc_fwd_ch0] base: port Q[12] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26853 ($dff)
+SBY 10:40:47 [checks/pc_fwd_ch0] base: port Q[13] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26853 ($dff)
+SBY 10:40:47 [checks/pc_fwd_ch0] base: port Q[14] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26853 ($dff)
+SBY 10:40:47 [checks/pc_fwd_ch0] base: port Q[15] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26853 ($dff)
+SBY 10:40:47 [checks/pc_fwd_ch0] base: port Q[16] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26853 ($dff)
+SBY 10:40:47 [checks/pc_fwd_ch0] base: port Q[17] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26853 ($dff)
+SBY 10:40:47 [checks/pc_fwd_ch0] base: port Q[18] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26853 ($dff)
+SBY 10:40:47 [checks/pc_fwd_ch0] base: port Q[19] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26853 ($dff)
+SBY 10:40:47 [checks/pc_fwd_ch0] base: port Q[20] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26853 ($dff)
+SBY 10:40:47 [checks/pc_fwd_ch0] base: port Q[21] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26853 ($dff)
+SBY 10:40:47 [checks/pc_fwd_ch0] base: port Q[22] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26853 ($dff)
+SBY 10:40:47 [checks/pc_fwd_ch0] base: port Q[23] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26853 ($dff)
+SBY 10:40:47 [checks/pc_fwd_ch0] base: port Q[24] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26853 ($dff)
+SBY 10:40:47 [checks/pc_fwd_ch0] base: port Q[25] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26853 ($dff)
+SBY 10:40:47 [checks/pc_fwd_ch0] base: port Q[26] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26853 ($dff)
+SBY 10:40:47 [checks/pc_fwd_ch0] base: port Q[27] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26853 ($dff)
+SBY 10:40:47 [checks/pc_fwd_ch0] base: port Q[28] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26853 ($dff)
+SBY 10:40:47 [checks/pc_fwd_ch0] base: port Q[29] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26853 ($dff)
+SBY 10:40:47 [checks/pc_fwd_ch0] base: port Q[30] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26853 ($dff)
+SBY 10:40:47 [checks/pc_fwd_ch0] base: port Q[31] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26853 ($dff)
+SBY 10:40:47 [checks/pc_fwd_ch0] base: Warning: Drivers conflicting with a constant 1'1 driver:
+SBY 10:40:47 [checks/pc_fwd_ch0] base: port Q[0] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26853 ($dff)
+SBY 10:40:47 [checks/pc_fwd_ch0] base: port Q[4] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26853 ($dff)
+SBY 10:40:47 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_testbench.\checker_inst.pf_core_g_v is used but has no driver.
+SBY 10:40:47 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_testbench.\checker_inst.pf_core_g_npc [31] is used but has no driver.
+SBY 10:40:47 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_testbench.\checker_inst.pf_core_g_npc [30] is used but has no driver.
+SBY 10:40:47 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_testbench.\checker_inst.pf_core_g_npc [29] is used but has no driver.
+SBY 10:40:47 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_testbench.\checker_inst.pf_core_g_npc [28] is used but has no driver.
+SBY 10:40:47 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_testbench.\checker_inst.pf_core_g_npc [27] is used but has no driver.
+SBY 10:40:47 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_testbench.\checker_inst.pf_core_g_npc [26] is used but has no driver.
+SBY 10:40:47 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_testbench.\checker_inst.pf_core_g_npc [25] is used but has no driver.
+SBY 10:40:47 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_testbench.\checker_inst.pf_core_g_npc [24] is used but has no driver.
+SBY 10:40:47 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_testbench.\checker_inst.pf_core_g_npc [23] is used but has no driver.
+SBY 10:40:47 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_testbench.\checker_inst.pf_core_g_npc [22] is used but has no driver.
+SBY 10:40:47 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_testbench.\checker_inst.pf_core_g_npc [21] is used but has no driver.
+SBY 10:40:47 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_testbench.\checker_inst.pf_core_g_npc [20] is used but has no driver.
+SBY 10:40:47 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_testbench.\checker_inst.pf_core_g_npc [19] is used but has no driver.
+SBY 10:40:47 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_testbench.\checker_inst.pf_core_g_npc [18] is used but has no driver.
+SBY 10:40:47 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_testbench.\checker_inst.pf_core_g_npc [17] is used but has no driver.
+SBY 10:40:47 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_testbench.\checker_inst.pf_core_g_npc [16] is used but has no driver.
+SBY 10:40:47 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_testbench.\checker_inst.pf_core_g_npc [15] is used but has no driver.
+SBY 10:40:47 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_testbench.\checker_inst.pf_core_g_npc [14] is used but has no driver.
+SBY 10:40:47 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_testbench.\checker_inst.pf_core_g_npc [13] is used but has no driver.
+SBY 10:40:47 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_testbench.\checker_inst.pf_core_g_npc [12] is used but has no driver.
+SBY 10:40:47 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_testbench.\checker_inst.pf_core_g_npc [11] is used but has no driver.
+SBY 10:40:47 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_testbench.\checker_inst.pf_core_g_npc [10] is used but has no driver.
+SBY 10:40:47 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_testbench.\checker_inst.pf_core_g_npc [9] is used but has no driver.
+SBY 10:40:47 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_testbench.\checker_inst.pf_core_g_npc [8] is used but has no driver.
+SBY 10:40:47 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_testbench.\checker_inst.pf_core_g_npc [7] is used but has no driver.
+SBY 10:40:47 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_testbench.\checker_inst.pf_core_g_npc [6] is used but has no driver.
+SBY 10:40:47 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_testbench.\checker_inst.pf_core_g_npc [5] is used but has no driver.
+SBY 10:40:47 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_testbench.\checker_inst.pf_core_g_npc [4] is used but has no driver.
+SBY 10:40:47 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_testbench.\checker_inst.pf_core_g_npc [3] is used but has no driver.
+SBY 10:40:47 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_testbench.\checker_inst.pf_core_g_npc [2] is used but has no driver.
+SBY 10:40:47 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_testbench.\checker_inst.pf_core_g_npc [1] is used but has no driver.
+SBY 10:40:47 [checks/pc_fwd_ch0] base: Warning: Wire rvfi_testbench.\checker_inst.pf_core_g_npc [0] is used but has no driver.
+SBY 10:40:50 [checks/pc_fwd_ch0] base: finished (returncode=0)
+SBY 10:40:50 [checks/pc_fwd_ch0] prep: starting process "cd checks/pc_fwd_ch0/model; yosys -ql design_prep.log design_prep.ys"
+SBY 10:40:51 [checks/pc_fwd_ch0] prep: finished (returncode=0)
+SBY 10:40:51 [checks/pc_fwd_ch0] smt2: starting process "cd checks/pc_fwd_ch0/model; yosys -ql design_smt2.log design_smt2.ys"
+SBY 10:40:52 [checks/pc_fwd_ch0] smt2: finished (returncode=0)
+SBY 10:40:52 [checks/pc_fwd_ch0] engine_0.basecase: starting process "cd checks/pc_fwd_ch0; yosys-smtbmc -s yices --presat --unroll --noprogress -t 4  --append 0 --dump-vcd engine_0/trace.vcd --dump-yw engine_0/trace.yw --dump-vlogtb engine_0/trace_tb.v --dump-smtc engine_0/trace.smtc model/design_smt2.smt2"
+SBY 10:40:52 [checks/pc_fwd_ch0] engine_0.induction: starting process "cd checks/pc_fwd_ch0; yosys-smtbmc -s yices --presat --unroll -i --noprogress -t 4  --append 0 --dump-vcd engine_0/trace_induct.vcd --dump-yw engine_0/trace_induct.yw --dump-vlogtb engine_0/trace_induct_tb.v --dump-smtc engine_0/trace_induct.smtc model/design_smt2.smt2"
+SBY 10:40:52 [checks/pc_fwd_ch0] engine_0.basecase: ##   0:00:00  Solver: yices
+SBY 10:40:52 [checks/pc_fwd_ch0] engine_0.induction: ##   0:00:00  Solver: yices
+SBY 10:40:52 [checks/pc_fwd_ch0] engine_0.basecase: ##   0:00:00  Checking assumptions in step 0..
+SBY 10:40:52 [checks/pc_fwd_ch0] engine_0.basecase: ##   0:00:00  Checking assertions in step 0..
+SBY 10:40:52 [checks/pc_fwd_ch0] engine_0.induction: ##   0:00:00  Trying induction in step 4..
+SBY 10:40:53 [checks/pc_fwd_ch0] engine_0.basecase: ##   0:00:01  Checking assumptions in step 1..
+SBY 10:40:53 [checks/pc_fwd_ch0] engine_0.induction: ##   0:00:01  Trying induction in step 3..
+SBY 10:40:53 [checks/pc_fwd_ch0] engine_0.basecase: ##   0:00:01  Checking assertions in step 1..
+SBY 10:40:54 [checks/pc_fwd_ch0] engine_0.basecase: ##   0:00:01  Checking assumptions in step 2..
+SBY 10:40:54 [checks/pc_fwd_ch0] engine_0.basecase: ##   0:00:02  Checking assertions in step 2..
+SBY 10:40:55 [checks/pc_fwd_ch0] engine_0.basecase: ##   0:00:03  Checking assumptions in step 3..
+SBY 10:40:55 [checks/pc_fwd_ch0] engine_0.basecase: ##   0:00:03  Checking assertions in step 3..
+SBY 10:40:57 [checks/pc_fwd_ch0] engine_0.basecase: ##   0:00:05  Status: passed
+SBY 10:40:57 [checks/pc_fwd_ch0] engine_0.basecase: finished (returncode=0)
+SBY 10:40:57 [checks/pc_fwd_ch0] engine_0.basecase: Status returned by engine for basecase: pass
+SBY 10:41:04 [checks/pc_fwd_ch0] engine_0.induction: ##   0:00:12  Temporal induction successful.
+SBY 10:41:04 [checks/pc_fwd_ch0] engine_0.induction: ##   0:00:12  Status: passed
+SBY 10:41:04 [checks/pc_fwd_ch0] engine_0.induction: finished (returncode=0)
+SBY 10:41:04 [checks/pc_fwd_ch0] engine_0.induction: Status returned by engine for induction: pass
+SBY 10:41:04 [checks/pc_fwd_ch0] summary: Elapsed clock time [H:MM:SS (secs)]: 0:00:19 (19)
+SBY 10:41:04 [checks/pc_fwd_ch0] summary: Elapsed process time [H:MM:SS (secs)]: 0:00:26 (26)
+SBY 10:41:04 [checks/pc_fwd_ch0] summary: engine_0 (smtbmc yices) returned pass for basecase
+SBY 10:41:04 [checks/pc_fwd_ch0] summary: engine_0 (smtbmc yices) returned pass for induction
+SBY 10:41:04 [checks/pc_fwd_ch0] summary: engine_0 did not produce any traces
+SBY 10:41:04 [checks/pc_fwd_ch0] summary: successful proof by k-induction.
+SBY 10:41:04 [checks/pc_fwd_ch0] DONE (PASS, rc=0)

@@ -1,7 +1,7 @@
 ---
 title: BRV32P Verification Plan
 docnum: BRV32P-VP
-revision: 1.10
+revision: 1.11
 date: 2026-12-11
 status: Released
 abstract: How the BRV32P RV32IMAC core and SoC are verified, and what the evidence shows. It sets out the verification strategy and its layers (Spike lockstep, riscv-formal and SVA proofs, constrained-random programs with functional coverage, cocotb and pyuvm unit benches, a UVM 1.2 environment, mutation testing, a board soak and side-channel checks), the environments, the testpoints and coverage model, the staged sign-off criteria V1 to V4 with their status, the results, the regression, and the gaps that remain with the plan for each.
@@ -22,7 +22,8 @@ abstract: How the BRV32P RV32IMAC core and SoC are verified, and what the eviden
 | 1.8 | 2026-12-10 | Brendan Lynskey | K15: the TVLA results of masked Keccak and the masked re-encryption (RS 1.14) |
 | 1.9 | 2026-12-11 | Brendan Lynskey | Gap G2: `pc_fwd` at depth 30 did not finish with yices or bitwuzla either (GitHub, 5 h 35 min each; bitwuzla locally, 13 h 58 min); REQ-VER-2 names its arithmetic units (RS 1.15) |
 | 1.10 | 2026-12-11 | Brendan Lynskey | REQ-PERF-3 result (RS 1.16): Decaps 425,600 cycles, under the hand-optimised target; now Met; the REQ-SEC-7 windows re-run after the change |
-| 1.11 | 2026-12-11 | Brendan Lynskey | K15: the TVLA results of the masked `J` work (RS 1.17): four new windows (absorb, squeeze, key choice on shares, refresh of `z`) and their broken builds, the earlier windows re-run |
+| 1.11 | 2026-12-11 | Brendan Lynskey | CI only, no status changed: the masked ML-KEM jobs run on Verilator (minutes, not hours), Icarus nightly and for one masked case on every push; the formal-full shards keep their sby logs as artifacts |
+| 1.12 | 2026-12-11 | Brendan Lynskey | K15: the TVLA results of the masked `J` work (RS 1.17): four new windows (absorb, squeeze, key choice on shares, refresh of `z`) and their broken builds, the earlier windows re-run |
 
 This plan is built from the repository by `tools/docs/build_docs.py`. The requirement tables, the test-plan tables
 and the sign-off table are copied in at build time from `doc/specification.md` and `doc/verification/testplan.md`,
@@ -437,7 +438,7 @@ every 5,000 instructions, a legal but non-deterministic behaviour, now patched f
 | `ci.yml` | every push and pull request | ISA and directed tests in lockstep with Spike; all 49,152 compressed encodings; Zkr bench; the five branch-predictor kinds; DSP benchmarks; CPI breakdown and counters cross-check; secure boot; cache-model smoke; SoC testbenches (Verilog and cocotb); in-FPGA harness (unit, top level, one test on the simulation target); Verilator lint; site up to date; random streams, 40 seeds plain and 40 with the A extension, and covtrace with its Python cross-check; FreeRTOS on the RTL and on the QEMU model |
 | `ci-formal.yml` | push and pull request touching `rtl/` or `tests/formal/`; nightly 04:17 UTC | SVA proofs (AXI fabric, secure-boot fuse and gate, Zkr, D-cache); riscv-formal fast subset |
 | `units.yml` | push and pull request touching `rtl/`, `tests/units/`, `tests/pyuvm/` | the eleven unit benches; the D-cache environment at 4 and 64 sets; exercise stubs must fail |
-| `ci-mlkem.yml` | push and pull request touching the RTL or the benchmark sources; nightly | ML-KEM-512 in lockstep with Spike (both back ends, three Keccak variants); masked Decaps; constant-time Decaps cycles including the leaky variant that must differ |
+| `ci-mlkem.yml` | push and pull request touching the RTL or the benchmark sources; nightly | ML-KEM-512 in lockstep with Spike (both back ends, three Keccak variants); masked Decaps; constant-time Decaps cycles including the leaky variant that must differ. The masked jobs run on Verilator (5 and 3 minutes a job; 2 h 27 min and 1 h 19 min on Icarus) on pushes and pull requests, and on Icarus at night and for one masked constant-time case on every push; the other jobs run on Icarus |
 | `nightly-random.yml` | nightly 03:17 UTC | 300 random programs (120 blocks each) and 100 with the A extension; harness STFT check, 1000 reads under the stream, soak smoke |
 | `nightly-verif.yml` | nightly 03:47 UTC | unit benches, D-cache at two sizes, the mutation check; numbers kept on the `nightly-results` branch for the site |
 

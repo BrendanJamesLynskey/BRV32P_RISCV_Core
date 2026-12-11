@@ -49,6 +49,9 @@ jobs:
       - name: Caches at their built sizes, valid and LRU memories mapped to flip-flops (I-cache flat proof at 256 sets; the frame lemma's valid and LRU part at 256 and 64 sets; about 2 minutes)
         run: SBY_TASKS="fi256y vi256 vd64" OUT=$PWD/build/formal/sva_built tests/formal/run_sva.sh cache_built_mapped
 
+      - name: pc_fwd proved unbounded (riscv-formal's own pc_fwd harness, k-induction with the proved helper invariants of tests/formal/brv32p/pcfwd_props.vh; about 2 minutes)
+        run: CFG=deep IMEM_REGISTERED=1 METHOD=lemmas SOLVER=yices JOBS=1 TIMEOUT=1800 OUT=$PWD/build/formal/pcfwd tests/formal/run_subset.sh pc_fwd_ch0
+
       - name: The multiply proof's copy of the core's multiply lines is current
         run: python3 tests/formal/check_mul_copy.py
 
@@ -64,3 +67,4 @@ jobs:
             build/formal/riscv-formal-run/cores/brv32p/results.txt
             build/formal/sva/*/logfile.txt
             build/formal/sva_built/*/logfile.txt
+            build/formal/pcfwd/riscv-formal-run/cores/brv32p/checks/pc_fwd_ch0/logfile.txt
