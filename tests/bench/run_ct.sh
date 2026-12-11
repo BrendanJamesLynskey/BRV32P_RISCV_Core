@@ -53,7 +53,7 @@ fi
 [ "${WARM:-0}" = 1 ] && { tag="${tag}_warm"; defs+=(-DCT_WARM=1); }
 case "$be" in
   ref) srcs=("$HERE/mlkem.c") ;;
-  ext) srcs=("$B/ct_mlkem_x.o"); defs+=(-DMLKEM_EXT) ;;
+  ext) srcs=("$B/ct_mlkem_x.o" "$B/ct_mlkem_x_acc.o"); defs+=(-DMLKEM_EXT) ;;
   *) echo "unknown back end: $be (ref or ext)"; exit 2 ;;
 esac
 
@@ -61,7 +61,18 @@ python3 "$HERE/gen_data.py" > "$B/bench_data.h"
 python3 "$HERE/gen_kem.py" > "$B/kem_data.h"
 CFLAGS=(-O2 -falign-loops=4 -mabi=ilp32 -mcmodel=medany -ffreestanding -I "$B" -I "$HERE")
 "${CROSS}gcc" "${CFLAGS[@]}" -march="$MARCH_ZK" -c "$HERE/mlkem_x.c" -o "$B/ct_mlkem_x.o"
-"${CROSS}gcc" "${CFLAGS[@]}" -march="$MARCH" -c "$HERE/keccak.c" -o "$B/ct_keccak.o"
+"${CROSS}gcc" "${CFLAGS[@]}" -march="$MARCH_ZK" -c "$HERE/mlkem_x_acc.c" -o "$B/ct_mlkem_x_acc.o"
+# the Keccak variant as run_kem.sh: the masked build defaults to the scheduled bit-interleaved one, the others to 64-bit lanes
+KECCAK="${KECCAK:-$([ "${MASKED:-0}" = 1 ] && echo bi_zbkb || echo 64)}"
+case "$KECCAK" in
+  64)      "${CROSS}gcc" "${CFLAGS[@]}" -march="$MARCH" -c "$HERE/keccak.c" -o "$B/ct_keccak.o"; kobjs=("$B/ct_keccak.o") ;;
+  bi_zbkb) [ "${MASKED:-0}" = 1 ] || tag="${tag}_bi_zbkb"
+           "${CROSS}gcc" "${CFLAGS[@]}" -DKECCAK_BI_ZBKB -DKECCAK_ASM -march="$MARCH_ZK" -c "$HERE/keccak.c" -o "$B/ct_keccak.o"
+           python3 "$HERE/gen_keccak_asm.py" > "$B/ct_keccak_asm.S"
+           "${CROSS}gcc" -march="$MARCH_ZK" -mabi=ilp32 -c "$B/ct_keccak_asm.S" -o "$B/ct_keccak_asm.o"
+           kobjs=("$B/ct_keccak.o" "$B/ct_keccak_asm.o") ;;
+  *) echo "unknown KECCAK: $KECCAK (64 or bi_zbkb)"; exit 2 ;;
+esac
 
 . "$HERE/sim.sh"
 [ -d "$B/simct" ] && [ -f "$B/simct/tb.vvp" -o -f "$B/simct/obj/vtb" ] || sim_build "$B/simct" $MEM_WORDS
@@ -70,7 +81,7 @@ run_case() {
   local name="$1" pos="$2" xr="$3" out="$B/ct_${tag}_$1"
   if [ "${REUSE:-0}" = 1 ] && grep -q '^1 ' "$out.marks" 2>/dev/null; then echo "ct_${tag}_$name: reused"; return 0; fi
   "${CROSS}gcc" "${CFLAGS[@]}" "${defs[@]}" -DCT_POS="$pos" -DCT_XOR="$xr" -march="$MARCH" -static -nostdlib -nostartfiles \
-    -T "$HERE/link_kem.ld" "$HERE/crt.S" "$HERE/ct_main.c" "$B/ct_keccak.o" "$HERE/mlkem_kem.c" "${srcs[@]}" -o "$out.elf"
+    -T "$HERE/link_kem.ld" "$HERE/crt.S" "$HERE/ct_main.c" "${kobjs[@]}" "$HERE/mlkem_kem.c" "${srcs[@]}" -o "$out.elf"
   "${CROSS}objcopy" -O binary "$out.elf" "$out.bin"
   python3 "$ROOT/tests/isa/elf2hex.py" "$out.bin" "$out.hex"
   local tohost; tohost=$("${CROSS}nm" "$out.elf" | awk '$3 == "tohost" { print $1 }')

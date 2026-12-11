@@ -16,6 +16,7 @@ what it does to the transform.
 | 5 | Power from simulated activity, not Vivado's vectorless default | **done** |
 | 6 | A faster Keccak in software (bit-interleaved 32-bit lanes, with Zbkb), whole ML-KEM re-measured | **done** |
 | 7 | The same Keccak scheduled by hand for the write buffer (assembly), whole ML-KEM re-measured | **done** |
+| 8 | The sampling, compression, encoding and copy loops a word at a time, a fused two-product kernel; whole ML-KEM re-measured | **done** |
 
 ## The instructions
 
@@ -550,3 +551,70 @@ SampleNTT about 43,000, and the NTTs about 34,000. Even a free Keccak would leav
 target cannot be reached by Keccak alone: the sampling and compression loops are the next software costs, and a
 Keccak instruction (estimated in step 6) the next hardware one. Against this software Keccak, step 6's estimated unit (150 to 250 cycles a permutation) would take the whole of ML-KEM-512 from 2,177,235 to about 1.13 to 1.14 million cycles, about 1.9× faster (an estimate; no RTL written), and needs the owner's decision.
 
+## Step 8: sampling, compression and encoding, a word at a time
+
+After step 7 Keccak was 44% of Decaps and about 335,000 cycles were elsewhere, mostly byte loops (REQ-PERF-3, the owner's
+decision of 10 Dec 2026: more speed in software, no Keccak instruction). The profile of one Decaps before (Xbrvdsp, 8 KB
+I-cache, every cycle charged to the function of the next instruction to retire, from the pipeline trace; RTL simulation,
+10 Dec 2026) and after:
+
+| Function (Xbrvdsp, 8 KB, Decaps) | Before | After |
+|---|---|---|
+| `keccak_f1600_bi_asm` (26 permutations) | 262,683 | 263,782 |
+| `sample_cbd` (5 polynomials) | 83,064 | 13,686 |
+| `pke_encrypt` (compression, encoding, the decode of `ek`) | 68,669 | 19,423 |
+| `kem_decaps` (with the decryption, the compare and the copies GCC inlined) | 62,878 | 18,577 |
+| the base multiplications and their sums (`mlkem_basemul_x` and `poly_basemul_acc`; now `mlkem_basemul_acc2_x`) | 38,031 | 31,493 |
+| `byte_decode` (outlined by GCC now) | in the two above | 8,466 |
+| `keccak_squeeze` | 17,688 | 8,938 |
+| `keccak_absorb` | 9,551 | 5,021 |
+| `sample_ntt` | 16,098 | 16,257 |
+| NTT and inverse NTT | 34,196 | 34,382 |
+| Whole Decaps | 597,805 | 425,569 |
+
+What changed, all in C (`mlkem_kem.c`, `keccak.c`) except the base-multiplication kernel (`mlkem_x_acc.c`, a file of its own so that `mlkem_x.c`, which the benchmark program links, does not change and no kernel of the REQ-PERF-4 gate moves); the reference-arithmetic build uses the
+same C, so every build gains; each is a step of the Xbrvdsp 8 KB Decaps, in the order made (RTL simulation, lockstep with Spike):
+
+| Change | Decaps after | Saved |
+|---|---|---|
+| Start (step 7) | 597,809 | |
+| Centred binomial sampling on words: the bit counts of a whole word of the PRF output by masked shifts and adds (the form of pq-crystals' `cbd2` and `cbd3`), two coefficients stored per word; Compress and ByteEncode fused into one pass on words (the compression is a multiply-high by a constant, not a division; checked for every coefficient against the division); ByteDecode and Decompress fused the same way; the words accumulated in a register and stored whole | 456,794 | 141,015 |
+| `kem_decaps`: the ciphertext copy for `J(z \|\| c)` and the compare with the re-encryption a word at a time (the OR of the XORs, as before, no branch) | 449,785 | 7,009 |
+| `keccak_absorb` and `keccak_squeeze`: a tight loop over the whole lanes of a block, instead of a test of the position and the rest per lane | 437,239 | 12,546 |
+| `sample_cbd` again: after the bit counts, the fields of a whole word are subtracted at once (a - b + 3 in every field), two are moved into the halves of a word and the add of q for a negative difference is made on both halves together | 431,264 | 5,975 |
+| `mlkem_basemul_acc2_x`: the two products and their sum of the K = 2 inner product in one pass, the second product not stored and read back for a separate addition | 425,854 | 5,410 |
+| Instruction order (a barrier so GCC does not start all four groups of a sampling loop at once and spill), and the kernel in a file of its own | 425,600 | 254 |
+
+Not kept: a branch-free SampleNTT (100 cycles worse, so the branch's misprediction is not what bounds the loop),
+SampleNTT from word loads (3,300 cycles worse), four-word unrolling of the packed add (5,800 worse: back-to-back mod-q
+instructions wait for each other), and forcing the compression and decompression out of line (190 worse).
+
+Constant time: nothing indexes a table or branches on a coefficient. The sampling is shifts, masks, adds and a multiply by
+constants; the one multiply-high of the compression is on the secret value, which the core's multiplier does in the same
+number of cycles whatever the operands (REQ-EXT-3). The D7 test (`run_ct.sh`, seven cases, Verilator model of the RTL) shows spread 0
+for the reference C and the Xbrvdsp build (`doc/constant_time.md`).
+
+The whole of ML-KEM-512, before (step 7) and after (`KECCAK=bi_zbkb tests/bench/run_kem.sh`, every run checked byte for byte against the
+model and in lockstep with Spike, RTL simulation, 10 Dec 2026, same RTL, main at f735cc5):
+
+| Build | KeyGen | Encaps | Decaps before -> after | All four | One permutation |
+|---|---|---|---|---|---|
+| Xbrvdsp, 8 KB I-cache | 468,267 -> 371,911 | 514,478 -> 383,053 | 597,809 -> **425,600** | 2,177,235 -> 1,606,215 | 10,102 -> 10,124 |
+| Reference C, 8 KB | 611,069 -> 518,048 | 734,841 -> 610,480 | 912,304 -> 748,328 | 3,169,586 -> 2,624,019 | 10,094 -> 10,127 |
+| Xbrvdsp, 2 KB I-cache | 494,956 -> 401,654 | 544,932 -> 417,385 | 631,373 -> 461,840 | 2,302,444 -> 1,743,152 | 10,801 -> 10,804 |
+| Reference C, 2 KB | 637,448 -> 547,604 | 766,074 -> 643,117 | 946,694 -> 783,128 | 3,296,967 -> 2,756,683 | 10,803 -> 10,801 |
+| Xbrvdsp with B (Zba, Zbb, Zbs), 8 KB | 462,843 -> 371,708 | 509,694 -> 382,066 | 594,429 -> 425,819 | 2,160,294 -> 1,604,337 | 10,097 -> 10,135 |
+| Xbrvdsp with B, Zcb and Zicond, 8 KB | 461,605 -> 372,312 | 509,245 -> 382,353 | 593,729 -> 425,724 | 2,157,239 -> 1,604,994 | 10,093 -> 10,137 |
+
+The B builds are no longer faster than the plain one: with Zba GCC turns the multiply by q into a chain of shift-and-adds, which
+takes more instructions than the multiply takes cycles, so in those builds the multiplications by q in the decompression and in
+the sampling are an explicit `mul`; the three Xbrvdsp builds are then within 0.1% of each other (before that change the B build was 433,189). The permutation's mean is 24 cycles higher than in step 7 because
+the longer program moves its data in the cache.
+
+**Against the Cortex-M4 figures (REQ-PERF-3).** 425,600 cycles is under the hand-optimised `m4fspeed` figure (428,167) by
+2,567 cycles (0.6%), and 0.48 times pqm4's portable-C Decaps (888,653); it was 1.40 times the hand-optimised figure after step 7. This is the
+8 KB I-cache build; with the 2 KB I-cache Decaps is 461,840 (1.08 times). What remains in the 8 KB build: the permutation 263,782 cycles (62%), the base multiplication 31,493,
+`pke_encrypt` 19,423, `kem_decaps` 18,577, the NTTs 34,382, SampleNTT 16,257, sampling 13,686, absorb and squeeze 13,959. About 45,000 cycles of the
+Decaps are data-cache stalls on the write-through buffer and on misses (a 2 KB data cache), about 23,000 of them in the base multiplications and the two NTTs. A Keccak instruction is not needed
+to reach the target; a figure for one, as an estimate only (no RTL written; the owner has not approved one): a unit at step 6's 150 to 250 cycles a
+permutation would take the 26 permutations of Decaps from about 264,000 to 4,000 to 6,500 cycles, so Decaps to about 166,000 to 168,000 cycles (about 2.5 times faster, from the profile above; not measured).

@@ -285,10 +285,10 @@ Identical results to the unmasked reference, not just plausible ones:
 | Host: masked Keccak, `km_sha3_512` and `km_prf` (eta 2 and 3) against `sha3_512` and `shake256`, 20 random inputs and splits | pass |
 | Host: the compare's intervals (`iv_of`) against `compress()`, every `x` in [0, q) and every value, `d` = 10 and 4 | pass |
 | Host, with masked Keccak and the masked re-encryption (10 Dec 2026): the 34 ACVP and model vectors, 3 mask seeds each, both back ends | pass (48,285 random words per Decaps) |
-| **The separated build with masked Keccak and the masked re-encryption, the whole of ML-KEM-512 on the core in Spike lockstep** (fixed mask stream; RTL simulation, Verilator, 10 Dec 2026), both back ends | pass: the model's bytes, and Spike matches for all 9,755,431 instructions (reference C) and 8,529,051 (Xbrvdsp). The CI job `kem-masked` runs the same command on Icarus |
+| **The separated build with masked Keccak and the masked re-encryption, the whole of ML-KEM-512 on the core in Spike lockstep** (fixed mask stream; RTL simulation, Verilator, 10 Dec 2026), both back ends | pass: the model's bytes, and Spike matches for all 8,276,918 instructions (reference C) and 7,022,911 (Xbrvdsp) (the 10 Dec figures with the 64-bit Keccak for the unmasked hashes were 9,755,431 and 8,529,051). The CI job `kem-masked` runs the same command on Icarus |
 | The same, with the core's Zkr entropy source, both back ends; and the D7 cases (below) | pass |
 | The broken-mask builds (`-DKEM_BROKEN_MASK`, `-DKEM_BROKEN_KECCAK`), host | correct results (they are wrong only in what leaks) |
-| The CI command shown to fail: a build with one instruction of the masked Keccak round changed (`andn` to `and` in chi), and a build that reads the core's own entropy while Spike reads its own | the first ends `RESULT FAIL` (wrong key, exit 1); the second ends with a lockstep mismatch at instruction 1,808,505, in `prng_seed`, the first value that depends on the entropy (exit 1) |
+| The CI command shown to fail: a build with one instruction of the masked Keccak round changed (`andn` to `and` in chi), and a build that reads the core's own entropy while Spike reads its own | the first ends `RESULT FAIL` (wrong key, exit 1); the second ends with a lockstep mismatch at instruction 853,915, in `prng_seed`, the first value that depends on the entropy (exit 1) |
 
 Spike lockstep needs the same instruction and register stream on both sides, but Spike's entropy is not the core's.
 So the lockstep build (`-DMASK_SEED_LOCKSTEP`) still executes the sixteen `seed` reads (the lockstep script masks
@@ -303,26 +303,35 @@ To re-run the ACVP vectors: download `ML-KEM-keyGen-FIPS203` and `ML-KEM-encapDe
 
 One ML-KEM-512 Decaps on the core (cold start, `tests/bench/run_ct.sh`, the Verilator model of the RTL, which agrees cycle
 for cycle with Icarus; the shares already made; the Zkr reads and the seed conditioning inside the count; RTL simulation,
-10 Dec 2026, all four columns on the same RTL, main at f35d724 with the 8 KB I-cache; the unmasked parts use the 64-bit-lane
-Keccak, as the earlier masked figures did):
+8 KB I-cache, main at f735cc5 and the changes of `doc/lattice_crypto.md` step 8). The masked build hashes
+its public and unmasked values (`J`, SampleNTT for `A`, the seed hash) with the scheduled interleaved Keccak since 10 Dec 2026
+(`KECCAK=bi_zbkb`, the default of `run_kem.sh` and `run_ct.sh` with `MASKED=1`); before it they used the 64-bit-lane Keccak.
+The unmasked columns are re-measured on the same code, with each of the two Keccaks; the "first version" column (10 Dec 2026) is
+kept as it was measured:
 
-| Build | Unmasked | Masked, decryption only (the first version, shares separated) | Masked with Keccak and the re-encryption (now) | Now against unmasked |
-|---|---|---|---|---|
-| Reference C | 1,492,278 | 1,974,015 (+32.3%) | **4,823,414** | 3.23x |
-| Xbrvdsp kernels | 1,178,502 | 1,604,715 (+36.2%) | **4,267,069** | 3.62x |
+| Build | Unmasked, 64-bit Keccak | Unmasked, scheduled Keccak | Masked, decryption only (the first version, shares separated) | Masked with Keccak and the re-encryption, first measurement (64-bit Keccak) | Masked now (scheduled Keccak) | Now against unmasked, same Keccak |
+|---|---|---|---|---|---|---|
+| Reference C | 1,340,812 | 752,317 | 1,974,015 | 4,823,414 | **4,364,817** | 5.80x |
+| Xbrvdsp kernels | 1,018,039 | 429,309 | 1,604,715 | 4,267,069 | **3,795,069** | 8.84x |
 
-Where the cycles of the masked Decaps go (Xbrvdsp build, 4,267,055 cycles between the markers; each cycle charged to the
+(The unmasked columns changed with the word-wise sampling and encoding of step 8: they were 1,492,278 and 1,178,502 before it.
+The masked cycles went down by 458,597 and 472,000 against the first measurement: the scheduled Keccak in place of the 64-bit one for the
+unmasked hashes, estimated then at about 400,000, and the faster absorb, squeeze and word copies and compares of step 8.) The masked
+Decaps is now about 5.8 times the unmasked one in the reference build and 8.8 times in the Xbrvdsp build, because the unmasked
+parts have become so much faster while the masked arithmetic and Keccak are what they were.
+
+Where the cycles of the masked Decaps go (Xbrvdsp build, 3,797,801 cycles between the markers of the `run_kem.sh` build; each cycle charged to the
 function of the next instruction to retire, from the pipeline trace; the carry-chain subroutine `dec_cp` split between the
-decode and the compare by their calls, a quarter and three quarters):
+decode and the compare by their calls, a quarter and three quarters; RTL simulation, 10 Dec 2026, the scheduled Keccak for the unmasked hashes):
 
 | Part | Cycles | Share |
 |---|---|---|
-| Re-encryption compare: 768 interval checks (`interval_bit_acc` and its carry chains) and the gathering of their bits | about 1,120,000 | 26% |
-| Masked sampling: centred binomial of `y`, `e1`, `e2` and the message bits to arithmetic shares (`cbd_acc`) | 970,635 | 23% |
-| Masked Keccak: 8 permutations (the round in assembly 501,604; the C loop that draws 1,200 random words a permutation 190,089; the sponges' byte conversions about 140,000) | about 844,000 | 20% |
-| The unmasked Keccak (`J`, SampleNTT for `A`, the seed hash) | about 650,000 | 15% |
-| Decode (`decode_bit_acc` and its carry chains) | about 360,000 | 8% |
-| The polynomial arithmetic of both shares and the rest | about 322,000 | 8% |
+| Re-encryption compare: 768 interval checks (`interval_bit_acc` and its carry chains) and the gathering of their bits | about 1,120,000 | 29% |
+| Masked sampling: centred binomial of `y`, `e1`, `e2` and the message bits to arithmetic shares (`cbd_acc`) | 970,402 | 26% |
+| Masked Keccak: 8 permutations (the round in assembly 508,142; the C loop that draws 1,200 random words a permutation 193,095; the sponges' byte conversions about 150,000) | about 854,000 | 22% |
+| Decode (`decode_bit_acc` and its carry chains) | about 360,000 | 9% |
+| The unmasked Keccak (`J`, SampleNTT for `A`, the seed hash): about 650,000 with the 64-bit Keccak on 10 Dec 2026 | about 216,000 | 6% |
+| The polynomial arithmetic of both shares and the rest | about 277,000 | 7% |
 
 One masked permutation takes about 106,000 cycles against 31,173 for the unmasked 64-bit-lane one and 10,102 for the
 scheduled interleaved one (`doc/lattice_crypto.md`, step 7). The two largest costs are the first-order conversions between
@@ -331,16 +340,16 @@ The first version's figures before this RTL (2,222,757 and 1,878,826, with the 2
 are kept in the git history of this page; the table above re-measured all four columns on one RTL.
 
 Where the custom instructions help: the Xbrvdsp kernels run the polynomial products of both shares unchanged, so
-their saving carries over (above: 4,267,069 against 4,823,414). A small extension (a register-clearing or share-isolating
+their saving carries over (above: 3,795,069 against 4,364,817). A small extension (a register-clearing or share-isolating
 instruction, gated read ports, a write-through register-file read) is **not** added; the leakage assessment
 (`doc/leakage_assessment.md`, "A small hardware aid?") says what the model suggests each would buy, as a proposal.
 
 ## Constant time kept (D7)
 
-The D7 test on the masked build with masked Keccak and the re-encryption (10 Dec 2026): `SIM=verilator MASKED=1
+The D7 test on the masked build with masked Keccak and the re-encryption, re-run with the unmasked hashes on the scheduled Keccak and the word-wise loops of step 8 (first run, 10 Dec 2026, earlier): `SIM=verilator MASKED=1
 tests/bench/run_ct.sh ref` and the same for `ext` with the seven cases (valid, a low-bit flip, a tampered `v`, two tampered
-`u`, two random ciphertexts), with the core's real entropy source: **4,823,414 cycles in every case for the reference C and
-4,267,069 for the Xbrvdsp build, spread 0** (the first version: 2,222,757 and 1,878,826, spread 0). Nothing in the masked code
+`u`, two random ciphertexts), with the core's real entropy source: **4,364,817 cycles in every case for the reference C and
+3,795,069 for the Xbrvdsp build, spread 0** (first measurement, with the 64-bit Keccak for the unmasked hashes: 4,823,414 and 4,267,069, spread 0; the first version: 2,222,757 and 1,878,826, spread 0). Nothing in the masked code
 branches on shares, masks or the compare result (the assembly routines' only data-independent branches are their loop counts and
 the calls of the carry-chain subroutine); the random-word count is fixed, there is no rejection loop (the masks use a
 multiply-high), and the compare's intervals are computed without a table (a table indexed by the ciphertext's coefficients

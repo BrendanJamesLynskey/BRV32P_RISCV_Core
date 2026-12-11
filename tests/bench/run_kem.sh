@@ -20,7 +20,7 @@
 #                                                 and check against the model
 #                                                 (no simulation), every
 #                                                 Keccak variant
-#        MASKED=1 tests/bench/run_kem.sh ...      Decaps through the first-order masked path
+#        MASKED=1 tests/bench/run_kem.sh ...      (KECCAK defaults to bi_zbkb with MASKED=1) Decaps through the first-order masked path
 #                                                 (mlkem_masked.inc, doc/masked_mlkem.md): with LOCKSTEP=1 the build
 #                                                 ignores the seed values (-DMASK_SEED_LOCKSTEP: Spike's entropy is
 #                                                 not the core's), so masks are NOT random; LOCKSTEP=0 uses the core's
@@ -82,7 +82,8 @@ if [ "${HOST:-0}" = 1 ]; then
   exit 0
 fi
 
-KECCAK="${KECCAK:-64}"
+# the masked build hashes its public and unmasked values with the fastest Keccak (brief 11); KECCAK=64 gives the old one
+KECCAK="${KECCAK:-$([ "${MASKED:-0}" = 1 ] && echo bi_zbkb || echo 64)}"
 # keccak.c is built on its own: the Zbkb variant needs _zbkb in -march (rori, andn, zip, unzip)
 case "$KECCAK" in
   64)      kdefs=();                 kmarch="$MARCH"; suffix="" ;;
@@ -99,6 +100,7 @@ if [ "${MASKED:-0}" = 1 ]; then
 fi
 CFLAGS=(-O2 -falign-loops=4 -mabi=ilp32 -mcmodel=medany -ffreestanding -I "$B" -I "$HERE")
 "${CROSS}gcc" "${CFLAGS[@]}" -march="$MARCH_ZK" -c "$HERE/mlkem_x.c" -o "$B/mlkem_x.o"
+"${CROSS}gcc" "${CFLAGS[@]}" -march="$MARCH_ZK" -c "$HERE/mlkem_x_acc.c" -o "$B/mlkem_x_acc.o"
 "${CROSS}gcc" "${CFLAGS[@]}" "${kdefs[@]}" -march="$kmarch" -c "$HERE/keccak.c" -o "$B/keccak$suffix.o"
 kobjs=("$B/keccak$suffix.o")
 if [ "$KECCAK" = bi_zbkb ]; then       # the permutation in scheduled assembly (gen_keccak_asm.py)
@@ -116,7 +118,7 @@ for be in "${backends[@]}"; do
   suffix_k="$suffix"; suffix="$suffix$MTAG"
   case "$be" in
     ref) srcs=("$HERE/mlkem.c"); defs=() ;;
-    ext) srcs=("$B/mlkem_x.o"); defs=(-DMLKEM_EXT) ;;
+    ext) srcs=("$B/mlkem_x.o" "$B/mlkem_x_acc.o"); defs=(-DMLKEM_EXT) ;;
     *) echo "unknown back end: $be (ref or ext)"; exit 2 ;;
   esac
   elf="$B/kem_$be$suffix.elf"

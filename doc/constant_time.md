@@ -79,6 +79,15 @@ Decaps takes 1,395,112 cycles with the Xbrvdsp kernels and about 1.72 million wi
 build is in the log. (The raw marks of a whole simulation differ by a few hundred cycles between cases, because the
 program around the Decaps differs; the Decaps bracket is what is constant.)
 
+**Re-run on 10 Dec 2026** (RTL simulation, the Verilator model, 8 KB I-cache; `tests/bench/run_ct.sh` with the seven default cases, valid,
+a low-bit flip, a tampered `v`, two tampered `u`, two random ciphertexts), after the sampling, compression, encoding, copy and compare loops
+were rewritten to work a word at a time (`doc/lattice_crypto.md`, step 8): every build still takes one cycle count in all seven cases,
+**spread 0**. The cold-start Decaps: reference C 1,340,812 cycles and Xbrvdsp 1,018,039 with the 64-bit-lane Keccak (the build of the table
+above, which it replaces as the current figure; the table keeps the measurements of 1 Dec 2026), 752,317 and 429,309 with the scheduled
+Keccak (`KECCAK=bi_zbkb`), and 4,364,817 and 3,795,069 for the masked build (`doc/masked_mlkem.md`). Nothing in the new loops indexes a table or branches
+on a coefficient or a byte of the ciphertext: the compare ORs whole words, the sampling is shifts, masks, adds and a multiply by constants, and the
+compression is a multiply-high by a constant on the secret value, which the multiplier does in the same time for any operands (REQ-EXT-3).
+
 ### The leaky variant
 
 `-DKEM_LEAKY_COMPARE` (`LEAKY=1 tests/bench/run_ct.sh`) replaces the constant-time compare and the conditional move

@@ -69,3 +69,12 @@ void mlkem_basemul_x(uint16_t *r, const uint16_t *a, const uint16_t *b)
     r[2 * i + 1] = addq(mont((uint32_t)a0 * b1), mont((uint32_t)a1 * b0));
   }
 }
+
+void mlkem_basemul_acc2_x(uint16_t *r, const uint16_t *a, const uint16_t *b, const uint16_t *a2, const uint16_t *b2)
+{
+  uint16_t t[256];
+  mlkem_basemul_x(r, a, b);
+  mlkem_basemul_x(t, a2, b2);
+  for (unsigned i = 0; i < 256; i++)
+    r[i] = addq(r[i], t[i]);
+}

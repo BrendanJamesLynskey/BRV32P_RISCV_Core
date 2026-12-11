@@ -38,7 +38,7 @@ def rand_bytes(n, seed):
 
 def arr(name, vals):
     rows = [", ".join(f"0x{v:02x}" for v in vals[i:i + 12]) for i in range(0, len(vals), 12)]
-    return f"static const uint8_t {name}[{len(vals)}] = {{\n  " + ",\n  ".join(rows) + "\n};\n"
+    return f"static const uint8_t {name}[{len(vals)}] __attribute__((aligned(4))) = {{\n  " + ",\n  ".join(rows) + "\n};\n"
 
 
 def main():

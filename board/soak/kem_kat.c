@@ -30,7 +30,7 @@ static int same(const uint8_t *a, const uint8_t *b, unsigned n)
   return 1;
 }
 
-static uint8_t ek[KEM_EK_BYTES], dk[KEM_DK_BYTES], ct[KEM_CT_BYTES], key[32], keyb[32], out[300];
+static uint8_t ek[KEM_EK_BYTES] __attribute__((aligned(4))), dk[KEM_DK_BYTES] __attribute__((aligned(4))), ct[KEM_CT_BYTES] __attribute__((aligned(4))), key[32], keyb[32], out[300];
 
 static int one(void)
 {

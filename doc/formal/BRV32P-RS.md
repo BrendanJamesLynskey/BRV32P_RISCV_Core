@@ -1,10 +1,10 @@
 ---
 title: BRV32P Requirements Specification
 docnum: BRV32P-RS
-revision: 1.15
+revision: 1.16
 date: 2026-12-11
 status: Released
-abstract: The requirements of the BRV32P RISC-V core and its SoC, in the layout of ISO/IEC/IEEE 29148. Each of the 87 requirements has an identifier, an acceptance criterion, a verification method and a status, and the traceability table links each one to its evidence in the repository, including what ran on the FPGA board. The requirement, traceability and rationale tables are copied at build time from doc/specification.md, the maintained specification, so this document cannot disagree with it. Performance is specified by industry-standard benchmarks at the fixed 50 MHz board clock. 74 requirements are met, 6 partly met and 7 pending, and none is not met; each open one is listed with what comes next.
+abstract: The requirements of the BRV32P RISC-V core and its SoC, in the layout of ISO/IEC/IEEE 29148. Each of the 87 requirements has an identifier, an acceptance criterion, a verification method and a status, and the traceability table links each one to its evidence in the repository, including what ran on the FPGA board. The requirement, traceability and rationale tables are copied at build time from doc/specification.md, the maintained specification, so this document cannot disagree with it. Performance is specified by industry-standard benchmarks at the fixed 50 MHz board clock. 75 requirements are met, 5 partly met and 7 pending, and none is not met; each open one is listed with what comes next.
 ---
 
 ## Document control
@@ -36,6 +36,7 @@ abstract: The requirements of the BRV32P RISC-V core and its SoC, in the layout 
 | 1.13 | 2026-12-10 | REQ-PERF-3 evidence, no requirement or status changed: the Keccak-f[1600] permutation of the fastest ML-KEM build is now assembly scheduled so that no store waits for the write-through cache's one-word write buffer (`tests/bench/gen_keccak_asm.py`, `doc/lattice_crypto.md` step 7): 10,102 cycles a permutation (15,970 in C), and Decaps 597,809 cycles (761,315 before), RTL simulation in lockstep with Spike, the FIPS 202 digests and the ML-KEM known-answer test passing. That is 1.40 times the hand-optimised Cortex-M4 figure (428,167), so REQ-PERF-3 stays Partly met. Compliance summary unchanged: 73 met, 7 partly met, 0 not met, 7 pending. |
 | 1.14 | 2026-12-10 | REQ-SEC-6 now met, the criterion unchanged: masked Keccak-f[1600] (G and the PRF on boolean shares, the ISW AND in chi, the round in assembly with the share rules), the masked re-encryption (masked centred binomial sampling, each share through the polynomial back end, the message to arithmetic shares) and a compare on shares that checks each coefficient against the interval of the ciphertext's, so the message is no longer recombined; the separated build runs in Spike lockstep locally and in the CI job `kem-masked` (shown to fail on a broken build); the D7 test gives zero spread (4,823,414 and 4,267,069 cycles, RTL simulation). REQ-SEC-7 gains the simulated results of the three new windows (pass; their broken builds fail) and stays Partly met (no board capture). Compliance summary recounted: 74 met, 6 partly met, 0 not met, 7 pending. |
 | 1.15 | 2026-12-11 | REQ-VER-2's acceptance criterion names its arithmetic units, the owner's decision of 10 Dec 2026: "the arithmetic units" now reads "the multiplier and divider"; the custom extension units (DSP, GF, Zk, mod-q) keep their evidence under their own requirements. Formal evidence, no status changed: `pc_fwd` at depth 30 did not finish with two more solvers: yices (GitHub run 48526815268) and bitwuzla (run 48526828157) each stopped at the 20,100 s shard cap after 5 h 35 min, and bitwuzla locally stopped at its 50,300 s cap after 13 h 58 min (RTL formal proof attempts; the logs show the solver that ran). REQ-ISA-4 and REQ-VER-2 stay Partly met. Compliance summary unchanged: 74 met, 6 partly met, 0 not met, 7 pending. |
+| 1.16 | 2026-12-11 | REQ-PERF-3 now met, the criterion unchanged: Decaps in the fastest ML-KEM build takes 425,600 cycles (RTL simulation, 8 KB I-cache, lockstep with Spike), 2,567 cycles under the hand-optimised Cortex-M4 figure (428,167); it took 597,809 before. The centred binomial sampling, compression, encoding, decoding and the ciphertext copy and compare work a word at a time, the absorb and squeeze loops a lane at a time, and the two base multiplications of the K = 2 inner product share one pass (`doc/lattice_crypto.md` step 8); no hardware changed and no custom instruction was added. The masked build hashes its unmasked values with the scheduled Keccak; the D7 test gives zero spread (4,364,817 and 3,795,069 cycles masked; 1,340,812 and 1,018,039 unmasked with the 64-bit Keccak). REQ-SEC-4 and REQ-SEC-6.7 quote the re-run cycles. REQ-SEC-7's windows that the changed program could touch (masked Keccak round, interval check, masked sampling, decode) were run again in the simulated model: all separated windows pass, all broken builds fail; still Partly met (no board capture). Compliance summary recounted: 75 met, 5 partly met, 0 not met, 7 pending. |
 
 **Change control.** The specification in `doc/specification.md` is the controlled source of every requirement, acceptance
 criterion and status. A change to it is a reviewed commit, and the git history records each one. This document adds the
@@ -335,8 +336,8 @@ Cycles, not clock rate, are the measure, because the clock is fixed (REQ-FPGA-2)
 run, in RTL simulation (`doc/industry_benchmarks.md`): CoreMark 2.66 CoreMark/MHz at `-O2` and 3.01 at
 `-O3 -funroll-loops` (REQ-PERF-1, Met: on the board, 2.73 at `-O2` and 3.12 at `-O3 -funroll-loops` with the B extension, 2,000
 iterations over 10 s, validated, cycles equal to the simulation's), and Embench IoT 1.0 at 0.78 per MHz for speed
-and 1.20 for size, all 19 programs passing their checks (REQ-PERF-2, Met; on the board 0.807 per MHz with the B build, 19 of 19 pass, cycles equal to the simulation of the same programs). ML-KEM Decaps takes 597,809 cycles
-(RTL simulation in lockstep with Spike, 8 KB I-cache and call and return prediction, 10 Dec 2026), under the portable-C Cortex-M4 figure and 1.40 times the hand-optimised one.
+and 1.20 for size, all 19 programs passing their checks (REQ-PERF-2, Met; on the board 0.807 per MHz with the B build, 19 of 19 pass, cycles equal to the simulation of the same programs). ML-KEM Decaps takes 425,600 cycles
+(RTL simulation in lockstep with Spike, 8 KB I-cache and call and return prediction, 10 Dec 2026), under both the portable-C and the hand-optimised Cortex-M4 figures (REQ-PERF-3, Met).
 
 @@table doc/specification.md "Performance on standard benchmarks" 1@@
 
@@ -436,7 +437,7 @@ Counted from the status column of the requirement tables in `doc/specification.m
 |---|---|---|---|---|---|
 | ISA | 7 | 1 | 0 | 0 | 8 |
 | UA | 5 | 0 | 0 | 0 | 5 |
-| PERF | 4 | 1 | 0 | 0 | 5 |
+| PERF | 5 | 0 | 0 | 0 | 5 |
 | EXT | 6 | 0 | 0 | 0 | 6 |
 | MEM | 4 | 0 | 0 | 0 | 4 |
 | INT | 6 | 0 | 0 | 0 | 6 |
@@ -447,18 +448,17 @@ Counted from the status column of the requirement tables in `doc/specification.m
 | VS | 0 | 0 | 0 | 6 | 6 |
 | TH | 19 | 0 | 0 | 0 | 19 |
 | VER | 7 | 1 | 0 | 0 | 8 |
-| **All** | **74** | **6** | **0** | **7** | **87** |
+| **All** | **75** | **5** | **0** | **7** | **87** |
 
-![Requirement status by area, counted from the status column of doc/specification.md (10 December 2026). A count of statuses, not a measurement.](fig/rs_compliance.svg)
+![Requirement status by area, counted from the status column of doc/specification.md (11 December 2026). A count of statuses, not a measurement.](fig/rs_compliance.svg)
 
 The core, its extensions, the bus, the test harness, the board clock and the board results are met, including the
 benchmarks on the board (REQ-PERF-1, REQ-PERF-2), the CI gate on benchmark cycles (REQ-PERF-4), the +0.5 ns timing
 margin in every board build (REQ-FPGA-5), the seeded-fault check of the directed tests (REQ-VER-4) and the entropy
 source's min-entropy measured on the board with the NIST SP 800-90B tool (REQ-SEC-5) and the first-order masked Decaps with
 masked Keccak and the masked re-encryption (REQ-SEC-6). No requirement
-is Not met. The open items fall into four groups:
+is Not met. The open items fall into three groups:
 
-- **Benchmarks.** ML-KEM Decaps meets its minimum and is short of its target (REQ-PERF-3).
 - **Bounded proofs.** The riscv-formal checks are bounded and use stand-ins for the multiplier and divider
   (REQ-ISA-4, REQ-VER-2). The real units are proved on their own (the core's 32-bit multiply for all operands, the
   divider unbounded); both caches are proved unbounded at their built sizes. The full-depth riscv-formal run (9 Dec
@@ -475,7 +475,6 @@ the cited document; nothing below is claimed as done.
 | ID | Status | Position | Next |
 |---|---|---|---|
 | REQ-ISA-4 | Partly met | riscv-formal: 115 of 115 checks pass to depth 12 to 28 in CI (3 Dec 2026), above the criterion's minimum of 12. Full depth (the `checks.cfg` depths, 9 Dec 2026, by hand on GitHub): 113 of 115 checks pass, `pc_fwd` did not finish at depth 30 in its 335-minute limit, and `liveness` failed at 40. The liveness horizon is now the pipeline's derived worst case, 31 cycles (owner's decision, 9 Dec 2026), and `liveness` passes at 41 (run 48372914415). The core's 32-bit multiply is proved for all operands and the four operations (9 Dec 2026); the divider is proved unbounded at unit level; with the stand-in core checks that is an argument, stated as one | Next: `pc_fwd` at depth 30, which did not finish with boolector (GitHub, then 14 hours locally), nor with yices or bitwuzla (GitHub, 5 h 35 min each; bitwuzla locally, 13 h 58 min; 10 to 11 Dec 2026): more time on a larger machine, or an owner decision; the owner's condition for Met is the 32-bit proof (done) and a committed PASS for every check at its `checks.cfg` depth |
-| REQ-PERF-3 | Partly met | ML-KEM-512 Decaps 597,809 cycles (RTL simulation, lockstep with Spike, 8 KB I-cache and call and return prediction, 10 Dec 2026, the Keccak permutation in scheduled assembly; 761,315 with it in C, 631,373 with the 2 KB I-cache): under the portable-C Cortex-M4 figure of 888,653, and 1.40 times the hand-optimised 428,167 | Next: Keccak is now 44% of Decaps and about 335,000 cycles are elsewhere (sampling, compression); a Keccak instruction needs the owner's decision |
 | REQ-FPGA-3 | Partly met | 0.287 W against the 2.0 W limit, a Vivado estimate | Next: a measurement of the board's power with a USB power meter on the board's supply, which the criterion now requires beside the estimate |
 | REQ-SW-4 | Pending | Linux (with an MMU) boots on the QEMU model only; no kernel without an MMU has been built for the core. The A extension it needs is built | Next: a nommu kernel configuration, firmware to start it, and the UART and timer drivers; the pass condition is a shell prompt on the RTL's UART |
 | REQ-SEC-2 | Partly met | The audio path passes in simulation (FIR 287.2 cycles per sample plain, 89.7 with Xbrvdsp). The microphone path ran on the board in the STFT demonstration | Next: the FIR audio path on the board |

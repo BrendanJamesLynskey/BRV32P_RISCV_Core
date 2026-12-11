@@ -2,7 +2,7 @@
 |---|---|---|---|---|---|---|
 | Message decode, unmasked | unmasked | 3992 (2011 / 1981) | 93 | 82.7 (FAIL) | 60.4 (FAIL) | 77.4 (FAIL) |
 | Message decode, masked, before the fix (no share separation) | masked | 2992 (1480 / 1512) | 2999 | 18.8 (FAIL) | 3.3 (pass) | 16.4 (FAIL) |
-| Message decode, masked, shares separated | masked | 2946 (1462 / 1484) | 2921 | 3.6 (pass) | 3.5 (pass) | 3.6 (pass) |
+| Message decode, masked, shares separated | masked | 2944 (1452 / 1492) | 2858 | 3.6 (pass) | 3.7 (pass) | 3.6 (pass) |
 | Message decode, broken mask | broken | 3992 (2011 / 1981) | 163 | 25.7 (FAIL) | 29.5 (FAIL) | 28.0 (FAIL) |
 | Decode, unmasked, bit-matched classes | unmasked | 3992 (2011 / 1981) | 93 | 85.4 (FAIL) | 60.5 (FAIL) | 82.7 (FAIL) |
 | Decode, masked, shares separated, bit-matched classes | masked | 2946 (1449 / 1497) | 3799 | 3.5 (pass) | 3.5 (pass) | 3.7 (pass) |
@@ -17,10 +17,10 @@
 | Null run: masked compare of shares, shares separated, identical inputs, random labels | masked | 1962 (962 / 1000) | 3527 | 3.7 (pass) | 3.2 (pass) | 3.3 (pass) |
 | Null run: five-write C-level compare, identical inputs, random labels | masked | 1960 (961 / 999) | 3866 | 4.0 (pass) | 3.7 (pass) | 3.7 (pass) |
 | AES-128 first round, Zkne, unmasked | unmasked | 5992 (2998 / 2994) | 55 | 160.7 (FAIL) | 67.4 (FAIL) | 127.1 (FAIL) |
-| Masked Keccak-f[1600], one round, shares separated | masked | 1930 (932 / 998) | 2739 | 3.4 (pass) | 3.7 (pass) | 3.6 (pass) |
-| Masked Keccak-f[1600], one round, broken mask (chi on recombined lanes) | brokenk | 1992 (960 / 1032) | 8937 | 61.1 (FAIL) | 57.9 (FAIL) | 56.8 (FAIL) |
-| Null run: masked Keccak round, identical inputs, random labels | masked | 1930 (958 / 972) | 2739 | 3.8 (pass) | 4.1 (pass) | 3.9 (pass) |
-| Re-encryption compare, interval check of two coefficients, shares separated | masked | 2992 (1453 / 1539) | 2962 | 3.4 (pass) | 3.5 (pass) | 3.5 (pass) |
-| Re-encryption compare, interval check, broken mask | broken | 1876 (1298 / 578) | 165 | 45.8 (FAIL) | 47.1 (FAIL) | 63.7 (FAIL) |
-| Re-encryption sampling, masked centred binomial (B2A) of one coefficient, shares separated | masked | 2992 (1453 / 1539) | 806 | 3.0 (pass) | 2.9 (pass) | 3.0 (pass) |
-| Re-encryption sampling, masked centred binomial, broken mask | broken | 2992 (1453 / 1539) | 123 | 8.0 (FAIL) | 7.7 (FAIL) | 7.8 (FAIL) |
+| Masked Keccak-f[1600], one round, shares separated | masked | 1898 (920 / 978) | 2726 | 4.4 (pass) | 3.6 (pass) | 4.0 (pass) |
+| Masked Keccak-f[1600], one round, broken mask (chi on recombined lanes) | brokenk | 1812 (868 / 944) | 8802 | 58.5 (FAIL) | 54.3 (FAIL) | 59.7 (FAIL) |
+| Null run: masked Keccak round, identical inputs, random labels | masked | 1898 (942 / 956) | 2726 | 3.6 (pass) | 3.8 (pass) | 3.9 (pass) |
+| Re-encryption compare, interval check of two coefficients, shares separated | masked | 2992 (1453 / 1539) | 2959 | 4.0 (pass) | 4.2 (pass) | 3.9 (pass) |
+| Re-encryption compare, interval check, broken mask | broken | 2060 (1431 / 629) | 162 | 52.7 (FAIL) | 56.7 (FAIL) | 64.2 (FAIL) |
+| Re-encryption sampling, masked centred binomial (B2A) of one coefficient, shares separated | masked | 2946 (1429 / 1517) | 809 | 3.1 (pass) | 3.0 (pass) | 3.0 (pass) |
+| Re-encryption sampling, masked centred binomial, broken mask | broken | 2992 (1453 / 1539) | 123 | 12.8 (FAIL) | 9.5 (FAIL) | 14.4 (FAIL) |

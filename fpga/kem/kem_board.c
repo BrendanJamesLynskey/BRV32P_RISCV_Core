@@ -64,8 +64,8 @@ void kem_decaps(uint8_t *key, const uint8_t *dk, const uint8_t *c);
 
 static inline uint32_t rd_cycle(void) { uint32_t v; __asm__ volatile ("csrr %0, mcycle" : "=r"(v)); return v; }
 
-static uint8_t  rx[32 + KEM_EK_BYTES];              /* the largest request: ENCAPS, m || ek */
-static uint8_t  ek[KEM_EK_BYTES], dk[KEM_DK_BYTES], out[KEM_CT_BYTES + 32], key[32];
+static uint8_t  rx[32 + KEM_EK_BYTES] __attribute__((aligned(4)));              /* the largest request: ENCAPS, m || ek */
+static uint8_t  ek[KEM_EK_BYTES] __attribute__((aligned(4))), dk[KEM_DK_BYTES] __attribute__((aligned(4))), out[KEM_CT_BYTES + 32] __attribute__((aligned(4))), key[32];
 static uint32_t cyc[3];
 static int      have_key;
 

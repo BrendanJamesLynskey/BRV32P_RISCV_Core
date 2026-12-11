@@ -76,6 +76,8 @@ The B-only build gives the same cycles on the new RTL as on the old (CoreMark 36
 | ML-KEM-512 Decaps, reference arithmetic; Xbrvdsp kernels (64-bit Keccak) | 1,428,290; 1,139,644 cycles | 1,427,724; 1,138,177 | -0.04%; -0.1% |
 | ML-KEM-512 Decaps, the fastest build (Xbrvdsp kernels, bit-interleaved Keccak with Zbkb) | 758,377 | 756,175 | -0.3% |
 
+*Later (10 Dec 2026):* the ML-KEM rows are the measurement of that day's code. With the word-wise sampling and encoding of `doc/lattice_crypto.md`, step 8, the fastest build takes 425,819 cycles with B and 425,724 with B, Zcb and Zicond (425,600 without any of them), RTL simulation, 8 KB I-cache: the three are within 0.06%.
+
 The CoreMark validation builds match Spike instruction by instruction with Zcb and Zicond enabled on both sides (30,509,589 instructions at `-O2`, 27,111,974 at `-O3 -funroll-loops`); the kernel suite and the three ML-KEM builds match Spike (3,941,522, 3,215,503 and 2,097,564 instructions, whole programs)
 and give the model's bytes; all 19 Embench benchmarks pass their own checks.
 
