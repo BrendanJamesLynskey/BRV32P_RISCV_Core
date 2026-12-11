@@ -1,0 +1,14 @@
+# tests/formal/pcfwd_mutants.sh, 2026-12-11 10:25:05 UTC start, commit 155475e + working tree, shared i7-3770 (heavy slot 2, MemoryMax=12G), yices for the proof, boolector for the bounded check
+F1 (a taken branch or jump that was mispredicted fetches 4 bytes past its target): caught; proof: UNKNOWN at wrapper.uut.pf_mem_if (induction) (84 s); riscv-formal bmc, check at step 14: FAIL (143 s)
+F2 (a redirect does not flush ID (the wrong-path instruction there goes on)): caught; proof: UNKNOWN at wrapper.uut.pf_fw (induction) (48 s); riscv-formal bmc, check at step 14: FAIL (40 s)
+F3 (MRET returns 4 bytes past mepc): caught; proof: UNKNOWN at wrapper.uut.pf_mem_if (induction) (66 s); riscv-formal bmc, check at step 14: FAIL (333 s)
+F4 (a trap fetches its handler 4 bytes past mtvec): caught; proof: UNKNOWN at wrapper.uut.pf_old_if (induction) (63 s); riscv-formal bmc, check at step 20: FAIL (52 s)
+F5 (a redirect does not flush EX (the wrong-path instruction in ID moves on into EX)): caught; proof: UNKNOWN at wrapper.uut.pf_fw (induction) (54 s); riscv-formal bmc, check at step 14: FAIL (42 s)
+rc=0
+# 2026-12-11 10:40:31 UTC end
+
+# Earlier runs of this script on 11 Dec 2026 (same faults F1-F3; their fourth fault, replaced above):
+# run 1 (09:35 to 10:00 UTC), fourth fault: the mispredict term for a taken prediction on an instruction that is not a branch or jump removed (BTB alias); the bounded check was then reported, not required:
+F4 (a taken prediction for an instruction that is not a branch or jump (a BTB alias) is never corrected): caught; proof: UNKNOWN at wrapper.uut.pf_mem_id (induction) (58 s); riscv-formal bmc depth 14: PASS (666 s)
+# run 2 (10:00 to 10:24 UTC), fourth fault: a trap fetches its handler 4 bytes past mtvec, bounded check at step 14 (too early for a trap's two records; now checked at step 20):
+F4 (a trap fetches its handler 4 bytes past mtvec): MISSED; proof: UNKNOWN at wrapper.uut.pf_old_if (induction) (66 s); riscv-formal bmc depth 14: PASS (610 s)

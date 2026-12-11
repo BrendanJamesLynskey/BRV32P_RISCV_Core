@@ -1174,6 +1174,12 @@ module brv32p_core #(
   `include "brv32p_rvfi.vh"
 `endif
 
+  // Formal only (tests/formal/run_subset.sh METHOD=lemmas): helper invariants for the unbounded pc_fwd proof.
+  // Never defined in a build.
+`ifdef BRV32P_PCFWD_PROPS
+`include "pcfwd_props.vh"
+`endif
+
   // Formal only (tests/formal/sva/mul_core.sby): the 32-bit multiply against the
   // RISC-V definitions, one operation per task. Never defined in a build.
 `ifdef BRV32P_MUL_PROPS

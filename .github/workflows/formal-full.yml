@@ -5,6 +5,11 @@
 #   Actions -> "Formal, full depth" -> Run workflow   (or: gh workflow run formal-full.yml --ref main)
 #   One or more shards only: the input "only", shard names separated by commas
 #   (gh workflow run formal-full.yml --ref main -f only=liveness); the other shards skip their steps.
+#   Per shard, a proof method other than riscv-formal's bounded check (brief 12): "method_overrides", e.g. pc_fwd=lemmas
+#   (riscv-formal's own pc_fwd harness proved unbounded by k-induction with the proved helper invariants of
+#   tests/formal/brv32p/pcfwd_props.vh; doc/verification/01-formal.md section 5b), pc_fwd=prove or pc_fwd=pdr (the unchanged
+#   harness with smtbmc k-induction or abc pdr); "timeout_overrides" sets a shard's time limit (e.g. pc_fwd=10800).
+#   The summary's depth column then reads "unbounded (...)" for that check.
 # Never on push or pull request.
 #
 # Shards (balanced from brief 06's timings: insn_add_ch0 took 599 s at depth 20 on a 4-core i7-3770, peak 2.7 GB;
@@ -36,6 +41,14 @@ on:
         default: boolector
       solver_overrides:
         description: 'Per-shard solver, comma-separated shard=solver (e.g. pc_fwd=yices,liveness=boolector); the others use "solver"'
+        required: false
+        default: ''
+      method_overrides:
+        description: 'Per-shard proof method, comma-separated shard=method (bmc, prove, pdr; e.g. pc_fwd=pdr); the others use bmc'
+        required: false
+        default: ''
+      timeout_overrides:
+        description: 'Per-shard time limit in seconds, comma-separated shard=seconds (e.g. pc_fwd=10800); the others keep the matrix limit'
         required: false
         default: ''
 
@@ -97,6 +110,16 @@ jobs:
           done
           export SOLVER
           echo "solver for this shard: $SOLVER"
+          # the proof method (run_subset.sh METHOD) and time limit: this shard's entries in the overrides, if any
+          METHOD=bmc; TMO=${{ matrix.timeout }}
+          for o in $(echo '${{ inputs.method_overrides }}' | tr ',' ' '); do
+            [ "${o%%=*}" = '${{ matrix.shard }}' ] && METHOD=${o#*=}
+          done
+          for o in $(echo '${{ inputs.timeout_overrides }}' | tr ',' ' '); do
+            [ "${o%%=*}" = '${{ matrix.shard }}' ] && TMO=${o#*=}
+          done
+          export METHOD
+          echo "method for this shard: $METHOD; time limit: $TMO s"
           if [ "$1" = sva ]; then   # SVA proofs (the caches' flat-memory proofs at the built sizes): one row per sby task
             n=$2; shift 2   # any further words: the sby tasks to run (default: all of the file's tasks)
             SBY_TASKS="$*" SBY_J=${{ matrix.jobs }} TIMEOUT=${{ matrix.timeout }} OUT=$PWD/build/formal/sva tests/formal/run_sva.sh "$n" || true
@@ -118,11 +141,15 @@ jobs:
           fi
           echo "checks in this shard:" $names
           nproc; free -g
-          JOBS=${{ matrix.jobs }} TIMEOUT=${{ matrix.timeout }} tests/formal/run_subset.sh $names || true
+          JOBS=${{ matrix.jobs }} TIMEOUT=$TMO tests/formal/run_subset.sh $names || true
           # proof of which solver ran: the engine line of each generated sby file and the one the log reports
-          grep -H '^smtbmc\|^abc\|^btor' build/formal/riscv-formal-run/cores/brv32p/checks/*.sby | head -3 || true
+          grep -H '^mode\|^smtbmc\|^abc\|^btor' build/formal/riscv-formal-run/cores/brv32p/checks/*.sby | head -4 || true
           grep -h 'engine_0\]: .*smtbmc\|engine_0: smtbmc' build/formal/riscv-formal-run/cores/brv32p/checks/*/logfile.txt | head -3 || true
           cp build/formal/riscv-formal-run/cores/brv32p/results_detail.tsv shard-out/${{ matrix.shard }}.tsv
+          # every check's sby log (a TIMEOUT otherwise leaves no trace of how far it got)
+          for d in build/formal/riscv-formal-run/cores/brv32p/checks/*/; do
+            [ -f "$d"logfile.txt ] && { mkdir -p shard-out/logs; cp "$d"logfile.txt "shard-out/logs/$(basename "$d").txt"; }
+          done
           # counterexample traces of any failed check
           for d in build/formal/riscv-formal-run/cores/brv32p/checks/*/; do
             n=$(basename "$d")
