@@ -199,6 +199,64 @@ proofs defeated both on their own (their arrays: `abc pdr` on the I-cache had no
 D-cache BMC slowed to minutes per step), so since 8 Dec 2026 they carry hand-written lemmas, and k-induction with
 them proves both caches unbounded (section 6).
 
+### 5b. `pc_fwd` proved unbounded (11 Dec 2026)
+
+`pc_fwd` at its `checks.cfg` depth of 30 did not finish as a bounded check with three solvers (section 7: boolector,
+yices and bitwuzla, 5 h 35 min on GitHub and 14 h locally, each stuck in the single query of the assertion at step
+30). On the owner's decision of 11 Dec 2026 an unbounded method was tried instead, with the depth and the criterion
+unchanged: a method counts only if what it proves implies the `pc_fwd` check at depth 30.
+
+**The unchanged harness with unbounded engines first** (`run_subset.sh` `METHOD=pdr` and `METHOD=prove`, which change
+only the generated `.sby` file's mode and engine lines; `formal-full.yml` input `method_overrides`), on GitHub with a
+3-hour cap each (section 7). Why plain k-induction cannot help here: riscv-formal's testbench counts cycles and the checker asserts only
+at cycle 30, so an induction step longer than 30 cycles is trivially true (no path without a reset can end at cycle 30
+after more than 30 steps) and a shorter one starts from an arbitrary core state, where nothing stops a wrong pc. Either
+way `prove` mode is left with its base case, which is the same step-30 query as the bounded check.
+
+**What closed it** (`METHOD=lemmas`): the same riscv-formal harness, `mode prove`, smtbmc k-induction with Yices at
+induction length 4, plus helper invariants that are themselves asserted and proved with it. Nothing is assumed beyond
+the harness's own assumptions. The invariants (`tests/formal/brv32p/pcfwd_props.vh`, included at the end of
+`brv32p_core.v` under `BRV32P_PCFWD_PROPS`, never defined in a build) follow the chain of pcs through the pipeline:
+
+| Group | Lemmas | What they say |
+|---|---|---|
+| P | `pf_p` | the `pc_fwd` property on every pair of consecutive records, every cycle: a record not after an interrupt starts at the next pc the record before announced (a ghost register keeps that value) |
+| oldest | `pf_old_mem`, `pf_old_ex`, `pf_old_id`, `pf_old_if` | the oldest instruction in flight (MEM, else EX, else ID, else the fetch pc) starts at that announced pc, unless an interrupt was taken since |
+| resolved | `pf_mem_ex`, `pf_mem_id`, `pf_mem_if` | the next valid instruction behind the one in MEM starts at MEM's resolved next pc |
+| predicted | `pf_ex_id`, `pf_ex_if`, `pf_id_if` | behind an instruction in EX or ID, the next starts at its predicted next pc (a wrong prediction is found in EX and flushes the rest in the same cycle) |
+| bubbles | `pf_fw`, `pf_id0`, `pf_ex0`, `pf_busy` | the cycle after a redirect holds only bubbles; a bubble in ID is a NOP with no prediction, one in EX has no MRET, jump, branch or prediction; the divider is busy only for a multiply/divide in EX |
+| decode | `pf_dc_id`, `pf_dc_ex`, `pf_jalr` | the stored encoding of ID and EX decodes again (a second compressed decoder and decoder in the proof) to that stage's expanded instruction, control bits and immediate; a JALR adds rs1 and the immediate |
+| target checks | `pf_pcimm`, `pf_jd0`, `pf_jd1` | the target comparisons prepared in ID (`doc/fmax_study.md`) match the EX registers they were made from |
+| alignment | `pf_inc`, `pf_al`, `pf_al_mem`, `pf_al_pid`, `pf_al_pex`, `pf_al_imm`, `pf_al_upd`, BTB (`pcfwd_bp_props.vh` in `branch_predictor.v`) | lengths are 2 or 4; pcs, `mepc`, `mtvec`, the loop start, predicted targets, branch immediates and every BTB target are 16-bit aligned |
+
+One lemma sits in the checker: once it holds the next pc of record `insn_order - 1` and record `insn_order` has not
+gone by, that value equals the core's ghost (`pf_link`, `tests/formal/brv32p/pcfwd_check_lemma.vh`). `run_subset.sh`
+appends it before the last `endmodule` of a copy of riscv-formal's `rvfi_pc_fwd_check.sv`, so the checker's own text,
+its assertion and its two assumptions are unchanged; Yosys `connect` joins its two wires to the core's ghost after
+flattening.
+
+**Why the proof implies the check at depth 30.** (1) The model is riscv-formal's own: its testbench, the wrapper,
+the core and the `pc_fwd` checker, with the same assumptions (the testbench's reset in the first cycle, the wrapper's
+two load-extension assumptions, the checker's two at the check cycle; the instruction-memory model is the same
+`BRV32P_IMEM_MODEL` with the registered read). The added logic only observes: ghost registers, decoders fed from
+stored encodings, wires; it drives nothing in the core, and it feeds only assertions. (2) `sby` `prove` passes when the
+base case holds from reset for the induction length and the induction step holds from any state that satisfies every
+assertion for that many cycles; together they show every assertion holds in every state reachable from reset, with no
+bound. (3) The checker's own assertion is one of them, and the state at cycle 30 of any trace from reset is reachable,
+so the assertion holds at step 30 for every input sequence, which is exactly what the bounded check at depth 30 asks.
+The cycle counter needs no lemma: the checker's assertion follows from `pf_link` and `P` in any state, whatever the
+counter holds. One detail of `sby` matters here: smtbmc's induction step never includes the initial (reset) state, so
+the base case must reach past the reset cycle. At induction length 4 the base case checks steps 0 to 3 and the
+induction step succeeds with one antecedent step, so every step from 2 on is covered by induction and steps 0 to 3 by
+the base case. A run at length 1 also reports PASS, but its base case is step 0 alone and step 1 (the first state after
+reset) is covered by neither, so length 4 is the result claimed.
+
+**Controls** (each must fail, and does: `tests/formal/logs/pcfwd_unbounded_2026-12-11.txt`): the checker's wires
+joined to a wrong signal (the fetch pc) or left unjoined: `pf_link` fails the induction step; the checker without
+`pf_link`: its own assertion (`rvfi_pc_fwd_check.sv` line 41) fails the induction step. **Seeded faults**
+(`tests/formal/pcfwd_mutants.sh`, `tests/formal/logs/pcfwd_mutants.txt`): five wrong next pcs, each must stop the
+proof passing and fail riscv-formal's own bounded `pc_fwd` check (section 7).
+
 ## 6. SVA-style proofs on the bus and the caches
 
 Native Yosys reads only immediate asserts, so the properties are written as `always @(posedge clk) if (...) assert (...)`
@@ -408,6 +466,38 @@ in 14 shards on GitHub's 4-core runners with the pinned oss-cad-suite: eight sha
 four at a time, and one shard each for the six other checks. The joined table is
 `tests/formal/logs/formal_full_2026-12-09.md`. Result: **113 of the 115 checks pass at those depths; `liveness` fails (below), and `pc_fwd` did not finish within its 335-minute cap (one check cannot be split further, so it is recorded as not finished at depth 30; a local run on 10 Dec 2026, one solver (boolector) on the shared i7-3770 under a 12 GB cap, did not finish either: 13 h 58 min until its 50,300 s cap, all of it in the single query of the assertion at step 30 (steps 0 to 29 are skipped by riscv-formal's `skip`), peak memory 4.4 GB; log `tests/formal/logs/pc_fwd_d30_local_2026-12-10.txt`; it did not finish with two more solvers either: yices and bitwuzla on GitHub (runs 48526815268 and 48526828157, 10 Dec 2026; each stopped at its shard's 20,100 s cap, 5 h 35 min, TIMEOUT; the logs show `engine_0: smtbmc yices` and `smtbmc bitwuzla`) and bitwuzla locally (13 h 58 min until its 50,300 s cap, 11 Dec 2026, all of it again in the single step-30 query; memory not recorded); log `tests/formal/logs/pc_fwd_d30_local_bitwuzla_2026-12-11.txt`, GitHub shard results in the two runs' artifacts). `reg` passed in 2 h 55 min, `causal` in 21 min, `pc_bwd` and `unique` in under a minute; the 109 instruction checks took 20.4 solver-hours together**. Instruction checks took 4 to 40 minutes each
 (`insn_jal` the longest, 2,389 s).
+
+**`pc_fwd` unbounded (11 Dec 2026, section 5b; RTL formal proof, shared i7-3770, one run at a time;
+`tests/formal/logs/pcfwd_unbounded_2026-12-11.txt`).** riscv-formal's own `pc_fwd` harness with the proved helper
+invariants, `run_subset.sh` `METHOD=lemmas`:
+
+| Engine | Induction length | Result | Time (sby wall clock) | Peak memory |
+|---|---|---|---|---|
+| smtbmc Yices (the result claimed; in `ci-formal.yml`) | 4 | pass, base case steps 0 to 3, induction step at length 1 | 19 s | 271 MiB |
+| smtbmc boolector | 4 | pass | 15 s | 270 MiB |
+| smtbmc Yices | 1, 2, 3 | pass (length 1 alone leaves step 1 uncovered, section 5b) | 17 s each | 268 to 272 MiB |
+| cover of two consecutive records compared by `P` (non-vacuity) | depth 20 | reached at step 7 | 160 s | |
+
+The unchanged harness with unbounded engines (GitHub, 11 Dec 2026, 3-hour cap each): `abc pdr` run 48752825115,
+smtbmc `prove` with boolector run 48752836269 and with Yices run 48752849670.
+
+Controls, each failing the induction step as it must: the checker's wires joined to the fetch pc (`pf_link`), left
+unjoined (`pf_link`), and the checker without `pf_link` (its own assertion, line 41). The assumptions in the proof's
+model are the same five as in the bounded check's (compared in the solver input). Seeded faults
+(`tests/formal/pcfwd_mutants.sh`, 11 Dec 2026), each caught by both runs:
+
+| Fault | Unbounded proof | riscv-formal bounded `pc_fwd` |
+|---|---|---|
+| F1: a mispredicted taken branch or jump fetches 4 bytes past its target | induction step fails (`pf_mem_if`), 84 s | FAIL at step 14, 143 s |
+| F2: a redirect does not flush ID | induction step fails (`pf_fw`), 48 s | FAIL at step 14, 40 s |
+| F3: MRET returns 4 bytes past `mepc` | induction step fails (`pf_mem_if`), 66 s | FAIL at step 14, 333 s |
+| F4: a trap fetches its handler 4 bytes past `mtvec` | induction step fails (`pf_old_if`), 63 s | FAIL at step 20, 52 s (step 14 is too early: the checker ignores records before step 10, and a trap's two records are further apart; passes at 14 in 610 s) |
+| F5: a redirect does not flush EX | induction step fails (`pf_fw`), 54 s | FAIL at step 14, 42 s |
+
+A first choice of fourth fault, a taken prediction for an instruction that is not a branch or jump never corrected
+(a BTB alias), also failed the induction step but passed the bounded check at 14 (666 s): with the harness's fixed
+instruction memory a BTB hit always finds the instruction that trained it, so that fault may not be reachable here; it
+was replaced, not counted.
 
 **The `liveness` failure at 40, and the horizon now** (trace in `tests/formal/logs/formal_full_traces/liveness_ch0/`).
 The check picked an instruction that retires at step 10 and asserted that the next one retires by step 40. The trace

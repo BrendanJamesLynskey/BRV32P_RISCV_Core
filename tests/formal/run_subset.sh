@@ -17,6 +17,9 @@
 #   smtbmc $SOLVER); prove (mode prove: smtbmc k-induction with $SOLVER, the same depth as the induction length);
 #   pdr (mode prove, engine abc pdr; the skip option is dropped, PDR has no depth; x constants become free inputs,
 #   setundef -anyseq, as AIGER needs). The harness is not changed.
+#   lemmas (pc_fwd checks only): mode prove, smtbmc k-induction with $SOLVER at length PCFWD_K (default 4), with the
+#   proved helper invariants of tests/formal/brv32p/pcfwd_props.vh in the core and one proved assertion added at the
+#   end of the riscv-formal checker (pcfwd_check_lemma.vh; the checker's own text, assertion and assumptions unchanged).
 # Tools: yosys, sby and boolector (oss-cad-suite), python3.
 # Which source fronts the core: native Yosys read_verilog -sv (no slang, no sv2v);
 # the core is plain Verilog-2001 plus `include.
@@ -80,6 +83,19 @@ case "${METHOD:-bmc}" in   # unbounded engines on the unchanged harness (only th
   # free input in every cycle, which only adds behaviours, so a PDR proof still covers the riscv-formal model
   pdr) sed -i -e 's/^mode bmc$/mode prove/' -e '/^skip [0-9]*$/d' -e 's/^smtbmc .*$/abc pdr/' \
          -e 's/^chformal -early$/chformal -early\nmemory_map -formal\ntechmap\nopt -fast\nsetundef -anyseq/' "$cfg"/*.sby ;;
+  lemmas)
+    for f in "$cfg"/pc_fwd_*.sby; do
+      [ -e "$f" ] || continue
+      # the checker with the link lemma inserted before its last endmodule; the upstream text is otherwise identical
+      mkdir -p "$PWD/$cfg/pcfwd_lemma"; lem=$PWD/$cfg/pcfwd_lemma/rvfi_pc_fwd_check.sv   # same name: pc_fwd_ch0.sv includes it
+      awk -v inc="$REPO/tests/formal/brv32p/pcfwd_check_lemma.vh" '{ l[NR] = $0 } /^endmodule/ { last = NR }
+        END { for (i = 1; i <= NR; i++) { if (i == last) while ((getline x < inc) > 0) print x; print l[i] } }' \
+        "$RF/checks/rvfi_pc_fwd_check.sv" > "$lem"
+      sed -i -e 's/^mode bmc$/mode prove/' -e "s/^depth [0-9]*$/depth ${PCFWD_K:-4}/" -e '/^skip [0-9]*$/d' \
+        -e "s|^\(verilog_defaults -add .*\)$|\1 -I$REPO/tests/formal/brv32p -DBRV32P_PCFWD_PROPS|" \
+        -e "s|^.*/checks/rvfi_pc_fwd_check.sv$|$lem|" \
+        -e 's/^chformal -early$/chformal -early\nconnect -set checker_inst.pf_core_g_npc wrapper.uut.pf_g_npc\nconnect -set checker_inst.pf_core_g_v wrapper.uut.pf_g_v/' "$f"
+    done ;;
   *) echo "unknown METHOD ${METHOD}"; exit 2 ;;
 esac
 case "$mode" in
@@ -96,7 +112,13 @@ done > results.txt
 # check was stopped by TIMEOUT), and sby's last summary line (the failed assertion and step, if any)
 for n in $names; do
   l=$cfg/$n/logfile.txt
-  printf '%s\t%s\t%s\t%s\t%s\n' "$n" "$(sed -n 's/^depth *//p' "$cfg/$n.sby" | head -1)" \
+  dep=$(sed -n 's/^depth *//p' "$cfg/$n.sby" | head -1)
+  # an unbounded method (METHOD prove, pdr, lemmas): the depth column says so, with the engine and the induction length
+  if grep -q '^mode prove$' "$cfg/$n.sby"; then
+    eng=$(sed -n '/^\[engines\]/{n;p}' "$cfg/$n.sby")
+    case "$eng" in abc*) dep="unbounded ($eng)" ;; *) dep="unbounded ($eng k-induction, length $dep$(grep -q PCFWD_PROPS "$cfg/$n.sby" && echo ', proved helper invariants'))" ;; esac
+  fi
+  printf '%s\t%s\t%s\t%s\t%s\n' "$n" "$dep" \
     "$(tail -1 "$l" 2>/dev/null | sed -n 's/.*DONE (\([A-Z]*\).*/\1/p' | grep . || echo TIMEOUT)" \
     "$(sed -n 's/.*Elapsed clock time.*(\([0-9]*\))$/\1/p' "$l" 2>/dev/null | tail -1)" \
     "$(grep -E 'summary: +(engine_0 \(|failed assertion|counterexample|reached)' "$l" 2>/dev/null | tail -1 | sed 's/.*summary: *//')"

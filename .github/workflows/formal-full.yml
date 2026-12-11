@@ -5,6 +5,11 @@
 #   Actions -> "Formal, full depth" -> Run workflow   (or: gh workflow run formal-full.yml --ref main)
 #   One or more shards only: the input "only", shard names separated by commas
 #   (gh workflow run formal-full.yml --ref main -f only=liveness); the other shards skip their steps.
+#   Per shard, a proof method other than riscv-formal's bounded check (brief 12): "method_overrides", e.g. pc_fwd=lemmas
+#   (riscv-formal's own pc_fwd harness proved unbounded by k-induction with the proved helper invariants of
+#   tests/formal/brv32p/pcfwd_props.vh; doc/verification/01-formal.md section 5b), pc_fwd=prove or pc_fwd=pdr (the unchanged
+#   harness with smtbmc k-induction or abc pdr); "timeout_overrides" sets a shard's time limit (e.g. pc_fwd=10800).
+#   The summary's depth column then reads "unbounded (...)" for that check.
 # Never on push or pull request.
 #
 # Shards (balanced from brief 06's timings: insn_add_ch0 took 599 s at depth 20 on a 4-core i7-3770, peak 2.7 GB;

@@ -331,4 +331,10 @@ module branch_predictor #(
     end
   endgenerate
 
+  // Formal only (tests/formal/run_subset.sh METHOD=lemmas): every BTB target is a 16-bit aligned pc (pc_fwd proof).
+  // Never defined in a build.
+`ifdef BRV32P_PCFWD_PROPS
+`include "pcfwd_bp_props.vh"
+`endif
+
 endmodule
