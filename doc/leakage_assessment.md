@@ -319,7 +319,7 @@ model, sigma 5, threshold 4.5 confirmed in both halves; simulated; glitches not 
 | Refresh of z's shares with the random-word feed, shares separated | 1992 (1004 / 988) | 923 | 3.2 (pass) | 3.2 (pass) | 3.2 (pass) |
 | Refresh of z, broken mask (z recombined) | 1992 (1004 / 988) | 483 | 27.9 (FAIL) | 23.0 (FAIL) | 28.6 (FAIL) |
 
-Without noise (sigma 0) the separated windows stay under 4.5 in the HD model (absorb 4.3, squeeze 2.7, key choice 2.7, z
+The absorb's 4.4 is the nearest to the threshold, so it was run with a second seed (52, N 4,000, 2,194 kept): 3.2 in all three models, no point over 4.5. Without noise (sigma 0) the separated windows stay under 4.5 in the HD model (absorb 4.3, squeeze 2.7, key choice 2.7, z
 refresh 2.3), and the broken builds fail by more (71.5, 90.3, 46.0, 29.7).
 
 **The absorb window's length varies.** At N 2,000 about 45% of the absorb traces had a window 13 cycles shorter or longer than
