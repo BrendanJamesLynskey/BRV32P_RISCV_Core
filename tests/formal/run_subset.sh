@@ -13,6 +13,10 @@
 #   instruction specs use the real arithmetic (for the insn_mul* and insn_div* checks; the divider then takes 33 cycles).
 # SOLVER: the smtbmc solver on every sby engine line (boolector (default), yices, bitwuzla): written into the
 #   generated checks.cfg as genchecks' "solver" option, so each check's .sby has "smtbmc <solver>" and its log shows it.
+# METHOD: how each generated check is proved (brief 12): bmc (default: riscv-formal's own bounded check, mode bmc,
+#   smtbmc $SOLVER); prove (mode prove: smtbmc k-induction with $SOLVER, the same depth as the induction length);
+#   pdr (mode prove, engine abc pdr; the skip option is dropped, PDR has no depth; x constants become free inputs,
+#   setundef -anyseq, as AIGER needs). The harness is not changed.
 # Tools: yosys, sby and boolector (oss-cad-suite), python3.
 # Which source fronts the core: native Yosys read_verilog -sv (no slang, no sv2v);
 # the core is plain Verilog-2001 plus `include.
@@ -68,6 +72,16 @@ open(p, "w").write(s)
 PY
 fi
 python3 "$RF/checks/genchecks.py" "$cfg" > genchecks.log 2>&1 || { cat genchecks.log; exit 2; }
+case "${METHOD:-bmc}" in   # unbounded engines on the unchanged harness (only the [options]/[engines] lines change)
+  bmc) ;;
+  prove) sed -i 's/^mode bmc$/mode prove/' "$cfg"/*.sby ;;
+  # the AIGER model refuses x constants (smtbmc reads them as free values): the memories and cells are mapped
+  # first (memory_map -formal, techmap: these make x bits of their own), then setundef -anyseq makes every x bit a
+  # free input in every cycle, which only adds behaviours, so a PDR proof still covers the riscv-formal model
+  pdr) sed -i -e 's/^mode bmc$/mode prove/' -e '/^skip [0-9]*$/d' -e 's/^smtbmc .*$/abc pdr/' \
+         -e 's/^chformal -early$/chformal -early\nmemory_map -formal\ntechmap\nopt -fast\nsetundef -anyseq/' "$cfg"/*.sby ;;
+  *) echo "unknown METHOD ${METHOD}"; exit 2 ;;
+esac
 case "$mode" in
   fast|deep) names=$(ls "$cfg" | grep '\.sby$' | sed 's/\.sby$//') ;;
   list) ls "$cfg" | grep '\.sby$' | sed 's/\.sby$//'; exit 0 ;;   # the check names at these depths, one per line
