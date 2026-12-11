@@ -1,0 +1,291 @@
+SBY  9:19:09 [checks/pc_fwd_ch0] Removing directory '/home/runner/work/BRV32P_RISCV_Core/BRV32P_RISCV_Core/build/formal/riscv-formal-run/cores/brv32p/checks/pc_fwd_ch0'.
+SBY  9:19:09 [checks/pc_fwd_ch0] Writing '/home/runner/work/BRV32P_RISCV_Core/BRV32P_RISCV_Core/build/formal/riscv-formal-run/cores/brv32p/checks/pc_fwd_ch0/src/defines.sv'.
+SBY  9:19:09 [checks/pc_fwd_ch0] Writing '/home/runner/work/BRV32P_RISCV_Core/BRV32P_RISCV_Core/build/formal/riscv-formal-run/cores/brv32p/checks/pc_fwd_ch0/src/pc_fwd_ch0.sv'.
+SBY  9:19:09 [checks/pc_fwd_ch0] Copy '/home/runner/work/BRV32P_RISCV_Core/BRV32P_RISCV_Core/build/formal/riscv-formal-run/cores/brv32p/../../checks/rvfi_macros.vh' to '/home/runner/work/BRV32P_RISCV_Core/BRV32P_RISCV_Core/build/formal/riscv-formal-run/cores/brv32p/checks/pc_fwd_ch0/src/rvfi_macros.vh'.
+SBY  9:19:09 [checks/pc_fwd_ch0] Copy '/home/runner/work/BRV32P_RISCV_Core/BRV32P_RISCV_Core/build/formal/riscv-formal-run/cores/brv32p/../../checks/rvfi_channel.sv' to '/home/runner/work/BRV32P_RISCV_Core/BRV32P_RISCV_Core/build/formal/riscv-formal-run/cores/brv32p/checks/pc_fwd_ch0/src/rvfi_channel.sv'.
+SBY  9:19:09 [checks/pc_fwd_ch0] Copy '/home/runner/work/BRV32P_RISCV_Core/BRV32P_RISCV_Core/build/formal/riscv-formal-run/cores/brv32p/../../checks/rvfi_testbench.sv' to '/home/runner/work/BRV32P_RISCV_Core/BRV32P_RISCV_Core/build/formal/riscv-formal-run/cores/brv32p/checks/pc_fwd_ch0/src/rvfi_testbench.sv'.
+SBY  9:19:09 [checks/pc_fwd_ch0] Copy '/home/runner/work/BRV32P_RISCV_Core/BRV32P_RISCV_Core/build/formal/riscv-formal-run/cores/brv32p/../../checks/rvfi_pc_fwd_check.sv' to '/home/runner/work/BRV32P_RISCV_Core/BRV32P_RISCV_Core/build/formal/riscv-formal-run/cores/brv32p/checks/pc_fwd_ch0/src/rvfi_pc_fwd_check.sv'.
+SBY  9:19:09 [checks/pc_fwd_ch0] engine_0: abc pdr
+SBY  9:19:09 [checks/pc_fwd_ch0] base: starting process "cd checks/pc_fwd_ch0/src; yosys -ql ../model/design.log ../model/design.ys"
+SBY  9:19:10 [checks/pc_fwd_ch0] base: Warning: Drivers conflicting with a constant 1'0 driver:
+SBY  9:19:10 [checks/pc_fwd_ch0] base: port Q[1] of cell $procdff$26922 ($dff)
+SBY  9:19:10 [checks/pc_fwd_ch0] base: port Q[2] of cell $procdff$26922 ($dff)
+SBY  9:19:10 [checks/pc_fwd_ch0] base: port Q[3] of cell $procdff$26922 ($dff)
+SBY  9:19:10 [checks/pc_fwd_ch0] base: port Q[5] of cell $procdff$26922 ($dff)
+SBY  9:19:10 [checks/pc_fwd_ch0] base: port Q[6] of cell $procdff$26922 ($dff)
+SBY  9:19:10 [checks/pc_fwd_ch0] base: port Q[7] of cell $procdff$26922 ($dff)
+SBY  9:19:10 [checks/pc_fwd_ch0] base: port Q[8] of cell $procdff$26922 ($dff)
+SBY  9:19:10 [checks/pc_fwd_ch0] base: port Q[9] of cell $procdff$26922 ($dff)
+SBY  9:19:10 [checks/pc_fwd_ch0] base: port Q[10] of cell $procdff$26922 ($dff)
+SBY  9:19:10 [checks/pc_fwd_ch0] base: port Q[11] of cell $procdff$26922 ($dff)
+SBY  9:19:10 [checks/pc_fwd_ch0] base: port Q[12] of cell $procdff$26922 ($dff)
+SBY  9:19:10 [checks/pc_fwd_ch0] base: port Q[13] of cell $procdff$26922 ($dff)
+SBY  9:19:10 [checks/pc_fwd_ch0] base: port Q[14] of cell $procdff$26922 ($dff)
+SBY  9:19:10 [checks/pc_fwd_ch0] base: port Q[15] of cell $procdff$26922 ($dff)
+SBY  9:19:10 [checks/pc_fwd_ch0] base: port Q[16] of cell $procdff$26922 ($dff)
+SBY  9:19:10 [checks/pc_fwd_ch0] base: port Q[17] of cell $procdff$26922 ($dff)
+SBY  9:19:10 [checks/pc_fwd_ch0] base: port Q[18] of cell $procdff$26922 ($dff)
+SBY  9:19:10 [checks/pc_fwd_ch0] base: port Q[19] of cell $procdff$26922 ($dff)
+SBY  9:19:10 [checks/pc_fwd_ch0] base: port Q[20] of cell $procdff$26922 ($dff)
+SBY  9:19:10 [checks/pc_fwd_ch0] base: port Q[21] of cell $procdff$26922 ($dff)
+SBY  9:19:10 [checks/pc_fwd_ch0] base: port Q[22] of cell $procdff$26922 ($dff)
+SBY  9:19:10 [checks/pc_fwd_ch0] base: port Q[23] of cell $procdff$26922 ($dff)
+SBY  9:19:10 [checks/pc_fwd_ch0] base: port Q[24] of cell $procdff$26922 ($dff)
+SBY  9:19:10 [checks/pc_fwd_ch0] base: port Q[25] of cell $procdff$26922 ($dff)
+SBY  9:19:10 [checks/pc_fwd_ch0] base: port Q[26] of cell $procdff$26922 ($dff)
+SBY  9:19:10 [checks/pc_fwd_ch0] base: port Q[27] of cell $procdff$26922 ($dff)
+SBY  9:19:10 [checks/pc_fwd_ch0] base: port Q[28] of cell $procdff$26922 ($dff)
+SBY  9:19:10 [checks/pc_fwd_ch0] base: port Q[29] of cell $procdff$26922 ($dff)
+SBY  9:19:10 [checks/pc_fwd_ch0] base: port Q[30] of cell $procdff$26922 ($dff)
+SBY  9:19:10 [checks/pc_fwd_ch0] base: port Q[31] of cell $procdff$26922 ($dff)
+SBY  9:19:10 [checks/pc_fwd_ch0] base: Warning: Drivers conflicting with a constant 1'1 driver:
+SBY  9:19:10 [checks/pc_fwd_ch0] base: port Q[0] of cell $procdff$26922 ($dff)
+SBY  9:19:10 [checks/pc_fwd_ch0] base: port Q[4] of cell $procdff$26922 ($dff)
+SBY  9:19:11 [checks/pc_fwd_ch0] base: Warning: Drivers conflicting with a constant 1'0 driver:
+SBY  9:19:11 [checks/pc_fwd_ch0] base: port Q[1] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY  9:19:11 [checks/pc_fwd_ch0] base: port Q[2] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY  9:19:11 [checks/pc_fwd_ch0] base: port Q[3] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY  9:19:11 [checks/pc_fwd_ch0] base: port Q[5] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY  9:19:11 [checks/pc_fwd_ch0] base: port Q[6] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY  9:19:11 [checks/pc_fwd_ch0] base: port Q[7] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY  9:19:11 [checks/pc_fwd_ch0] base: port Q[8] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY  9:19:11 [checks/pc_fwd_ch0] base: port Q[9] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY  9:19:11 [checks/pc_fwd_ch0] base: port Q[10] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY  9:19:11 [checks/pc_fwd_ch0] base: port Q[11] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY  9:19:11 [checks/pc_fwd_ch0] base: port Q[12] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY  9:19:11 [checks/pc_fwd_ch0] base: port Q[13] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY  9:19:11 [checks/pc_fwd_ch0] base: port Q[14] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY  9:19:11 [checks/pc_fwd_ch0] base: port Q[15] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY  9:19:11 [checks/pc_fwd_ch0] base: port Q[16] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY  9:19:11 [checks/pc_fwd_ch0] base: port Q[17] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY  9:19:11 [checks/pc_fwd_ch0] base: port Q[18] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY  9:19:11 [checks/pc_fwd_ch0] base: port Q[19] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY  9:19:11 [checks/pc_fwd_ch0] base: port Q[20] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY  9:19:11 [checks/pc_fwd_ch0] base: port Q[21] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY  9:19:11 [checks/pc_fwd_ch0] base: port Q[22] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY  9:19:11 [checks/pc_fwd_ch0] base: port Q[23] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY  9:19:11 [checks/pc_fwd_ch0] base: port Q[24] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY  9:19:11 [checks/pc_fwd_ch0] base: port Q[25] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY  9:19:11 [checks/pc_fwd_ch0] base: port Q[26] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY  9:19:11 [checks/pc_fwd_ch0] base: port Q[27] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY  9:19:11 [checks/pc_fwd_ch0] base: port Q[28] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY  9:19:11 [checks/pc_fwd_ch0] base: port Q[29] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY  9:19:11 [checks/pc_fwd_ch0] base: port Q[30] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY  9:19:11 [checks/pc_fwd_ch0] base: port Q[31] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY  9:19:11 [checks/pc_fwd_ch0] base: Warning: Drivers conflicting with a constant 1'1 driver:
+SBY  9:19:11 [checks/pc_fwd_ch0] base: port Q[0] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY  9:19:11 [checks/pc_fwd_ch0] base: port Q[4] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY  9:19:23 [checks/pc_fwd_ch0] base: finished (returncode=0)
+SBY  9:19:23 [checks/pc_fwd_ch0] prep: starting process "cd checks/pc_fwd_ch0/model; yosys -ql design_prep.log design_prep.ys"
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[1][4][0]$a$31515 [31] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[1][4][0]$a$31515 [30] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[1][4][0]$a$31515 [29] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[1][4][0]$a$31515 [28] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[1][4][0]$a$31515 [27] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[1][4][0]$a$31515 [26] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[1][4][0]$a$31515 [25] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[1][4][0]$a$31515 [24] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[1][4][0]$a$31515 [23] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[1][4][0]$a$31515 [22] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[1][4][0]$a$31515 [21] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[1][4][0]$a$31515 [20] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[1][4][0]$a$31515 [19] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[1][4][0]$a$31515 [18] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[1][4][0]$a$31515 [17] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[1][4][0]$a$31515 [16] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[1][4][0]$a$31515 [15] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[1][4][0]$a$31515 [14] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[1][4][0]$a$31515 [13] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[1][4][0]$a$31515 [12] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[1][4][0]$a$31515 [11] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[1][4][0]$a$31515 [10] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[1][4][0]$a$31515 [9] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[1][4][0]$a$31515 [8] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[1][4][0]$a$31515 [7] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[1][4][0]$a$31515 [6] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[1][4][0]$a$31515 [5] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[1][4][0]$a$31515 [4] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[1][4][0]$a$31515 [3] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[1][4][0]$a$31515 [2] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[1][4][0]$a$31515 [1] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[1][4][0]$a$31515 [0] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[0][4][0]$a$31422 [31] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[0][4][0]$a$31422 [30] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[0][4][0]$a$31422 [29] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[0][4][0]$a$31422 [28] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[0][4][0]$a$31422 [27] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[0][4][0]$a$31422 [26] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[0][4][0]$a$31422 [25] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[0][4][0]$a$31422 [24] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[0][4][0]$a$31422 [23] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[0][4][0]$a$31422 [22] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[0][4][0]$a$31422 [21] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[0][4][0]$a$31422 [20] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[0][4][0]$a$31422 [19] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[0][4][0]$a$31422 [18] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[0][4][0]$a$31422 [17] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[0][4][0]$a$31422 [16] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[0][4][0]$a$31422 [15] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[0][4][0]$a$31422 [14] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[0][4][0]$a$31422 [13] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[0][4][0]$a$31422 [12] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[0][4][0]$a$31422 [11] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[0][4][0]$a$31422 [10] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[0][4][0]$a$31422 [9] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[0][4][0]$a$31422 [8] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[0][4][0]$a$31422 [7] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[0][4][0]$a$31422 [6] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[0][4][0]$a$31422 [5] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[0][4][0]$a$31422 [4] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[0][4][0]$a$31422 [3] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[0][4][0]$a$31422 [2] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[0][4][0]$a$31422 [1] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_regfile.regs$rdmux[0][4][0]$a$31422 [0] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_csr.hpme$rdmux[11][3][1]$a$29805 [4] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_csr.hpme$rdmux[11][3][1]$a$29805 [3] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_csr.hpme$rdmux[11][3][1]$a$29805 [2] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_csr.hpme$rdmux[11][3][1]$a$29805 [1] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_csr.hpme$rdmux[11][3][1]$a$29805 [0] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_csr.hpme$rdmux[11][3][0]$b$29803 [4] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_csr.hpme$rdmux[11][3][0]$b$29803 [3] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_csr.hpme$rdmux[11][3][0]$b$29803 [2] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_csr.hpme$rdmux[11][3][0]$b$29803 [1] is used but has no driver.
+SBY  9:19:25 [checks/pc_fwd_ch0] prep: Warning: Wire rvfi_testbench.$memory\wrapper.uut.u_csr.hpme$rdmux[11][3][0]$b$29803 [0] is used but has no driver.
+SBY  9:19:27 [checks/pc_fwd_ch0] prep: finished (returncode=0)
+SBY  9:19:27 [checks/pc_fwd_ch0] aig: starting process "cd checks/pc_fwd_ch0/model; yosys -ql design_aiger.log design_aiger.ys"
+SBY  9:19:33 [checks/pc_fwd_ch0] aig: Warning: Treating a total of 2 undriven bits in rvfi_testbench like $anyseq.
+SBY  9:19:34 [checks/pc_fwd_ch0] aig: finished (returncode=0)
+SBY  9:19:34 [checks/pc_fwd_ch0] engine_0: starting process "cd checks/pc_fwd_ch0; yosys-abc -c 'read_aiger model/design_aiger.aig; fold; strash; pdr -v -l; write_cex -a engine_0/trace.aiw'"
+SBY  9:19:34 [checks/pc_fwd_ch0] engine_0: ======== ABC command line "read_aiger model/design_aiger.aig; fold; strash; pdr -v -l; write_cex -a engine_0/trace.aiw"
+SBY  9:19:34 [checks/pc_fwd_ch0] engine_0: Warning: The last 6 outputs are interpreted as constraints.
+SBY  9:19:34 [checks/pc_fwd_ch0] engine_0: VarMax = 300. FrameMax = 10000. QueMax = 0. TimeMax = 119. MonoCNF = no. SkipGen = no. SolveAll = no.
+SBY  9:19:34 [checks/pc_fwd_ch0] engine_0: Frame Clauses                                                     Max Queue Flops Time
+SBY  9:19:34 [checks/pc_fwd_ch0] engine_0: 1 : 0 1                                                                 1     1      0.23 sec  T/O =  0  PRV =  0
+SBY  9:19:34 [checks/pc_fwd_ch0] engine_0: 2 : 0 1 1                                                               2     2      0.23 sec  T/O =  0  PRV =  0
+SBY  9:19:34 [checks/pc_fwd_ch0] engine_0: 3 : 0 1 1 1                                                             1     2      0.23 sec  T/O =  0  PRV =  0
+SBY  9:19:34 [checks/pc_fwd_ch0] engine_0: 4 : 0 1 2 2 1                                                           6     4      0.24 sec  T/O =  0  PRV =  0
+SBY  9:19:34 [checks/pc_fwd_ch0] engine_0: 5 : 0 1 1 1 1 1                                                         1     4      0.24 sec  T/O =  0  PRV =  0
+SBY  9:19:34 [checks/pc_fwd_ch0] engine_0: 6 : 0 1 1 1 1 1 1                                                       2     4      0.24 sec  T/O =  0  PRV =  0
+SBY  9:19:34 [checks/pc_fwd_ch0] engine_0: 7 : 0 1 1 1 1 1 1 1                                                     1     4      0.25 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 8 : 0 1 1 1 3 3 3 2 1                                                  14     5      0.33 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 9 : 0 1 1 1 1 1 1 1 1 1                                                 0     5      0.34 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 10 : 0 1 1 1 1 1 1 1 1 1 1                                               1     5      0.35 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 11 : 0 1 1 1 1 1 1 1 1 1 1 1                                             2     5      0.37 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 12 : 0 1 1 1 1 1 1 1 1 1 1 1 1                                           1     5      0.38 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 13 : 0 1 1 1 1 1 1 1 1 1 2 2 2 1                                         7     5      0.41 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 14 : 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1                                       0     5      0.43 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 15 : 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1                                     1     5      0.44 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 16 : 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1                                   2     5      0.45 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 17 : 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1                                 1     5      0.46 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 18 : 0 1 1 1 1 1 1 1 1 1 1 1 1 1 3 3 3 2 0                              12     5      0.55 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: Timing out on output 0 in frame 18 (retrying in next anytime pass).
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 18 : 0 1 1 1 1 1 1 1 1 1 1 1 1 1 3 3 3 2 0                               0     5      0.55 sec  T/O =  1  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 19 : 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 0                             0     5      0.58 sec  T/O =  1  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: All outputs solved or timed out in frame 19.
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: Starting new anytime pass, reusing clauses.
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: Frame Clauses                                                     Max Queue Flops Time
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 1 : 0 18                                                                0     0      0.01 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 2 : 0 1 17                                                              0     0      0.01 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 3 : 0 1 1 16                                                            0     0      0.01 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 4 : 0 1 1 1 15                                                          0     0      0.01 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 5 : 0 1 1 1 1 14                                                        0     0      0.01 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 6 : 0 1 1 1 1 1 13                                                      0     0      0.01 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 7 : 0 1 1 1 1 1 1 12                                                    0     0      0.01 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 8 : 0 1 1 1 1 1 1 1 11                                                  0     0      0.01 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 9 : 0 1 1 1 1 1 1 1 1 10                                                0     0      0.01 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 10 : 0 1 1 1 1 1 1 1 1 1 9                                               0     0      0.01 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 11 : 0 1 1 1 1 1 1 1 1 1 1 8                                             0     0      0.01 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 12 : 0 1 1 1 1 1 1 1 1 1 1 1 7                                           0     0      0.01 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 13 : 0 1 1 1 1 1 1 1 1 1 1 1 1 6                                         0     0      0.02 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 14 : 0 1 1 1 1 1 1 1 1 1 1 1 1 1 5                                       0     0      0.02 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 15 : 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 4                                     0     0      0.02 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 16 : 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 3                                   0     0      0.02 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 17 : 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2                                 0     0      0.02 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 18 : 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1                               0     0      0.02 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 19 : 0 3 1 2 1 1 2 4 3 4 1 1 1 1 1 1 2 4 2 1                            29    12      0.22 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: Timing out on output 0 in frame 19 (retrying in next anytime pass).
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 19 : 0 3 1 2 1 1 2 4 3 4 1 1 1 1 1 1 2 4 2 1                             0    12      0.22 sec  T/O =  1  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 20 : 0 3 1 2 1 1 1 1 2 2 1 1 1 1 1 1 1 1 1 1 0                           0    12      0.25 sec  T/O =  1  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: All outputs solved or timed out in frame 20.
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: Starting new anytime pass, reusing clauses.
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: Frame Clauses                                                     Max Queue Flops Time
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 1 : 0 24                                                                0     0      0.01 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 2 : 0 3 21                                                              0     0      0.01 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 3 : 0 3 1 20                                                            0     0      0.01 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 4 : 0 3 1 2 18                                                          0     0      0.01 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 5 : 0 3 1 2 1 17                                                        0     0      0.01 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 6 : 0 3 1 2 1 1 16                                                      0     0      0.01 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 7 : 0 3 1 2 1 1 1 15                                                    0     0      0.01 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 8 : 0 3 1 2 1 1 1 1 14                                                  0     0      0.01 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 9 : 0 3 1 2 1 1 1 1 2 12                                                0     0      0.01 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 10 : 0 3 1 2 1 1 1 1 2 2 10                                              0     0      0.02 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 11 : 0 3 1 2 1 1 1 1 2 2 1 9                                             0     0      0.02 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 12 : 0 3 1 2 1 1 1 1 2 2 1 1 8                                           0     0      0.02 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 13 : 0 3 1 2 1 1 1 1 2 2 1 1 1 7                                         0     0      0.02 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 14 : 0 3 1 2 1 1 1 1 2 2 1 1 1 1 6                                       0     0      0.02 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 15 : 0 3 1 2 1 1 1 1 2 2 1 1 1 1 1 5                                     0     0      0.02 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 16 : 0 3 1 2 1 1 1 1 2 2 1 1 1 1 1 1 4                                   0     0      0.02 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 17 : 0 3 1 2 1 1 1 1 2 2 1 1 1 1 1 1 1 3                                 0     0      0.02 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 18 : 0 3 1 2 1 1 1 1 2 2 1 1 1 1 1 1 1 1 2                               0     0      0.02 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 19 : 0 3 1 2 1 1 1 1 2 2 1 1 1 1 1 1 1 1 1 1                             0     0      0.02 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 20 : 0 3 1 2 1 1 1 1 2 2 1 1 1 1 1 1 1 1 1 1 1                           1     4      0.03 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 21 : 0 3 1 2 1 1 1 1 4 4 3 4 3 1 1 1 1 1 3 1 2 12                       29    35      0.43 sec  T/O =  0  PRV =  0
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: Timing out on output 0 in frame 21 (retrying in next anytime pass).
+SBY  9:19:35 [checks/pc_fwd_ch0] engine_0: 21 : 0 3 1 2 1 1 1 1 4 4 3 4 3 1 1 1 1 1 3 1 2 12                        0    35      0.43 sec  T/O =  1  PRV =  0
+SBY  9:19:36 [checks/pc_fwd_ch0] engine_0: 22 : 0 3 1 2 1 1 1 1 1 1 2 1 1 1 1 1 1 1 1 1 1 0 0 ~12                    0    35      0.47 sec  T/O =  1  PRV =  0
+SBY  9:19:36 [checks/pc_fwd_ch0] engine_0: All outputs solved or timed out in frame 22.
+SBY  9:19:36 [checks/pc_fwd_ch0] engine_0: Starting new anytime pass, reusing clauses.
+SBY  9:19:36 [checks/pc_fwd_ch0] engine_0: Frame Clauses                                                     Max Queue Flops Time
+SBY  9:19:36 [checks/pc_fwd_ch0] engine_0: 1 : 0 24 ~12                                                             0     0      0.01 sec  T/O =  0  PRV =  0
+SBY  9:19:36 [checks/pc_fwd_ch0] engine_0: 2 : 0 3 21 ~12                                                           0     0      0.01 sec  T/O =  0  PRV =  0
+SBY  9:19:36 [checks/pc_fwd_ch0] engine_0: 3 : 0 3 1 20 ~12                                                         0     0      0.01 sec  T/O =  0  PRV =  0
+SBY  9:19:36 [checks/pc_fwd_ch0] engine_0: 4 : 0 3 1 2 18 ~12                                                       0     0      0.01 sec  T/O =  0  PRV =  0
+SBY  9:19:36 [checks/pc_fwd_ch0] engine_0: 5 : 0 3 1 2 1 17 ~12                                                     0     0      0.01 sec  T/O =  0  PRV =  0
+SBY  9:19:36 [checks/pc_fwd_ch0] engine_0: 6 : 0 3 1 2 1 1 16 ~12                                                   0     0      0.01 sec  T/O =  0  PRV =  0
+SBY  9:19:36 [checks/pc_fwd_ch0] engine_0: 7 : 0 3 1 2 1 1 1 15 ~12                                                 0     0      0.01 sec  T/O =  0  PRV =  0
+SBY  9:19:36 [checks/pc_fwd_ch0] engine_0: 8 : 0 3 1 2 1 1 1 1 14 ~12                                               0     0      0.01 sec  T/O =  0  PRV =  0
+SBY  9:19:36 [checks/pc_fwd_ch0] engine_0: 9 : 0 3 1 2 1 1 1 1 1 13 ~12                                             0     0      0.02 sec  T/O =  0  PRV =  0
+SBY  9:19:36 [checks/pc_fwd_ch0] engine_0: 10 : 0 3 1 2 1 1 1 1 1 1 12 ~12                                           0     0      0.02 sec  T/O =  0  PRV =  0
+SBY  9:19:36 [checks/pc_fwd_ch0] engine_0: 11 : 0 3 1 2 1 1 1 1 1 1 2 10 ~12                                         0     0      0.02 sec  T/O =  0  PRV =  0
+SBY  9:19:36 [checks/pc_fwd_ch0] engine_0: 12 : 0 3 1 2 1 1 1 1 1 1 2 1 9 ~12                                        0     0      0.02 sec  T/O =  0  PRV =  0
+... (1643 lines of abc pdr progress at frame 30 left out; the full log is in the artifact of GitHub run 48752825115) ...
+SBY 12:07:46 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1179 ~28404      2428   696   2919.66 sec  T/O =  0  PRV =  0
+SBY 12:08:03 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1191 ~28404      2451   696   2937.09 sec  T/O =  0  PRV =  0
+SBY 12:08:21 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1201 ~28404      2478   696   2954.46 sec  T/O =  0  PRV =  0
+SBY 12:08:37 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1211 ~28404      2502   696   2970.90 sec  T/O =  0  PRV =  0
+SBY 12:08:55 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1222 ~28404      2526   696   2988.59 sec  T/O =  0  PRV =  0
+SBY 12:09:10 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1239 ~28404      2549   699   3003.54 sec  T/O =  0  PRV =  0
+SBY 12:09:26 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1253 ~28404      2573   699   3019.63 sec  T/O =  0  PRV =  0
+SBY 12:09:42 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1261 ~28404      2602   699   3035.42 sec  T/O =  0  PRV =  0
+SBY 12:09:59 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1271 ~28404      2631   699   3052.37 sec  T/O =  0  PRV =  0
+SBY 12:10:15 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1281 ~28404      2656   699   3069.31 sec  T/O =  0  PRV =  0
+SBY 12:10:32 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1292 ~28404      2685   699   3085.71 sec  T/O =  0  PRV =  0
+SBY 12:10:51 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1297 ~28404      2716   699   3104.73 sec  T/O =  0  PRV =  0
+SBY 12:11:10 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1304 ~28404      2745   699   3123.94 sec  T/O =  0  PRV =  0
+SBY 12:11:29 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1312 ~28404      2773   699   3143.32 sec  T/O =  0  PRV =  0
+SBY 12:11:48 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1320 ~28404      2803   699   3161.40 sec  T/O =  0  PRV =  0
+SBY 12:12:08 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1329 ~28404      2830   699   3181.48 sec  T/O =  0  PRV =  0
+SBY 12:12:27 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1335 ~28404      2861   699   3200.80 sec  T/O =  0  PRV =  0
+SBY 12:12:48 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1342 ~28404      2889   699   3222.20 sec  T/O =  0  PRV =  0
+SBY 12:13:08 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1346 ~28404      2924   699   3242.00 sec  T/O =  0  PRV =  0
+SBY 12:13:28 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1356 ~28404      2949   699   3261.69 sec  T/O =  0  PRV =  0
+SBY 12:13:42 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1375 ~28404      2971   702   3275.36 sec  T/O =  0  PRV =  0
+SBY 12:13:53 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1390 ~28404      2973   705   3287.30 sec  T/O =  0  PRV =  0
+SBY 12:14:13 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1396 ~28404      3002   705   3306.56 sec  T/O =  0  PRV =  0
+SBY 12:14:32 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1407 ~28404      3027   705   3326.22 sec  T/O =  0  PRV =  0
+SBY 12:14:51 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1414 ~28404      3056   705   3345.27 sec  T/O =  0  PRV =  0
+SBY 12:15:10 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1420 ~28404      3087   705   3363.52 sec  T/O =  0  PRV =  0
+SBY 12:15:29 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1422 ~28404      3120   705   3382.51 sec  T/O =  0  PRV =  0
+SBY 12:15:46 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1431 ~28404      3148   705   3400.03 sec  T/O =  0  PRV =  0
+SBY 12:16:05 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1439 ~28404      3176   705   3418.99 sec  T/O =  0  PRV =  0
+SBY 12:16:24 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1447 ~28404      3205   705   3437.57 sec  T/O =  0  PRV =  0
+SBY 12:16:40 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1461 ~28404      3232   705   3453.63 sec  T/O =  0  PRV =  0
+SBY 12:16:58 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1467 ~28404      3264   705   3472.04 sec  T/O =  0  PRV =  0
+SBY 12:17:15 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1478 ~28404      3291   705   3488.37 sec  T/O =  0  PRV =  0
+SBY 12:17:34 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1484 ~28404      3322   705   3507.52 sec  T/O =  0  PRV =  0
+SBY 12:17:50 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1498 ~28404      3347   705   3524.14 sec  T/O =  0  PRV =  0
+SBY 12:18:09 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1501 ~28404      3379   705   3542.70 sec  T/O =  0  PRV =  0
+SBY 12:18:28 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1504 ~28404      3411   705   3561.93 sec  T/O =  0  PRV =  0
+SBY 12:18:46 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1516 ~28404      3436   705   3580.16 sec  T/O =  0  PRV =  0
+SBY 12:19:05 [checks/pc_fwd_ch0] engine_0: 30 : ... 40 44 53 7 12 24 30 22 8 5 1 1 1 1 1 1 1 1 1 1527 ~28404      3461   705   3598.53 sec  T/O =  0  PRV =  0
+SBY 12:19:09 [checks/pc_fwd_ch0] engine_0: terminating process
