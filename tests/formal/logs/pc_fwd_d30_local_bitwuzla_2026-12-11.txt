@@ -1,0 +1,154 @@
+# pc_fwd_ch0 at checks.cfg depth 30 (sby depth 31), local, bitwuzla, 10-11 Dec 2026 (brief 09)
+# CFG=deep IMEM_REGISTERED=1 JOBS=1 SOLVER=bitwuzla TIMEOUT=50300 tests/formal/run_subset.sh pc_fwd_ch0, branch formal09-pcfwd 1552b1a (RTL as main f35d724)
+# oss-cad-suite 2026-11-12, systemd-run --scope MemoryMax=12G, nice 15, timeout 14h; shared i7-3770
+# result: TIMEOUT (not finished); wall 50,301 s; peak memory not recorded (the scope's memory.peak was not sampled)
+
+SBY 16:28:34 [checks/pc_fwd_ch0] Removing directory '~/wt/build/formal/riscv-formal-run/cores/brv32p/checks/pc_fwd_ch0'.
+SBY 16:28:34 [checks/pc_fwd_ch0] Writing '~/wt/build/formal/riscv-formal-run/cores/brv32p/checks/pc_fwd_ch0/src/defines.sv'.
+SBY 16:28:34 [checks/pc_fwd_ch0] Writing '~/wt/build/formal/riscv-formal-run/cores/brv32p/checks/pc_fwd_ch0/src/pc_fwd_ch0.sv'.
+SBY 16:28:34 [checks/pc_fwd_ch0] Copy '~/wt/build/formal/riscv-formal-run/cores/brv32p/../../checks/rvfi_macros.vh' to '~/wt/build/formal/riscv-formal-run/cores/brv32p/checks/pc_fwd_ch0/src/rvfi_macros.vh'.
+SBY 16:28:34 [checks/pc_fwd_ch0] Copy '~/wt/build/formal/riscv-formal-run/cores/brv32p/../../checks/rvfi_channel.sv' to '~/wt/build/formal/riscv-formal-run/cores/brv32p/checks/pc_fwd_ch0/src/rvfi_channel.sv'.
+SBY 16:28:34 [checks/pc_fwd_ch0] Copy '~/wt/build/formal/riscv-formal-run/cores/brv32p/../../checks/rvfi_testbench.sv' to '~/wt/build/formal/riscv-formal-run/cores/brv32p/checks/pc_fwd_ch0/src/rvfi_testbench.sv'.
+SBY 16:28:34 [checks/pc_fwd_ch0] Copy '~/wt/build/formal/riscv-formal-run/cores/brv32p/../../checks/rvfi_pc_fwd_check.sv' to '~/wt/build/formal/riscv-formal-run/cores/brv32p/checks/pc_fwd_ch0/src/rvfi_pc_fwd_check.sv'.
+SBY 16:28:34 [checks/pc_fwd_ch0] engine_0: smtbmc bitwuzla
+SBY 16:28:34 [checks/pc_fwd_ch0] base: starting process "cd checks/pc_fwd_ch0/src; yosys -ql ../model/design.log ../model/design.ys"
+SBY 16:28:34 [checks/pc_fwd_ch0] base: Warning: Replacing memory \cnt_hi with list of registers. See ~/wt/build/formal/riscv-formal-run/src/rtl/core/csr.v:216
+SBY 16:28:34 [checks/pc_fwd_ch0] base: Warning: Replacing memory \cnt_lo with list of registers. See ~/wt/build/formal/riscv-formal-run/src/rtl/core/csr.v:216
+SBY 16:28:35 [checks/pc_fwd_ch0] base: Warning: Replacing memory \g_ras.s_stk with list of registers. See ~/wt/build/formal/riscv-formal-run/src/rtl/core/branch_predictor.v:319
+SBY 16:28:35 [checks/pc_fwd_ch0] base: Warning: Replacing memory \g_ras.c_stk with list of registers. See ~/wt/build/formal/riscv-formal-run/src/rtl/core/branch_predictor.v:318
+SBY 16:28:35 [checks/pc_fwd_ch0] base: Warning: Replacing memory \btb_pop with list of registers. See ~/wt/build/formal/riscv-formal-run/src/rtl/core/branch_predictor.v:268
+SBY 16:28:35 [checks/pc_fwd_ch0] base: Warning: Replacing memory \btb_push with list of registers. See ~/wt/build/formal/riscv-formal-run/src/rtl/core/branch_predictor.v:267
+SBY 16:28:35 [checks/pc_fwd_ch0] base: Warning: Replacing memory \btb_jmp with list of registers. See ~/wt/build/formal/riscv-formal-run/src/rtl/core/branch_predictor.v:266
+SBY 16:28:35 [checks/pc_fwd_ch0] base: Warning: Replacing memory \btb_tag with list of registers. See ~/wt/build/formal/riscv-formal-run/src/rtl/core/branch_predictor.v:265
+SBY 16:28:35 [checks/pc_fwd_ch0] base: Warning: Replacing memory \btb_target with list of registers. See ~/wt/build/formal/riscv-formal-run/src/rtl/core/branch_predictor.v:264
+SBY 16:28:35 [checks/pc_fwd_ch0] base: Warning: Replacing memory \btb_valid with list of registers. See ~/wt/build/formal/riscv-formal-run/src/rtl/core/branch_predictor.v:263
+SBY 16:28:35 [checks/pc_fwd_ch0] base: Warning: Replacing memory \bht with list of registers. See ~/wt/build/formal/riscv-formal-run/src/rtl/core/branch_predictor.v:96
+SBY 16:28:36 [checks/pc_fwd_ch0] base: Warning: Drivers conflicting with a constant 1'0 driver:
+SBY 16:28:36 [checks/pc_fwd_ch0] base: port Q[1] of cell $procdff$26922 ($dff)
+SBY 16:28:36 [checks/pc_fwd_ch0] base: port Q[2] of cell $procdff$26922 ($dff)
+SBY 16:28:36 [checks/pc_fwd_ch0] base: port Q[3] of cell $procdff$26922 ($dff)
+SBY 16:28:36 [checks/pc_fwd_ch0] base: port Q[5] of cell $procdff$26922 ($dff)
+SBY 16:28:36 [checks/pc_fwd_ch0] base: port Q[6] of cell $procdff$26922 ($dff)
+SBY 16:28:36 [checks/pc_fwd_ch0] base: port Q[7] of cell $procdff$26922 ($dff)
+SBY 16:28:36 [checks/pc_fwd_ch0] base: port Q[8] of cell $procdff$26922 ($dff)
+SBY 16:28:36 [checks/pc_fwd_ch0] base: port Q[9] of cell $procdff$26922 ($dff)
+SBY 16:28:36 [checks/pc_fwd_ch0] base: port Q[10] of cell $procdff$26922 ($dff)
+SBY 16:28:36 [checks/pc_fwd_ch0] base: port Q[11] of cell $procdff$26922 ($dff)
+SBY 16:28:36 [checks/pc_fwd_ch0] base: port Q[12] of cell $procdff$26922 ($dff)
+SBY 16:28:36 [checks/pc_fwd_ch0] base: port Q[13] of cell $procdff$26922 ($dff)
+SBY 16:28:36 [checks/pc_fwd_ch0] base: port Q[14] of cell $procdff$26922 ($dff)
+SBY 16:28:36 [checks/pc_fwd_ch0] base: port Q[15] of cell $procdff$26922 ($dff)
+SBY 16:28:36 [checks/pc_fwd_ch0] base: port Q[16] of cell $procdff$26922 ($dff)
+SBY 16:28:36 [checks/pc_fwd_ch0] base: port Q[17] of cell $procdff$26922 ($dff)
+SBY 16:28:36 [checks/pc_fwd_ch0] base: port Q[18] of cell $procdff$26922 ($dff)
+SBY 16:28:36 [checks/pc_fwd_ch0] base: port Q[19] of cell $procdff$26922 ($dff)
+SBY 16:28:36 [checks/pc_fwd_ch0] base: port Q[20] of cell $procdff$26922 ($dff)
+SBY 16:28:36 [checks/pc_fwd_ch0] base: port Q[21] of cell $procdff$26922 ($dff)
+SBY 16:28:36 [checks/pc_fwd_ch0] base: port Q[22] of cell $procdff$26922 ($dff)
+SBY 16:28:36 [checks/pc_fwd_ch0] base: port Q[23] of cell $procdff$26922 ($dff)
+SBY 16:28:36 [checks/pc_fwd_ch0] base: port Q[24] of cell $procdff$26922 ($dff)
+SBY 16:28:36 [checks/pc_fwd_ch0] base: port Q[25] of cell $procdff$26922 ($dff)
+SBY 16:28:36 [checks/pc_fwd_ch0] base: port Q[26] of cell $procdff$26922 ($dff)
+SBY 16:28:36 [checks/pc_fwd_ch0] base: port Q[27] of cell $procdff$26922 ($dff)
+SBY 16:28:36 [checks/pc_fwd_ch0] base: port Q[28] of cell $procdff$26922 ($dff)
+SBY 16:28:36 [checks/pc_fwd_ch0] base: port Q[29] of cell $procdff$26922 ($dff)
+SBY 16:28:36 [checks/pc_fwd_ch0] base: port Q[30] of cell $procdff$26922 ($dff)
+SBY 16:28:36 [checks/pc_fwd_ch0] base: port Q[31] of cell $procdff$26922 ($dff)
+SBY 16:28:36 [checks/pc_fwd_ch0] base: Warning: Drivers conflicting with a constant 1'1 driver:
+SBY 16:28:36 [checks/pc_fwd_ch0] base: port Q[0] of cell $procdff$26922 ($dff)
+SBY 16:28:36 [checks/pc_fwd_ch0] base: port Q[4] of cell $procdff$26922 ($dff)
+SBY 16:28:37 [checks/pc_fwd_ch0] base: Warning: Drivers conflicting with a constant 1'0 driver:
+SBY 16:28:37 [checks/pc_fwd_ch0] base: port Q[1] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY 16:28:37 [checks/pc_fwd_ch0] base: port Q[2] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY 16:28:37 [checks/pc_fwd_ch0] base: port Q[3] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY 16:28:37 [checks/pc_fwd_ch0] base: port Q[5] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY 16:28:37 [checks/pc_fwd_ch0] base: port Q[6] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY 16:28:37 [checks/pc_fwd_ch0] base: port Q[7] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY 16:28:37 [checks/pc_fwd_ch0] base: port Q[8] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY 16:28:37 [checks/pc_fwd_ch0] base: port Q[9] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY 16:28:37 [checks/pc_fwd_ch0] base: port Q[10] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY 16:28:37 [checks/pc_fwd_ch0] base: port Q[11] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY 16:28:37 [checks/pc_fwd_ch0] base: port Q[12] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY 16:28:37 [checks/pc_fwd_ch0] base: port Q[13] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY 16:28:37 [checks/pc_fwd_ch0] base: port Q[14] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY 16:28:37 [checks/pc_fwd_ch0] base: port Q[15] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY 16:28:37 [checks/pc_fwd_ch0] base: port Q[16] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY 16:28:37 [checks/pc_fwd_ch0] base: port Q[17] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY 16:28:37 [checks/pc_fwd_ch0] base: port Q[18] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY 16:28:37 [checks/pc_fwd_ch0] base: port Q[19] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY 16:28:37 [checks/pc_fwd_ch0] base: port Q[20] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY 16:28:37 [checks/pc_fwd_ch0] base: port Q[21] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY 16:28:37 [checks/pc_fwd_ch0] base: port Q[22] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY 16:28:37 [checks/pc_fwd_ch0] base: port Q[23] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY 16:28:37 [checks/pc_fwd_ch0] base: port Q[24] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY 16:28:37 [checks/pc_fwd_ch0] base: port Q[25] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY 16:28:37 [checks/pc_fwd_ch0] base: port Q[26] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY 16:28:37 [checks/pc_fwd_ch0] base: port Q[27] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY 16:28:37 [checks/pc_fwd_ch0] base: port Q[28] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY 16:28:37 [checks/pc_fwd_ch0] base: port Q[29] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY 16:28:37 [checks/pc_fwd_ch0] base: port Q[30] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY 16:28:37 [checks/pc_fwd_ch0] base: port Q[31] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY 16:28:37 [checks/pc_fwd_ch0] base: Warning: Drivers conflicting with a constant 1'1 driver:
+SBY 16:28:37 [checks/pc_fwd_ch0] base: port Q[0] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY 16:28:37 [checks/pc_fwd_ch0] base: port Q[4] of cell $flatten\wrapper.\uut.\u_csr.$procdff$26922 ($dff)
+SBY 16:28:39 [checks/pc_fwd_ch0] base: finished (returncode=0)
+SBY 16:28:39 [checks/pc_fwd_ch0] prep: starting process "cd checks/pc_fwd_ch0/model; yosys -ql design_prep.log design_prep.ys"
+SBY 16:28:41 [checks/pc_fwd_ch0] prep: finished (returncode=0)
+SBY 16:28:41 [checks/pc_fwd_ch0] smt2: starting process "cd checks/pc_fwd_ch0/model; yosys -ql design_smt2.log design_smt2.ys"
+SBY 16:28:41 [checks/pc_fwd_ch0] smt2: finished (returncode=0)
+SBY 16:28:41 [checks/pc_fwd_ch0] engine_0: starting process "cd checks/pc_fwd_ch0; yosys-smtbmc -s bitwuzla --presat --unroll --noprogress -t 30:31  --append 0 --dump-vcd engine_0/trace.vcd --dump-yw engine_0/trace.yw --dump-vlogtb engine_0/trace_tb.v --dump-smtc engine_0/trace.smtc model/design_smt2.smt2"
+SBY 16:28:41 [checks/pc_fwd_ch0] engine_0: ##   0:00:00  Solver: bitwuzla
+SBY 16:28:42 [checks/pc_fwd_ch0] engine_0: ##   0:00:00  Skipping step 0..
+SBY 16:28:42 [checks/pc_fwd_ch0] engine_0: ##   0:00:00  Skipping step 1..
+SBY 16:28:42 [checks/pc_fwd_ch0] engine_0: ##   0:00:01  Skipping step 2..
+SBY 16:28:43 [checks/pc_fwd_ch0] engine_0: ##   0:00:01  Skipping step 3..
+SBY 16:28:43 [checks/pc_fwd_ch0] engine_0: ##   0:00:02  Skipping step 4..
+SBY 16:28:43 [checks/pc_fwd_ch0] engine_0: ##   0:00:02  Skipping step 5..
+SBY 16:28:44 [checks/pc_fwd_ch0] engine_0: ##   0:00:02  Skipping step 6..
+SBY 16:28:44 [checks/pc_fwd_ch0] engine_0: ##   0:00:03  Skipping step 7..
+SBY 16:28:45 [checks/pc_fwd_ch0] engine_0: ##   0:00:03  Skipping step 8..
+SBY 16:28:45 [checks/pc_fwd_ch0] engine_0: ##   0:00:03  Skipping step 9..
+SBY 16:28:45 [checks/pc_fwd_ch0] engine_0: ##   0:00:04  Skipping step 10..
+SBY 16:28:46 [checks/pc_fwd_ch0] engine_0: ##   0:00:04  Skipping step 11..
+SBY 16:28:46 [checks/pc_fwd_ch0] engine_0: ##   0:00:05  Skipping step 12..
+SBY 16:28:47 [checks/pc_fwd_ch0] engine_0: ##   0:00:05  Skipping step 13..
+SBY 16:28:47 [checks/pc_fwd_ch0] engine_0: ##   0:00:05  Skipping step 14..
+SBY 16:28:47 [checks/pc_fwd_ch0] engine_0: ##   0:00:06  Skipping step 15..
+SBY 16:28:48 [checks/pc_fwd_ch0] engine_0: ##   0:00:06  Skipping step 16..
+SBY 16:28:48 [checks/pc_fwd_ch0] engine_0: ##   0:00:06  Skipping step 17..
+SBY 16:28:48 [checks/pc_fwd_ch0] engine_0: ##   0:00:07  Skipping step 18..
+SBY 16:28:49 [checks/pc_fwd_ch0] engine_0: ##   0:00:07  Skipping step 19..
+SBY 16:28:49 [checks/pc_fwd_ch0] engine_0: ##   0:00:08  Skipping step 20..
+SBY 16:28:49 [checks/pc_fwd_ch0] engine_0: ##   0:00:08  Skipping step 21..
+SBY 16:28:50 [checks/pc_fwd_ch0] engine_0: ##   0:00:08  Skipping step 22..
+SBY 16:28:50 [checks/pc_fwd_ch0] engine_0: ##   0:00:09  Skipping step 23..
+SBY 16:28:51 [checks/pc_fwd_ch0] engine_0: ##   0:00:09  Skipping step 24..
+SBY 16:28:51 [checks/pc_fwd_ch0] engine_0: ##   0:00:09  Skipping step 25..
+SBY 16:28:51 [checks/pc_fwd_ch0] engine_0: ##   0:00:10  Skipping step 26..
+SBY 16:28:52 [checks/pc_fwd_ch0] engine_0: ##   0:00:10  Skipping step 27..
+SBY 16:28:52 [checks/pc_fwd_ch0] engine_0: ##   0:00:10  Skipping step 28..
+SBY 16:28:52 [checks/pc_fwd_ch0] engine_0: ##   0:00:11  Skipping step 29..
+SBY 16:28:53 [checks/pc_fwd_ch0] engine_0: ##   0:00:11  Checking assumptions in step 30..
+SBY 16:29:53 [checks/pc_fwd_ch0] engine_0: ##   0:01:11  waiting for solver (1 minute)
+SBY 16:33:53 [checks/pc_fwd_ch0] engine_0: ##   0:05:11  waiting for solver (5 minutes)
+SBY 16:38:53 [checks/pc_fwd_ch0] engine_0: ##   0:10:11  waiting for solver (10 minutes)
+SBY 16:39:03 [checks/pc_fwd_ch0] engine_0: ##   0:10:21  Checking assertions in step 30..
+SBY 16:40:03 [checks/pc_fwd_ch0] engine_0: ##   0:11:21  waiting for solver (1 minute)
+SBY 16:44:03 [checks/pc_fwd_ch0] engine_0: ##   0:15:21  waiting for solver (5 minutes)
+SBY 16:49:03 [checks/pc_fwd_ch0] engine_0: ##   0:20:21  waiting for solver (10 minutes)
+SBY 16:54:03 [checks/pc_fwd_ch0] engine_0: ##   0:25:21  waiting for solver (15 minutes)
+SBY 17:09:03 [checks/pc_fwd_ch0] engine_0: ##   0:40:21  waiting for solver (30 minutes)
+SBY 17:39:03 [checks/pc_fwd_ch0] engine_0: ##   1:10:21  waiting for solver (1 hour)
+SBY 18:39:03 [checks/pc_fwd_ch0] engine_0: ##   2:10:21  waiting for solver (2 hours)
+SBY 19:39:03 [checks/pc_fwd_ch0] engine_0: ##   3:10:21  waiting for solver (3 hours)
+SBY 20:39:03 [checks/pc_fwd_ch0] engine_0: ##   4:10:21  waiting for solver (4 hours)
+SBY 21:39:03 [checks/pc_fwd_ch0] engine_0: ##   5:10:21  waiting for solver (5 hours)
+SBY 22:39:03 [checks/pc_fwd_ch0] engine_0: ##   6:10:21  waiting for solver (6 hours)
+SBY 23:39:03 [checks/pc_fwd_ch0] engine_0: ##   7:10:21  waiting for solver (7 hours)
+SBY  0:39:03 [checks/pc_fwd_ch0] engine_0: ##   8:10:21  waiting for solver (8 hours)
+SBY  1:39:03 [checks/pc_fwd_ch0] engine_0: ##   9:10:21  waiting for solver (9 hours)
+SBY  2:39:03 [checks/pc_fwd_ch0] engine_0: ##  10:10:21  waiting for solver (10 hours)
+SBY  3:39:03 [checks/pc_fwd_ch0] engine_0: ##  11:10:21  waiting for solver (11 hours)
+SBY  4:39:03 [checks/pc_fwd_ch0] engine_0: ##  12:10:21  waiting for solver (12 hours)
+SBY  5:39:03 [checks/pc_fwd_ch0] engine_0: ##  13:10:21  waiting for solver (13 hours)
+SBY  6:26:54 [checks/pc_fwd_ch0] engine_0: terminating process
