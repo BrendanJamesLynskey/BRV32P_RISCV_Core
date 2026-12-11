@@ -17,6 +17,7 @@ tests/formal/mul_mutants.sh           # five seeded multiply faults, each must f
 tests/formal/mul_select_exhaustive.sh # the multiply's half select for every input at 12 and 16 bits (Verilator)
 REAL_MULDIV=1 tests/formal/run_subset.sh insn_mul_ch0   # a core check with the real multiplier (did not finish in 2 h)
 gh workflow run formal-full.yml --ref main              # riscv-formal at the full depths, in shards on GitHub (by hand)
+                                                        # each shard uploads its sby logs (artifact sbylogs-<shard>), also after a timeout
 CFG=deep tests/formal/run_subset.sh insn_add_ch0        # a named check at the full depths of checks.cfg
 ```
 
