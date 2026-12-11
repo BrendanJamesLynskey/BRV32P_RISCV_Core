@@ -417,4 +417,86 @@ void leak_cbd_window(void)
   leak_f1[0] = (coef_t)(a1 % Q);
 #endif
 }
+
+/* ---- brief 14: the masked sponges' byte packing, J's key choice and z's refresh ------------------------------------
+
+   Target 10: the first-block absorb of a masked sponge (km_init, then km_absorb_first: share A's 32 bytes, the public
+   lanes, share B's 32 bytes; the assembly km_absorb, or with -DKEM_BROKEN_SPONGE the recombined input). Class 0: a fixed
+   32-byte input; class 1: random. The shares are fresh per trace.
+   Target 11: the squeeze of 4 lanes (32 bytes, as J and K') from a shared state (km_squeeze_lanes; broken: recombined).
+   Classes as target 7: a fixed state or a random one, fresh shares.
+   Target 12: the key choice on shares (key_select_shared; broken: on the recombined keys). Class 0: fixed K' and
+   rejection key; class 1: random. The mask (the compare's result, public) is random per trace, independent of the class.
+   Target 13: the refresh of z's shares (refresh_z: 8 random words from km_rnd_fill, then km_xorw on each share; broken:
+   z recombined and split again). Class 0: a fixed z; class 1: random. */
+static uint32_t leak_in0[8] __attribute__((aligned(16))), leak_in1[8] __attribute__((aligned(16)));
+static uint32_t leak_pub[2 * 13] __attribute__((aligned(16)));
+static uint32_t leak_o0[8] __attribute__((aligned(16))), leak_o1[8] __attribute__((aligned(16)));
+static uint32_t leak_kb0[8] __attribute__((aligned(16))), leak_kb1[8] __attribute__((aligned(16)));
+static uint32_t leak_mask;
+static dkm_t leak_dkm;
+
+/* 8 words of a secret (class 0 fixed, 1 random) split into two boolean shares */
+static void leak_split8(uint32_t *x0, uint32_t *x1, uint32_t cls, uint32_t *s, uint32_t salt)
+{
+  uint32_t m = 0u - (cls & 1);
+  for (unsigned i = 0; i < 8; i++) {
+    uint32_t x = (leak_sm(s) & m) | ((salt * (i + 3)) & ~m), r = leak_sm(s);
+    x0[i] = r;
+    x1[i] = x ^ r;
+  }
+}
+
+void leak_prep_absorb(uint32_t cls, uint32_t seed)
+{
+  uint32_t s = seed ^ 0x6A09E667u;
+  leak_split8(leak_in0, leak_in1, cls, &s, 0x9E3779B1u);
+  for (unsigned i = 0; i < 2 * 13; i++)
+    leak_pub[i] = 0x01000193u * (i + 1);           /* public: the same in every trace */
+}
+
+__attribute__((noinline))
+void leak_absorb_window(void)
+{
+  km_init(&leak_km);
+  km_absorb_first(&leak_km, leak_in0, leak_in1, leak_pub, 13);
+}
+
+void leak_prep_squeeze(uint32_t cls, uint32_t seed)
+{
+  leak_prep_keccak(cls, seed);                       /* a shared state, fixed or random, fresh shares */
+}
+
+__attribute__((noinline))
+void leak_squeeze_window(void)
+{
+  km_squeeze_lanes(&leak_km, 0, leak_o0, leak_o1, 4);
+}
+
+void leak_prep_select(uint32_t cls, uint32_t seed)
+{
+  uint32_t s = seed ^ 0xBB67AE85u;
+  leak_split8(leak_o0, leak_o1, cls, &s, 0x85EBCA6Bu);
+  leak_split8(leak_kb0, leak_kb1, cls, &s, 0xC2B2AE35u);
+  leak_mask = 0u - (leak_sm(&s) & 1);
+}
+
+__attribute__((noinline))
+void leak_select_window(void)
+{
+  key_select_shared(leak_o0, leak_o1, leak_kb0, leak_kb1, leak_mask);
+}
+
+void leak_prep_zrefresh(uint32_t cls, uint32_t seed)
+{
+  uint32_t s = seed ^ 0x3C6EF372u;
+  leak_rng_set(seed);
+  leak_split8(leak_dkm.z0, leak_dkm.z1, cls, &s, 0x27D4EB2Fu);
+}
+
+__attribute__((noinline))
+void leak_zrefresh_window(void)
+{
+  refresh_z(&leak_dkm, &leak_rng);
+}
 #endif

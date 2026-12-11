@@ -5,7 +5,8 @@ usage: gen_leak_inputs.py <target> <n> <seed> <header.h> <classes.txt> [matched|
 
 target 1 (decode):  word0 = two 16-bit secret coefficients; class 0 (fixed): both = FIXED_X; class 1 (random): each uniform in [0, q)
 target 8 (the re-encryption's interval check): as target 1
-target 2/3/4/7/9 (compare, shares-in compare, AES, masked Keccak round, masked CBD): word0 = the class (0 fixed, 1 random)
+target 2/3/4/7/9 (compare, shares-in compare, AES, masked Keccak round, masked CBD) and 10-13 (brief 14: masked sponge absorb,
+squeeze, key choice on shares, z refresh): word0 = the class (0 fixed, 1 random)
 word1 = a per-trace 32-bit seed (shares, masks, random data are made from it on the core, outside the window)
 With "matched" (decode only) the random class draws x from [833, 2496], where the decoded bit is 1, the same as for the fixed x:
 the decoded message bit is then identical in both classes, so a difference is leakage of x beyond that bit.

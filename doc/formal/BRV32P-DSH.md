@@ -489,8 +489,8 @@ sky130 and ASAP7 at its typical corner.
 |---|---|---|---|
 | Constant-time Decaps | Valid and tampered ciphertexts take equal cycles: on the board for 6 keys (seed 1: 1,397,493; seeds 2–6: 1,397,620 to 1,481,245, varying with the key, not the ciphertext); in simulation zero spread for the reference C (1,717,973) and Xbrvdsp (1,395,112) builds; a deliberately leaky compare spreads by 7,359 cycles, so the test can fail | Board, Sim | `doc/constant_time.md` |
 | Zkt timing | Zkne AES takes 5,018 cycles for both keys and plaintexts; `gfmul4` syndromes 6,221 for both words; the T-table AES and log-table syndromes do not | Sim | `README.md` |
-| Masked Decaps | Secret shares through the products and inverse NTT, masked decode, masked Keccak (G and the PRF), masked re-encryption and a compare on shares; 4,823,414 cycles (reference C) and 4,267,069 (Xbrvdsp), 3.23 and 3.62 times the unmasked on the same RTL; zero cycle spread | Sim | `doc/masked_mlkem.md` |
-| Leakage (TVLA) | In a Hamming-distance model of the RTL: the first masked build failed (largest \|t\| 18.8 and 199.3); after separating the shares in the pipeline it passes (3.9 and 3.5 against 4.5), and so do the masked Keccak round, the re-encryption's interval check and the masked sampling (3.4, 3.4, 3.0); unmasked and broken-mask builds fail; second order fails as expected (31.5) | Sim | `doc/leakage_assessment.md` |
+| Masked Decaps | Secret shares through the products and inverse NTT, masked decode, masked Keccak (G, the PRF and J), masked re-encryption, a compare on shares and the key chosen on shares; 4,841,373 cycles (reference C) and 4,257,950 (Xbrvdsp), 6.44 and 9.92 times the unmasked on the same RTL; zero cycle spread | Sim | `doc/masked_mlkem.md` |
+| Leakage (TVLA) | In a Hamming-distance model of the RTL: the first masked build failed (largest \|t\| 18.8 and 199.3); after separating the shares in the pipeline it passes (3.9 and 3.5 against 4.5), and so do the masked Keccak round, the re-encryption's interval check and the masked sampling (3.4, 3.4, 3.0) and the sponge absorb, squeeze, key choice and refresh of `z` (4.4, 3.5, 2.6, 3.2); unmasked and broken-mask builds fail; second order fails as expected (31.5) | Sim | `doc/leakage_assessment.md` |
 | Secure boot | ROM hashes the image with Zknh; the fuse block compares in hardware; the fetch gate blocks code outside the ROM until BOOTED. Board: genuine image booted, one-bit-flipped image refused; fuse block and gate properties proved with sby | Board, Sim | `doc/secure_boot.md` |
 | Zkr entropy | `seed` CSR with BIST, WAIT, ES16, DEAD; repetition-count and adaptive-proportion tests take a failed source to DEAD until reset; DEAD sticky and the access rules proved unbounded; raw bits from the board measured with the SP 800-90B tool (0.566 to 0.774 bit per raw sample, 7 Dec 2026) | Sim; board measurement | `doc/entropy_source.md` |
 
@@ -499,7 +499,7 @@ What these do not cover, stated plainly:
 - Constant time is checked in cycles only, not power or electromagnetic emission; the reference-C build was not run
   on the board.
 - The leakage results are from a simulated power model with placeholder noise and no glitches; no board power trace
-  has been taken. `J(z || c)`, the rejection key, is not masked.
+  has been taken. The load of a plain key when it is split into shares (once per key) is not masked; a key stored as shares avoids it.
 - Secure boot compares a digest, not a signature; there is no rollback protection, and the "fuse" is a build-time
   parameter, not one-time-programmable memory.
 - The Zkr ring-oscillator source has a min-entropy figure from the board (0.566 to 0.774 bit per raw sample, three builds, 7 Dec 2026), measured in a capture bench of its own, not inside a core build, at one temperature and with a clean supply. The ML-KEM board demo takes
@@ -702,3 +702,4 @@ The board build and loading procedure are in `doc/board_bringup.md`; the ten-min
 | 1.7 | 2026-12-10 | Brendan Lynskey | ML-KEM figures with the Keccak permutation in scheduled assembly (RS 1.13): Decaps 597,809 cycles (761,315 before), the whole-operation rows of the benchmark table and chart re-measured with the 8 KB I-cache, the Keccak-unit estimate rescaled to 1.9×. |
 | 1.8 | 2026-12-10 | Brendan Lynskey | Masked Decaps and leakage rows: masked Keccak and the masked re-encryption, their cycles and simulated TVLA results (RS 1.14). |
 | 1.9 | 2026-12-11 | Brendan Lynskey | ML-KEM figures after the word-wise sampling, compression and encoding loops (RS 1.16): Decaps 425,600 cycles (597,809 before), the whole-operation rows of the benchmark table and chart re-measured, REQ-PERF-3 Met, the Keccak-unit estimate rescaled to 2.5×. |
+| 1.10 | 2026-12-11 | Brendan Lynskey | Masked Decaps and leakage rows: `J(z || c)` and the key choice masked, the sponges' byte conversions in assembly; cycles and simulated TVLA results (RS 1.17). |

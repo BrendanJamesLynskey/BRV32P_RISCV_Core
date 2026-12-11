@@ -16,7 +16,13 @@
    On the core with MASK_SEP > 0 the round is assembly (keccak_masked_round, written by gen_keccak_masked_asm.py)
    that follows the share rules of mlkem_masked.inc; the C below is the specification of it, the host's version and
    the MASK_SEP = 0 build. -DKEM_BROKEN_KECCAK is a deliberately broken variant for the leakage assessment (chi on the
-   recombined lanes); never the default. */
+   recombined lanes); never the default.
+
+   The sponges (brief 14): the byte packing of the absorb and the squeeze, the random-word feed of each round and the
+   word routines of J(z || c) are assembly on the core too (keccak_masked_sponge.inc, from the same generator), one
+   share per call. Three sponges: G (SHA3-512 of m' || h), the PRF (SHAKE256 of r' || nonce) and J (SHAKE256 of z || c,
+   six blocks); in each the shared 32 bytes are the start of the first block and the rest is public, absorbed into
+   share A. -DKEM_BROKEN_SPONGE is the deliberately broken variant for their leakage windows; never the default. */
 
 /* The two shares' state and work arrays, 52 words each so that no two share a 16-byte cache line, and zero lines the
    assembly loads and stores between shares (so the data paths go from one share to zero, never to the other share). */
@@ -121,18 +127,26 @@ static void keccak_masked_round(kmask_t *st, const uint32_t *rnd, const uint32_t
 }
 #endif
 
-/* Keccak-f[1600] on the shares: 24 rounds, 50 fresh random words each */
-static void keccak_masked_f1600(kmask_t *st, prng_t *rng)
-{
-  uint32_t rnd[50];
-  for (unsigned r = 0; r < 24; r++) {
-    for (unsigned i = 0; i < 50; i++)
-      rnd[i] = prng_next(rng);
-    keccak_masked_round(st, rnd, KM_RCI + 2 * r);
-  }
-}
+/* ---- brief 14: the byte packing, the random-word feed and the word routines, one share per call --------------------
 
-/* ---- lanes to and from the interleaved form (as keccak.c; one share at a time) ---- */
+   On the core (MASK_SEP > 0) these are assembly (keccak_masked_sponge.inc, written by gen_keccak_masked_asm.py) with the
+   round's share rules: each call handles one share, or public data, or random words, and starts and ends by clearing
+   every register and putting zeros through the data paths; the caller writes MASK_SEP constant writes between the call
+   for share A and the call for share B. The C below is the specification of each, the host's version and the
+   MASK_SEP = 0 build. Every pointer is word-aligned on the core. */
+/* a public little-endian word from bytes */
+static uint32_t km_ld4(const uint8_t *p) { return p[0] | (p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24); }
+
+#if (MASK_SEP > 0 || defined(MASK_ASM)) && defined(__riscv)
+#define KM_SPONGE_ASM 1
+void km_absorb(uint32_t *s, const void *in, unsigned nlanes, const uint32_t *zero);
+void km_squeeze(const uint32_t *s, void *out, unsigned nlanes, const uint32_t *zero);
+void km_rnd_fill(prng_t *p, uint32_t *dst, unsigned n, const uint32_t *zero);
+void km_select(uint32_t *dst, const uint32_t *src, unsigned n, uint32_t mask, const uint32_t *zero);
+void km_xorw(uint32_t *dst, const uint32_t *src, unsigned n, const uint32_t *zero);
+#include "keccak_masked_sponge.inc"
+#else
+#define KM_SPONGE_ASM 0
 
 static uint32_t km_unzip(uint32_t x)
 {
@@ -152,26 +166,61 @@ static uint32_t km_zip(uint32_t x)
   t = (x ^ (x >> 1)) & 0x22222222u; x ^= t ^ (t << 1);
   return x;
 }
+static void km_st(uint8_t *p, uint32_t x) { p[0] = (uint8_t)x; p[1] = (uint8_t)(x >> 8); p[2] = (uint8_t)(x >> 16); p[3] = (uint8_t)(x >> 24); }
 
-/* xor len bytes (from byte position pos of the rate) into one share's state words */
-static void km_xor_bytes(uint32_t *s, unsigned pos, const uint8_t *in, unsigned len)
+/* s ^= nlanes lanes of in (8 little-endian bytes each), in the bit-interleaved form (as keccak.c) */
+static void km_absorb(uint32_t *s, const void *in, unsigned nlanes, const uint32_t *zero)
 {
-  for (unsigned j = 0; j < len; j++, pos++) {
-    unsigned sh = (pos & 7) * 8;
-    uint32_t lo = sh < 32 ? (uint32_t)in[j] << sh : 0, hi = sh < 32 ? 0 : (uint32_t)in[j] << (sh - 32);
-    uint32_t a = km_unzip(lo), b = km_unzip(hi);
-    s[2 * (pos >> 3)] ^= (a & 0xFFFFu) | (b << 16);
-    s[2 * (pos >> 3) + 1] ^= (a >> 16) | (b & 0xFFFF0000u);
+  const uint8_t *p = in;
+  (void)zero;
+  for (unsigned i = 0; i < nlanes; i++, p += 8) {
+    uint32_t a = km_unzip(km_ld4(p)), b = km_unzip(km_ld4(p + 4));
+    s[2 * i] ^= (a & 0xFFFFu) | (b << 16);
+    s[2 * i + 1] ^= (a >> 16) | (b & 0xFFFF0000u);
   }
 }
-
-static void km_get_bytes(const uint32_t *s, unsigned pos, uint8_t *out, unsigned len)
+static void km_squeeze(const uint32_t *s, void *out, unsigned nlanes, const uint32_t *zero)
 {
-  for (unsigned j = 0; j < len; j++, pos++) {
-    uint32_t e = s[2 * (pos >> 3)], o = s[2 * (pos >> 3) + 1];
-    uint32_t lo = km_zip((e & 0xFFFFu) | (o << 16)), hi = km_zip((e >> 16) | (o & 0xFFFF0000u));
-    unsigned sh = (pos & 7) * 8;
-    out[j] = (uint8_t)(sh < 32 ? lo >> sh : hi >> (sh - 32));
+  uint8_t *p = out;
+  (void)zero;
+  for (unsigned i = 0; i < nlanes; i++, p += 8) {
+    uint32_t e = s[2 * i], o = s[2 * i + 1];
+    km_st(p, km_zip((e & 0xFFFFu) | (o << 16)));
+    km_st(p + 4, km_zip((e >> 16) | (o & 0xFFFF0000u)));
+  }
+}
+static void km_rnd_fill(prng_t *p, uint32_t *dst, unsigned n, const uint32_t *zero)
+{
+  (void)zero;
+  for (unsigned i = 0; i < n; i++)
+    dst[i] = prng_next(p);
+}
+static void km_select(uint32_t *dst, const uint32_t *src, unsigned n, uint32_t mask, const uint32_t *zero)
+{
+  (void)zero;
+  for (unsigned i = 0; i < n; i++)
+    dst[i] ^= mask & (dst[i] ^ src[i]);
+}
+static void km_xorw(uint32_t *dst, const uint32_t *src, unsigned n, const uint32_t *zero)
+{
+  (void)zero;
+  for (unsigned i = 0; i < n; i++)
+    dst[i] ^= src[i];
+}
+#endif
+
+/* the zero line the word routines put through the data paths when no kmask_t is at hand */
+static uint32_t km_zero[4] __attribute__((aligned(16)));
+static uint32_t km_rnd[52] __attribute__((aligned(16)));   /* one round's 50 random words (and pad to a line) */
+
+/* Keccak-f[1600] on the shares: 24 rounds, 50 fresh random words each (km_rnd_fill: the feed, in assembly on the core) */
+static void keccak_masked_f1600(kmask_t *st, prng_t *rng)
+{
+  for (unsigned r = 0; r < 24; r++) {
+    km_rnd_fill(rng, km_rnd, 50, st->zero);
+    SEP();
+    keccak_masked_round(st, km_rnd, KM_RCI + 2 * r);
+    SEP();
   }
 }
 
@@ -182,47 +231,128 @@ static void km_init(kmask_t *st)
     w[i] = 0;
 }
 
-/* A sponge whose input is in0 ^ in1 (shared, inlen bytes) followed by pub (public, publen bytes), the whole
-   input shorter than the rate; out0 ^ out1 is outlen bytes of output. pad: 0x06 for SHA3, 0x1F for SHAKE. */
-static void km_sponge(uint8_t *out0, uint8_t *out1, unsigned outlen, const uint8_t *in0, const uint8_t *in1,
-                      unsigned inlen, const uint8_t *pub, unsigned publen, unsigned rate, uint8_t pad, prng_t *rng)
+/* The first block of a masked sponge: the shared 32 bytes in0 ^ in1 into lanes 0 to 3 (share A's into share A, share
+   B's into share B), then publanes public lanes (the rest of the block, with the padding when this is the last block)
+   into share A. -DKEM_BROKEN_SPONGE is a deliberately broken variant for the leakage assessment: the two shares of the
+   input are recombined into share A (the state is right, but the input passes through registers unmasked); never the
+   default. */
+static void km_absorb_first(kmask_t *st, const void *in0, const void *in1, const uint32_t *pub, unsigned publanes)
+{
+#ifdef KEM_BROKEN_SPONGE
+  uint32_t w[8];
+  for (unsigned i = 0; i < 8; i++)
+    w[i] = ((const uint32_t *)in0)[i] ^ ((const uint32_t *)in1)[i];
+  km_absorb(st->sa, w, SYM_BYTES / 8, st->zero);
+#else
+  km_absorb(st->sa, in0, SYM_BYTES / 8, st->zero);  /* share A */
+  SEP();
+#endif
+  if (publanes)
+    km_absorb(st->sa + 2 * (SYM_BYTES / 8), pub, publanes, st->zero);   /* public, into share A */
+  SEP();
+#ifndef KEM_BROKEN_SPONGE
+  km_absorb(st->sb, in1, SYM_BYTES / 8, st->zero);  /* share B */
+  SEP();
+#endif
+}
+
+/* nlanes lanes of output from lane pos: share A's to out0, then share B's to out1. -DKEM_BROKEN_SPONGE: the lanes are
+   recombined into out0 and out1 gets zeros (deliberately broken, never the default). */
+static void km_squeeze_lanes(kmask_t *st, unsigned pos, void *out0, void *out1, unsigned nlanes)
+{
+#ifdef KEM_BROKEN_SPONGE
+  static uint32_t w[2 * 17];
+  for (unsigned i = 0; i < 2 * nlanes; i++)
+    w[i] = st->sa[2 * pos + i] ^ st->sb[2 * pos + i];
+  km_squeeze(w, out0, nlanes, st->zero);
+  for (unsigned i = 0; i < 2 * nlanes; i++)
+    ((uint32_t *)out1)[i] = 0;
+#else
+  km_squeeze(st->sa + 2 * pos, out0, nlanes, st->zero);
+  SEP();
+  km_squeeze(st->sb + 2 * pos, out1, nlanes, st->zero);
+  SEP();
+#endif
+}
+
+/* A sponge whose input is in0 ^ in1 (shared, 32 bytes) followed by public bytes; pub holds them already padded, word-
+   aligned, as publanes lanes (32 bytes + publanes lanes is a whole number of blocks); out0 ^ out1 is outlen bytes of
+   output (a multiple of 8). The shared part is in the first block. rate: bytes; pad: done by the caller. */
+static void km_sponge_pub(void *out0, void *out1, unsigned outlen, const void *in0, const void *in1,
+                          const uint32_t *pub, unsigned publanes, unsigned rate, prng_t *rng)
 {
   static kmask_t st;
-  uint8_t b = pad, e = 0x80;
+  unsigned rl = rate / 8, first = rl - SYM_BYTES / 8;
   km_init(&st);
-  km_xor_bytes(st.sa, 0, in0, inlen);              /* share A, with the public part and the padding */
-  km_xor_bytes(st.sa, inlen, pub, publen);
-  km_xor_bytes(st.sa, inlen + publen, &b, 1);
-  km_xor_bytes(st.sa, rate - 1, &e, 1);
-  SEP();
-  km_xor_bytes(st.sb, 0, in1, inlen);              /* share B */
-  SEP();
-  unsigned pos = 0;
+  km_absorb_first(&st, in0, in1, pub, first);
   keccak_masked_f1600(&st, rng);
-  while (outlen) {
-    if (pos == rate) {
+  pub += 2 * first;
+  publanes -= first;
+  while (publanes) {                                /* the further blocks: public, into share A */
+    km_absorb(st.sa, pub, rl, st.zero);
+    SEP();
+    keccak_masked_f1600(&st, rng);
+    pub += 2 * rl;
+    publanes -= rl;
+  }
+  unsigned pos = 0, ol = outlen / 8;
+  uint8_t *o0 = out0, *o1 = out1;
+  while (ol) {
+    if (pos == rl) {
       keccak_masked_f1600(&st, rng);
       pos = 0;
     }
-    unsigned n = outlen < rate - pos ? outlen : rate - pos;
-    km_get_bytes(st.sa, pos, out0, n);
-    SEP();
-    km_get_bytes(st.sb, pos, out1, n);
-    SEP();
-    out0 += n; out1 += n; outlen -= n; pos += n;
+    unsigned n = ol < rl - pos ? ol : rl - pos;
+    km_squeeze_lanes(&st, pos, o0, o1, n);
+    o0 += 8 * n; o1 += 8 * n; ol -= n; pos += n;
   }
+}
+
+/* xor byte b at byte position pos of a word array (the padding of the public lanes) */
+static void km_pad_byte(uint32_t *w, unsigned pos, uint8_t b)
+{
+  w[pos >> 2] ^= (uint32_t)b << (8 * (pos & 3));
 }
 
 /* G = SHA3-512(m || h) with m shared: (K', r') shared */
 static void km_sha3_512(uint8_t g0[64], uint8_t g1[64], const uint8_t m0[SYM_BYTES], const uint8_t m1[SYM_BYTES],
                         const uint8_t h[SYM_BYTES], prng_t *rng)
 {
-  km_sponge(g0, g1, 64, m0, m1, SYM_BYTES, h, SYM_BYTES, SHA3_512_RATE, 0x06, rng);
+  static uint32_t pub[(SHA3_512_RATE - SYM_BYTES) / 4];
+  for (unsigned i = 0; i < SYM_BYTES / 4; i++)
+    pub[i] = km_ld4(h + 4 * i);
+  for (unsigned i = SYM_BYTES / 4; i < sizeof pub / 4; i++)
+    pub[i] = 0;
+  km_pad_byte(pub, SYM_BYTES, 0x06);
+  km_pad_byte(pub, SHA3_512_RATE - SYM_BYTES - 1, 0x80);
+  km_sponge_pub(g0, g1, 64, m0, m1, pub, (SHA3_512_RATE - SYM_BYTES) / 8, SHA3_512_RATE, rng);
 }
 
 /* PRF_eta(r, nonce) = SHAKE256(r || nonce) with r shared: 64 eta bytes, shared */
 static void km_prf(uint8_t *o0, uint8_t *o1, unsigned eta, const uint8_t r0[SYM_BYTES], const uint8_t r1[SYM_BYTES],
                    uint8_t nonce, prng_t *rng)
 {
-  km_sponge(o0, o1, 64 * eta, r0, r1, SYM_BYTES, &nonce, 1, SHAKE256_RATE, 0x1F, rng);
+  static uint32_t pub[(SHAKE256_RATE - SYM_BYTES) / 4];
+  for (unsigned i = 0; i < sizeof pub / 4; i++)
+    pub[i] = 0;
+  km_pad_byte(pub, 0, nonce);
+  km_pad_byte(pub, 1, 0x1F);
+  km_pad_byte(pub, SHAKE256_RATE - SYM_BYTES - 1, 0x80);
+  km_sponge_pub(o0, o1, 64 * eta, r0, r1, pub, (SHAKE256_RATE - SYM_BYTES) / 8, SHAKE256_RATE, rng);
+}
+
+/* J(z || c) = SHAKE256(z || c, 32 bytes) with z shared (brief 14): the rejection key comes out shared. 32 + 768 bytes
+   is 6 blocks of 136: six masked permutations. */
+#define KM_J_LANES ((6 * SHAKE256_RATE - SYM_BYTES) / 8)
+static void km_j(uint32_t k0[SYM_BYTES / 4], uint32_t k1[SYM_BYTES / 4], const uint32_t z0[SYM_BYTES / 4],
+                 const uint32_t z1[SYM_BYTES / 4], const uint8_t c[KEM_CT_BYTES], prng_t *rng)
+{
+  static uint32_t pub[2 * KM_J_LANES];
+  for (unsigned i = 0; i < KEM_CT_BYTES / 4; i++)
+    pub[i] = km_ld4(c + 4 * i);
+  for (unsigned i = KEM_CT_BYTES / 4; i < 2 * KM_J_LANES; i++)
+    pub[i] = 0;
+  km_pad_byte(pub, KEM_CT_BYTES, 0x1F);
+  km_pad_byte(pub, 8 * KM_J_LANES - 1, 0x80);
+  km_sponge_pub(k0, k1, SYM_BYTES, z0, z1, pub, KM_J_LANES, SHAKE256_RATE, rng);
 }

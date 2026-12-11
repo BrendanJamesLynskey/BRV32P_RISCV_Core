@@ -23,6 +23,7 @@ abstract: How the BRV32P RV32IMAC core and SoC are verified, and what the eviden
 | 1.9 | 2026-12-11 | Brendan Lynskey | Gap G2: `pc_fwd` at depth 30 did not finish with yices or bitwuzla either (GitHub, 5 h 35 min each; bitwuzla locally, 13 h 58 min); REQ-VER-2 names its arithmetic units (RS 1.15) |
 | 1.10 | 2026-12-11 | Brendan Lynskey | REQ-PERF-3 result (RS 1.16): Decaps 425,600 cycles, under the hand-optimised target; now Met; the REQ-SEC-7 windows re-run after the change |
 | 1.11 | 2026-12-11 | Brendan Lynskey | CI only, no status changed: the masked ML-KEM jobs run on Verilator (minutes, not hours), Icarus nightly and for one masked case on every push; the formal-full shards keep their sby logs as artifacts |
+| 1.12 | 2026-12-11 | Brendan Lynskey | K15: the TVLA results of the masked `J` work (RS 1.17): four new windows (absorb, squeeze, key choice on shares, refresh of `z`) and their broken builds, the earlier windows re-run |
 
 This plan is built from the repository by `tools/docs/build_docs.py`. The requirement tables, the test-plan tables
 and the sign-off table are copied in at build time from `doc/specification.md` and `doc/verification/testplan.md`,
@@ -394,7 +395,7 @@ the directed tests kill 11 of 11 seeded RTL faults (`tests/mutants/`, run nightl
 | K12 | Board soak, A extension | about 54,000 programs, 12 mismatches, all a Spike reservation artefact (shown for 11 with a patched Spike; the 12th shows the same pattern) | measured on the board | `doc/board_soak.md` |
 | K13 | In-FPGA harness | 76 of 76 unit checks; on the board, 60 of 60 soak programs through the harness | simulation and board | `doc/test_harness.md` |
 | K14 | Constant-time Decaps | spread 0 cycles (reference C and Xbrvdsp, simulation); equal valid and tampered for 6 keys on the board (Xbrvdsp); leaky variant spreads 7,359 | simulation and board | `doc/constant_time.md` |
-| K15 | TVLA, masked Decaps after share separation | largest abs(t) 3.9 (decode; 3.6 when re-run on 10 Dec 2026) and 3.5 (compare of shares), threshold 4.5; before the fix 18.8 and 199.3; second order fails (31.5) as expected; added 10 Dec 2026: masked Keccak round 3.4, the re-encryption's interval check 3.4, masked sampling 3.0, their broken builds 61.1, 45.8 and 8.0 | simulation (model) | `doc/leakage_assessment.md` |
+| K15 | TVLA, masked Decaps after share separation | largest abs(t) 3.9 (decode; 3.6 when re-run on 10 Dec 2026) and 3.5 (compare of shares), threshold 4.5; before the fix 18.8 and 199.3; second order fails (31.5) as expected; added 10 Dec 2026: masked Keccak round 3.4, the re-encryption's interval check 3.4, masked sampling 3.0, their broken builds 61.1, 45.8 and 8.0; added 11 Dec 2026: the sponge absorb 4.4, squeeze 3.5, key choice on shares 2.6 and refresh of `z` 3.2, their broken builds 65.5, 80.9, 36.4 and 27.9 (HD model) | simulation (model) | `doc/leakage_assessment.md` |
 
 Five of the seven mutation survivors (R4, `03-cocotb-pyuvm.md`, section 4) each change nothing visible at the block's pins:
 

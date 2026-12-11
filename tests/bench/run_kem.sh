@@ -127,10 +127,10 @@ for be in "${backends[@]}"; do
   if [ "${MASKED:-0}" = 1 ] && [ "${BROKEN:-0}" != 1 ]; then
     # the separated build: every share operation is one of the assembly routines with the share rules
     # (doc/masked_mlkem.md); a build that fell back to the C text would still give the right key
-    for f in keccak_masked_round decode_bit_acc interval_bit_acc cbd_acc; do
+    for f in keccak_masked_round decode_bit_acc interval_bit_acc cbd_acc km_absorb km_squeeze km_rnd_fill km_select km_xorw; do
       "${CROSS}nm" "$elf" | grep -q " T $f\$" || { echo "kem_$be$suffix: $f missing: not the separated build"; exit 1; }
     done
-    echo "kem_$be$suffix: the separated build (keccak_masked_round, decode_bit_acc, interval_bit_acc, cbd_acc)"
+    echo "kem_$be$suffix: the separated build (keccak_masked_round, decode_bit_acc, interval_bit_acc, cbd_acc, km_absorb, km_squeeze, km_rnd_fill, km_select, km_xorw)"
   fi
   "${CROSS}objcopy" -O binary "$elf" "$B/kem_$be$suffix.bin"
   python3 "$ROOT/tests/isa/elf2hex.py" "$B/kem_$be$suffix.bin" "$B/kem_$be$suffix.hex"
