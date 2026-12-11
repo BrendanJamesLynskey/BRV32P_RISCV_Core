@@ -2,7 +2,7 @@
 title: BRV32P Datasheet
 docnum: BRV32P-DSH
 revision: 1.9
-date: 2026-12-10
+date: 2026-12-11
 status: Released
 abstract: BRV32P is a 32-bit RISC-V soft core (RV32IMACB, Machine mode) with a five-stage in-order pipeline, branch prediction, an 8 KB instruction cache and a 2 KB data cache, an AXI4-Lite fabric and a small peripheral set. It implements the ratified B extension (Zba, Zbb, Zbs), Zcb and Zicond, and adds the ratified scalar-cryptography extensions (Zbkb, Zbkc, Zbkx, Zknh, Zkne, Zknd), a Zkr entropy source, and its own Xbrvdsp extension for signal processing, finite fields and ML-KEM arithmetic. This datasheet gives the features, interfaces, parameters, memory map, performance, FPGA and ASIC implementation results, security features, software support, verification status and known limitations. Every number names its source document and whether it was measured on the board, came from simulation or is a tool estimate.
 ---
@@ -701,4 +701,4 @@ The board build and loading procedure are in `doc/board_bringup.md`; the ten-min
 | 1.6 | 2026-12-09 | Brendan Lynskey | Verification rows (brief 08): `liveness` passes at its derived horizon of 41 (it failed at 40); the I-cache proved at its built 256 sets; `pc_fwd` at 30 not finished |
 | 1.7 | 2026-12-10 | Brendan Lynskey | ML-KEM figures with the Keccak permutation in scheduled assembly (RS 1.13): Decaps 597,809 cycles (761,315 before), the whole-operation rows of the benchmark table and chart re-measured with the 8 KB I-cache, the Keccak-unit estimate rescaled to 1.9×. |
 | 1.8 | 2026-12-10 | Brendan Lynskey | Masked Decaps and leakage rows: masked Keccak and the masked re-encryption, their cycles and simulated TVLA results (RS 1.14). |
-| 1.9 | 2026-12-10 | Brendan Lynskey | ML-KEM figures after the word-wise sampling, compression and encoding loops (RS 1.15): Decaps 425,600 cycles (597,809 before), the whole-operation rows of the benchmark table and chart re-measured, REQ-PERF-3 Met, the Keccak-unit estimate rescaled to 2.5×. |
+| 1.9 | 2026-12-11 | Brendan Lynskey | ML-KEM figures after the word-wise sampling, compression and encoding loops (RS 1.15): Decaps 425,600 cycles (597,809 before), the whole-operation rows of the benchmark table and chart re-measured, REQ-PERF-3 Met, the Keccak-unit estimate rescaled to 2.5×. |

@@ -28,8 +28,8 @@ equal, and a pass in this model is not a claim about silicon.
 * The cost of the separation is nil once the code is small: the separated Decaps takes 2,222,757 cycles against 2,224,027 for the first
   masked version and 1,717,973 unmasked (`doc/masked_mlkem.md`, Cost).
 * **Masked Keccak and the masked re-encryption** (10 Dec 2026): one round of masked Keccak-f[1600], the compare's interval check
-  and the masked centred binomial sampling pass first order in the model (largest |t| 3.4 to 3.7), and their broken builds fail
-  (61.1, 45.8, 8.0). Two leaks through the data cache's read port were found by the test on the way and fixed ("Masked Keccak
+  and the masked centred binomial sampling pass first order in the model (largest |t| 3.0 to 4.4 in the re-run after the word-wise loops of `doc/lattice_crypto.md` step 8, 3.0 to 3.7 in the first run), and their broken builds fail
+  (58.5, 52.7, 12.8; first run 61.1, 45.8, 8.0). Two leaks through the data cache's read port were found by the test on the way and fixed ("Masked Keccak
   and the masked re-encryption", below), one of them also in the existing decode.
 * What this is not: a measurement. Hamming-distance model of RTL registers with equal weights, white Gaussian noise of a placeholder
   size, no glitches, no clock tree, no supply network. It supports one point, the one the brief suspected: **a masked program on a
@@ -139,7 +139,7 @@ masked code's own generator, not from the Zkr entropy source.
 |---|---|---|---|---|---|---|
 | Message decode, unmasked | unmasked | 3992 (2011 / 1981) | 93 | 82.7 (FAIL) | 60.4 (FAIL) | 77.4 (FAIL) |
 | Message decode, masked, before the fix (no share separation) | masked | 2992 (1480 / 1512) | 2999 | 18.8 (FAIL) | 3.3 (pass) | 16.4 (FAIL) |
-| Message decode, masked, shares separated (re-run 10 Dec 2026; before: N 1962, 3,799 cycles, 3.9 in each model) | masked | 2946 (1462 / 1484) | 2921 | 3.6 (pass) | 3.5 (pass) | 3.6 (pass) |
+| Message decode, masked, shares separated (re-run after the word-wise loops of step 8, 10 Dec 2026; the first re-run: N 2946, 2,921 cycles, 3.6, 3.5, 3.6; before the fix: N 1962, 3,799 cycles, 3.9 in each model) | masked | 2944 (1452 / 1492) | 2858 | 3.6 (pass) | 3.7 (pass) | 3.6 (pass) |
 | Message decode, broken mask | broken | 3992 (2011 / 1981) | 163 | 25.7 (FAIL) | 29.5 (FAIL) | 28.0 (FAIL) |
 | Decode, unmasked, bit-matched classes | unmasked | 3992 (2011 / 1981) | 93 | 85.4 (FAIL) | 60.5 (FAIL) | 82.7 (FAIL) |
 | Decode, masked, shares separated, bit-matched classes | masked | 2946 (1449 / 1497) | 3799 | 3.5 (pass) | 3.5 (pass) | 3.7 (pass) |
@@ -259,13 +259,13 @@ threshold 4.5 confirmed in both halves; simulated; glitches not modelled.
 
 | Result | N (fixed / random) | cycles | HD max abs t | HW max abs t | HD+HW max abs t |
 |---|---|---|---|---|---|
-| Masked Keccak, one round, shares separated | 1930 (932 / 998) | 2739 | 3.4 (pass) | 3.7 (pass) | 3.6 (pass) |
-| Masked Keccak, one round, broken mask | 1992 (960 / 1032) | 8937 | 61.1 (FAIL) | 57.9 (FAIL) | 56.8 (FAIL) |
-| Null run: masked Keccak round, identical inputs, random labels | 1930 (958 / 972) | 2739 | 3.8 (pass) | 4.1 (pass) | 3.9 (pass) |
-| Interval check, shares separated | 2992 (1453 / 1539) | 2962 | 3.4 (pass) | 3.5 (pass) | 3.5 (pass) |
-| Interval check, broken mask | 1876 (1298 / 578) | 165 | 45.8 (FAIL) | 47.1 (FAIL) | 63.7 (FAIL) |
-| Masked centred binomial sampling, shares separated | 2992 (1453 / 1539) | 806 | 3.0 (pass) | 2.9 (pass) | 3.0 (pass) |
-| Masked centred binomial sampling, broken mask | 2992 (1453 / 1539) | 123 | 8.0 (FAIL) | 7.7 (FAIL) | 7.8 (FAIL) |
+| Masked Keccak, one round, shares separated | 1898 (920 / 978) | 2726 | 4.4 (pass) | 3.6 (pass) | 4.0 (pass) |
+| Masked Keccak, one round, broken mask | 1812 (868 / 944) | 8802 | 58.5 (FAIL) | 54.3 (FAIL) | 59.7 (FAIL) |
+| Null run: masked Keccak round, identical inputs, random labels | 1898 (942 / 956) | 2726 | 3.6 (pass) | 3.8 (pass) | 3.9 (pass) |
+| Interval check, shares separated | 2992 (1453 / 1539) | 2959 | 4.0 (pass) | 4.2 (pass) | 3.9 (pass) |
+| Interval check, broken mask | 2060 (1431 / 629) | 162 | 52.7 (FAIL) | 56.7 (FAIL) | 64.2 (FAIL) |
+| Masked centred binomial sampling, shares separated | 2946 (1429 / 1517) | 809 | 3.1 (pass) | 3.0 (pass) | 3.0 (pass) |
+| Masked centred binomial sampling, broken mask | 2992 (1453 / 1539) | 123 | 12.8 (FAIL) | 9.5 (FAIL) | 14.4 (FAIL) |
 
 Without noise (sigma 0) the separated Keccak round and sampling stay under 4.5 (3.8 and 2.6 in the HD model); the interval
 check reaches 6.0 at one point without noise, not confirmed in the two halves (a pass by the method, and smaller than the
@@ -289,7 +289,9 @@ at whatever address the instruction in MEM computes, a load or not, and on a sto
    which the decode shares: its window was run again, below). This is a leak of the previous bit **within one Decaps**, which a
    window that gives every coefficient its own accumulator, as the decode window did, cannot see.
 
-Re-run of the decode window after that change (the routine gained one store): N 2946 (1462 / 1484), 2,921 cycles, largest |t| 3.6 in the HD model at sigma 5 and 3.5 without noise: pass (the results table above holds this re-run).
+Re-run of the decode window after that change (the routine gained one store): N 2946 (1462 / 1484), 2,921 cycles, largest |t| 3.6 in the HD model at sigma 5 and 3.5 without noise: pass.
+
+**Re-run after the word-wise sampling, compression and encoding loops (`doc/lattice_crypto.md`, step 8; 10 Dec 2026).** The masked assembly routines and their calling C were not changed, but the program around them was (a different layout of the code and of the data in the data cache, which decides what the read port shows), so all the windows above that the change could touch were run again on the same RTL model (seeds as before, N as the table; Verilator 5.048; simulated, sigma 5, glitches not modelled). The table above holds the re-run: every separated window passes (largest |t| 4.4, the masked Keccak round in the HD model; the window is 13 cycles shorter than before, 2,726, from the cache layout), and every broken build fails, as before. Two values are closer to the 4.5 threshold than in the first run, so the two windows were run with a second seed (42) as well: the Keccak round 3.6, 3.6 and 3.3, no point over 4.5; the interval check 4.0, 4.8 and 4.8 in the HD, HW and HD+HW models, one point over 4.5 in the last two, not confirmed in the two halves, so a pass by the method (without noise the first run's interval check also had one such point). The decode window is 2,858 cycles, 3.6 to 3.7. The leak-prone parts (the read-port rules of this section) were not changed.
 
 ## Second order
 

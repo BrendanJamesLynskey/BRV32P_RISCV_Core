@@ -2,7 +2,7 @@
 title: BRV32P Verification Plan
 docnum: BRV32P-VP
 revision: 1.9
-date: 2026-12-10
+date: 2026-12-11
 status: Released
 abstract: How the BRV32P RV32IMAC core and SoC are verified, and what the evidence shows. It sets out the verification strategy and its layers (Spike lockstep, riscv-formal and SVA proofs, constrained-random programs with functional coverage, cocotb and pyuvm unit benches, a UVM 1.2 environment, mutation testing, a board soak and side-channel checks), the environments, the testpoints and coverage model, the staged sign-off criteria V1 to V4 with their status, the results, the regression, and the gaps that remain with the plan for each.
 ---
@@ -20,7 +20,7 @@ abstract: How the BRV32P RV32IMAC core and SoC are verified, and what the eviden
 | 1.6 | 2026-12-10 | Brendan Lynskey | Gap G2: `pc_fwd` at depth 30 did not finish in a 14-hour local run either |
 | 1.7 | 2026-12-10 | Brendan Lynskey | REQ-PERF-3 result (RS 1.13): Decaps 597,809 cycles with the Keccak permutation in scheduled assembly (761,315 before); still Partly met |
 | 1.8 | 2026-12-10 | Brendan Lynskey | K15: the TVLA results of masked Keccak and the masked re-encryption (RS 1.14) |
-| 1.9 | 2026-12-10 | Brendan Lynskey | REQ-PERF-3 result (RS 1.15): Decaps 425,600 cycles, under the hand-optimised target; now Met |
+| 1.9 | 2026-12-11 | Brendan Lynskey | REQ-PERF-3 result (RS 1.15): Decaps 425,600 cycles, under the hand-optimised target; now Met; the REQ-SEC-7 windows re-run after the change |
 
 This plan is built from the repository by `tools/docs/build_docs.py`. The requirement tables, the test-plan tables
 and the sign-off table are copied in at build time from `doc/specification.md` and `doc/verification/testplan.md`,
