@@ -2,7 +2,8 @@
 """Generate keccak_masked_round, one round of first-order masked Keccak-f[1600] in RV32 assembly with Zbkb.
 
     gen_keccak_masked_asm.py > keccak_masked_round.inc     (the committed file; keccak_masked.inc includes it)
-    gen_keccak_masked_asm.py --check                       (exit 1 if the committed file is not what this writes)
+    gen_keccak_masked_asm.py --write                       (writes both committed files: the round and the sponge routines)
+    gen_keccak_masked_asm.py --check                       (exit 1 if a committed file is not what this writes)
 
 The output is a top-level asm block for a C file (so every build of the masked code gets it without a build
 step): the constant writes repeat MASK_SEP times (mlkem_masked.inc's SEP_STR), and the block switches Zbkb on for
@@ -219,6 +220,126 @@ def asm_lines():
     return [ln.replace("SEP ", "KSEP ") if ln.startswith("SEP ") else ln for ln in out]
 
 
+# ---- brief 14: the sponges' byte packing, the random-word feed and the word routines of J(z || c) -------------------
+#
+# Each routine handles ONE share (or public data, or random words) per call; the C caller (keccak_masked.inc) calls it
+# for share A, writes MASK_SEP constant writes, then calls it for share B. Every routine follows the round's rules:
+# - it saves the caller's callee-saved registers (and ra) to a static area, clears every register but its arguments,
+#   puts zeros through the load and store data paths (a load and a store of the caller's zero line), and flushes the
+#   stage registers; at the end it does the same again, restores the caller's registers and zeroes the save area (so
+#   the next call's saving store shows zero as the old word, not this call's saved values);
+# - so no register, stage register or data path goes from a value of one share to a value of the other: within a
+#   call every value is of the one share (or public, or random);
+# - immediates and shift amounts name x0, x2 (sp), x3 (gp), x4 (tp), or registers the routine cleared and keeps
+#   public (a5: Zbkb's zip and unzip carry 15 in the rs2 field; a6: a shift by 16; t6: an addi of -1);
+# - loops count down to zero (beqz presents the counter, a small value, to the D-cache read port), and leave before
+#   the pointer increments of their last pass: an increment's result is an address, and the D-cache read port shows the
+#   word there, so a pointer stepped past the end of one share's array shows the next object's first word. Found by the
+#   t-test on the key choice (brief 14): k1's pointer past its end was kb1[0] and kb1's was kb0[0], one cycle apart, so
+#   the read port went from one share of the rejection key's first word to the other (|t| 43.6 on the bus without noise).
+SV = ["ra", "s0", "s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8", "s9", "s10", "s11"]
+
+
+def rt_prologue(name, args, zero):
+    """save, clear all but the arguments, zero load and store through the zero line (register zero), flush"""
+    out = [".p2align 2", f".globl {name}", f".type {name}, @function", f"{name}:", "la t0, km_sv"]
+    out += [f"sw {r}, {4 * j}(t0)" for j, r in enumerate(SV)]
+    out += [f"li {r}, 0" for r in ALL if r not in args]
+    out += [f"lw t0, 0({zero})", f"sw zero, 4({zero})", "SEP t0"]
+    return out
+
+
+def rt_epilogue(name, zero):
+    out = [f"lw t0, 0({zero})", f"sw zero, 4({zero})"]
+    out += [f"li {r}, 0" for r in ALL] + ["SEP t0", "la t0, km_sv"]
+    out += [f"lw {r}, {4 * j}(t0)" for j, r in enumerate(SV)]
+    out += [f"sw zero, {4 * j}(t0)" for j in range(len(SV))]
+    out += ["li t0, 0", "ret", f".size {name}, .-{name}"]
+    return out
+
+
+def check_imm(lines):
+    """the immediates and shift amounts of the routines' bodies name only x0, sp, gp, tp, a5, a6 or t6"""
+    import re
+    ok = {0, 2, 3, 4, 15, 16, 31}
+    for ln in lines:
+        op = ln.split()[0] if ln.split() else ""
+        if op.startswith(".") or op.endswith(":") or op in ("la", "sw", "lw") and "km_sv" in ln:
+            continue
+        for m in re.finditer(r"(?<![\w.])(-?\d+)(?=\(|$)", ln):
+            assert int(m.group(1)) & 31 in ok, f"immediate in '{ln}' names x{int(m.group(1)) & 31}"
+
+
+def sponge_routines():
+    out = []
+    # void km_absorb(uint32_t *s, const void *in, unsigned nlanes, const uint32_t *zero): s ^= the lanes of in
+    # (little-endian bytes, 8 per lane) in the bit-interleaved form; in word-aligned, nlanes > 0
+    body = ["1:", "lw t0, 0(a1)", "lw t1, 4(a1)", "unzip t0, t0", "unzip t1, t1",
+            "pack t2, t0, t1", "srli t0, t0, 16", "srli t1, t1, 16", "pack t3, t0, t1",
+            "lw t4, 0(a0)", "xor t4, t4, t2", "sw t4, 0(a0)", "lw t5, 4(a0)", "xor t5, t5, t3", "sw t5, 4(a0)",
+            "addi a2, a2, -1", "beqz a2, 2f",
+            "addi a0, a0, 4", "addi a0, a0, 4", "addi a1, a1, 4", "addi a1, a1, 4", "j 1b", "2:"]
+    check_imm(body)
+    out += rt_prologue("km_absorb", {"a0", "a1", "a2", "a3"}, "a3") + body + rt_epilogue("km_absorb", "a3")
+    # void km_squeeze(const uint32_t *s, void *out, unsigned nlanes, const uint32_t *zero): the lanes of s as bytes
+    body = ["1:", "lw t0, 0(a0)", "lw t1, 4(a0)", "pack t2, t0, t1", "srli t0, t0, 16", "srli t1, t1, 16",
+            "pack t3, t0, t1", "zip t2, t2", "zip t3, t3", "sw t2, 0(a1)", "sw t3, 4(a1)",
+            "addi a2, a2, -1", "beqz a2, 2f",
+            "addi a0, a0, 4", "addi a0, a0, 4", "addi a1, a1, 4", "addi a1, a1, 4", "j 1b", "2:"]
+    check_imm(body)
+    out += rt_prologue("km_squeeze", {"a0", "a1", "a2", "a3"}, "a3") + body + rt_epilogue("km_squeeze", "a3")
+    # void km_rnd_fill(prng_t *p, uint32_t *dst, unsigned n, const uint32_t *zero): n words of xoshiro128**, as
+    # prng_next (mlkem_masked.inc), p->words += n; random words only, no share
+    body = ["lw t0, 0(a0)", "lw t1, 4(a0)", "lw t2, 8(a0)", "lw t3, 12(a0)", "mv a4, a2", "li a5, 0", "li a6, 0",
+            "1:", "slli t4, t1, 2", "add t4, t4, t1", "rori t4, t4, 25", "slli t5, t4, 3", "add t4, t4, t5",
+            "sw t4, 0(a1)", "slli t5, t1, 9", "xor t2, t2, t0", "xor t3, t3, t1", "xor t1, t1, t2", "xor t0, t0, t3",
+            "xor t2, t2, t5", "rori t3, t3, 21", "addi a4, a4, -1", "beqz a4, 2f", "addi a1, a1, 4", "j 1b", "2:",
+            "sw t0, 0(a0)", "sw t1, 4(a0)", "sw t2, 8(a0)", "sw t3, 12(a0)",
+            "lw t4, 16(a0)", "add t4, t4, a2", "sw t4, 16(a0)"]
+    out += rt_prologue("km_rnd_fill", {"a0", "a1", "a2", "a3"}, "a3") + body + rt_epilogue("km_rnd_fill", "a3")
+    # void km_select(uint32_t *dst, const uint32_t *src, unsigned n, uint32_t mask, const uint32_t *zero):
+    # dst ^= mask & (dst ^ src) word by word (mask public: 0 keeps dst, all ones gives src); one share per call
+    body = ["li a5, 0", "li a6, 0", "1:", "lw t0, 0(a0)", "lw t1, 0(a1)", "xor t1, t1, t0", "and t1, t1, a3",
+            "xor t0, t0, t1", "sw t0, 0(a0)", "addi a2, a2, -1", "beqz a2, 2f",
+            "addi a0, a0, 4", "addi a1, a1, 4", "j 1b", "2:"]
+    check_imm(body)
+    out += rt_prologue("km_select", {"a0", "a1", "a2", "a3", "a4"}, "a4") + body + rt_epilogue("km_select", "a4")
+    # void km_xorw(uint32_t *dst, const uint32_t *src, unsigned n, const uint32_t *zero): dst ^= src word by word
+    body = ["1:", "lw t0, 0(a0)", "lw t1, 0(a1)", "xor t0, t0, t1", "sw t0, 0(a0)",
+            "addi a2, a2, -1", "beqz a2, 2f", "addi a0, a0, 4", "addi a1, a1, 4", "j 1b", "2:"]
+    check_imm(body)
+    out += rt_prologue("km_xorw", {"a0", "a1", "a2", "a3"}, "a3") + body + rt_epilogue("km_xorw", "a3")
+    return out
+
+
+def sponge_asm_lines():
+    out = [".option push", ".option arch, +zbkb", ".macro KSEP reg", ".rept @SEP@", "li \\reg, 0", ".endr", ".endm",
+           ".section .bss", ".p2align 2", "km_sv:", f".space {4 * len(SV)}", ".text"]
+    out += sponge_routines()
+    out += [".purgem KSEP", ".option pop"]
+    return [ln.replace("SEP ", "KSEP ") if ln.startswith("SEP ") else ln for ln in out]
+
+
+def render_lines(head, lines):
+    body = []
+    for ln in lines:
+        if "@SEP@" in ln:
+            a, b = ln.split("@SEP@")
+            body.append(f'  "{a}" SEP_STR(MASK_SEP) "{b}\\n\\t"')
+        else:
+            body.append('  "' + ln.replace("\\", "\\\\") + '\\n\\t"')
+    return "\n".join(head + body + ["  );"]) + "\n"
+
+
+def render_sponge():
+    head = ["/* keccak_masked_sponge.inc: generated by gen_keccak_masked_asm.py; do not edit (run it, then commit).",
+            "   The masked sponges' byte packing, the random-word feed and the word routines of the masked J(z || c),",
+            "   one share per call, in assembly with the share rules of mlkem_masked.inc (keccak_masked.inc has the C",
+            "   text each implements and the callers). */",
+            "__asm__("]
+    return render_lines(head, sponge_asm_lines())
+
+
 def render():
     head = ["/* keccak_masked_round.inc: generated by gen_keccak_masked_asm.py; do not edit (run it, then commit).",
             "   One round of first-order masked Keccak-f[1600] on bit-interleaved shares, in assembly with the share",
@@ -237,13 +358,21 @@ def render():
 
 def main():
     import os, sys
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "keccak_masked_round.inc")
-    text = render()
+    here = os.path.dirname(os.path.abspath(__file__))
+    files = {"keccak_masked_round.inc": render(), "keccak_masked_sponge.inc": render_sponge()}
     if sys.argv[1:] == ["--check"]:
-        ok = os.path.exists(path) and open(path).read() == text
-        print("keccak_masked_round.inc: " + ("up to date" if ok else "differs from gen_keccak_masked_asm.py: regenerate it"))
-        sys.exit(0 if ok else 1)
-    sys.stdout.write(text)
+        bad = 0
+        for name, text in files.items():
+            path = os.path.join(here, name)
+            ok = os.path.exists(path) and open(path).read() == text
+            print(name + ": " + ("up to date" if ok else "differs from gen_keccak_masked_asm.py: regenerate it"))
+            bad += not ok
+        sys.exit(1 if bad else 0)
+    if sys.argv[1:] == ["--write"]:
+        for name, text in files.items():
+            open(os.path.join(here, name), "w").write(text)
+        return
+    sys.stdout.write(files["keccak_masked_round.inc"])
 
 
 if __name__ == "__main__":

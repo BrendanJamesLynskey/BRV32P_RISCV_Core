@@ -173,7 +173,7 @@ BRV32P_RISCV_Core/
 │   │   ├── keccak.c                  # Keccak-f[1600], SHA3-256/512, SHAKE128/256 in C: 64-bit lanes, or bit-interleaved 32-bit lanes (with Zbkb)
 │   │   ├── gen_keccak_asm.py         # Writes the bit-interleaved Zbkb permutation in assembly, scheduled so no store waits for the write buffer
 │   │   ├── keccak_masked.inc         # First-order masked Keccak-f[1600] (two boolean shares, ISW AND in chi) and the masked SHA3-512 and SHAKE256
-│   │   ├── gen_keccak_masked_asm.py  # Writes keccak_masked_round.inc, the masked round in assembly with the share rules (--check in CI)
+│   │   ├── gen_keccak_masked_asm.py  # Writes keccak_masked_round.inc (the masked round) and keccak_masked_sponge.inc (the sponges' byte packing, random-word feed and word routines), assembly with the share rules (--check in CI)
 │   │   ├── mlkem_kem.c               # FIPS 203 K-PKE and ML-KEM on either polynomial back end
 │   │   ├── mlkem_x_acc.c             # The inner product a·b + a2·b2 of two polynomials in one pass (the Xbrvdsp builds of the whole KEM; its own file so the benchmark program does not move)
 │   │   ├── mlkem.py, gen_kem.py      # The ML-KEM model (ACVP- and CCTV-checked) and the KEM test case

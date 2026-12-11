@@ -31,6 +31,9 @@ equal, and a pass in this model is not a claim about silicon.
   and the masked centred binomial sampling pass first order in the model (largest |t| 3.0 to 4.4 in the re-run after the word-wise loops of `doc/lattice_crypto.md` step 8, 3.0 to 3.7 in the first run), and their broken builds fail
   (58.5, 52.7, 12.8; first run 61.1, 45.8, 8.0). Two leaks through the data cache's read port were found by the test on the way and fixed ("Masked Keccak
   and the masked re-encryption", below), one of them also in the existing decode.
+* **`J`, the key choice and the sponges' bytes** (11 Dec 2026): the first-block absorb, the squeeze, the choice between the two
+  keys on shares and the refresh of `z` pass first order in the model (largest |t| 2.6 to 4.4), and their broken builds fail
+  (27.9 to 80.9). The test found one more read-port leak on the way (the key choice, 43.6 without noise), fixed in the routines.
 * What this is not: a measurement. Hamming-distance model of RTL registers with equal weights, white Gaussian noise of a placeholder
   size, no glitches, no clock tree, no supply network. It supports one point, the one the brief suspected: **a masked program on a
   pipeline can leak through a path the source does not show**, the leak is findable and fixable in software, and the fix is
@@ -293,6 +296,60 @@ Re-run of the decode window after that change (the routine gained one store): N 
 
 **Re-run after the word-wise sampling, compression and encoding loops (`doc/lattice_crypto.md`, step 8; 10 Dec 2026).** The masked assembly routines and their calling C were not changed, but the program around them was (a different layout of the code and of the data in the data cache, which decides what the read port shows), so all the windows above that the change could touch were run again on the same RTL model (seeds as before, N as the table; Verilator 5.048; simulated, sigma 5, glitches not modelled). The table above holds the re-run: every separated window passes (largest |t| 4.4, the masked Keccak round in the HD model; the window is 13 cycles shorter than before, 2,726, from the cache layout), and every broken build fails, as before. Two values are closer to the 4.5 threshold than in the first run, so the two windows were run with a second seed (42) as well: the Keccak round 3.6, 3.6 and 3.3, no point over 4.5; the interval check 4.0, 4.8 and 4.8 in the HD, HW and HD+HW models, one point over 4.5 in the last two, not confirmed in the two halves, so a pass by the method (without noise the first run's interval check also had one such point). The decode window is 2,858 cycles, 3.6 to 3.7. The leak-prone parts (the read-port rules of this section) were not changed.
 
+## J, the key choice and the sponges' bytes (11 Dec 2026)
+
+Four more windows, for the parts `doc/masked_mlkem.md` masked on 11 Dec 2026 ("J, the choice of the key, and the sponges'
+bytes"): the first-block absorb of a masked sponge (`km_init`, then share A's 32 bytes, the public lanes and share B's 32
+bytes through `km_absorb`; class 0 a fixed 32-byte input, class 1 random), the squeeze of 32 bytes from a shared state
+(`km_squeeze`; a fixed or random state), the choice between `K'` and the rejection key on shares (`key_select_shared`, the
+word routine `km_select`; fixed or random keys, the public mask random per trace) and the refresh of `z`'s shares
+(`refresh_z`: 8 random words from `km_rnd_fill`, then `km_xorw` on each share; a fixed or random `z`). The shares are fresh
+per trace. Each has a deliberately broken build, `-DKEM_BROKEN_SPONGE` (the input recombined before the absorb, the lanes
+recombined before the squeeze, the choice on the recombined keys, `z` recombined and split again), which must fail. Same
+model, sigma 5, threshold 4.5 confirmed in both halves; simulated; glitches not modelled; seed 51.
+
+| Result | N (fixed / random) | cycles | HD max abs t | HW max abs t | HD+HW max abs t |
+|---|---|---|---|---|---|
+| Masked sponge, first-block absorb (32 shared bytes), shares separated | 2194 (1100 / 1094) | 2134 | 4.4 (pass) | 3.4 (pass) | 3.9 (pass) |
+| Absorb, broken mask (input recombined) | 2183 (1093 / 1090) | 1941 | 65.5 (FAIL) | 54.8 (FAIL) | 61.5 (FAIL) |
+| Masked sponge, squeeze of 32 bytes, shares separated | 1840 (926 / 914) | 607 | 3.5 (pass) | 3.5 (pass) | 3.5 (pass) |
+| Squeeze, broken mask (lanes recombined) | 1777 (881 / 896) | 434 | 80.9 (FAIL) | 32.4 (FAIL) | 50.4 (FAIL) |
+| Key choice on shares (K' or the rejection key), shares separated | 1992 (1004 / 988) | 590 | 2.6 (pass) | 2.7 (pass) | 2.6 (pass) |
+| Key choice, broken mask (on the recombined keys) | 1992 (1004 / 988) | 146 | 36.4 (FAIL) | 28.8 (FAIL) | 30.9 (FAIL) |
+| Refresh of z's shares with the random-word feed, shares separated | 1992 (1004 / 988) | 923 | 3.2 (pass) | 3.2 (pass) | 3.2 (pass) |
+| Refresh of z, broken mask (z recombined) | 1992 (1004 / 988) | 483 | 27.9 (FAIL) | 23.0 (FAIL) | 28.6 (FAIL) |
+
+Without noise (sigma 0) the separated windows stay under 4.5 in the HD model (absorb 4.3, squeeze 2.7, key choice 2.7, z
+refresh 2.3), and the broken builds fail by more (71.5, 90.3, 46.0, 29.7).
+
+**The absorb window's length varies.** At N 2,000 about 45% of the absorb traces had a window 13 cycles shorter or longer than
+the most common length, and the test drops misaligned traces; the length does not depend on the class (fixed 1,100 and
+random 1,094 kept of 4,000) but on which D-cache line the harness's own read of its input table evicts (a different row
+each trace). The absorb was therefore run with N 4,000, and 2,194 traces are kept. The squeeze drops 152 of 2,000 the same
+way; the key choice and the z refresh none.
+
+**What the test found on the way, and what was changed.** The key choice on shares failed at first: one cycle, |t| 6.9 in the
+HD model at sigma 5 (not confirmed in the two halves, so the method would have called it a pass) and **43.6 on the bus column
+without noise, confirmed**. The read port again: the routine's last pass stepped its two pointers past the ends of their
+arrays, and an increment's result is an address whose word the read port shows. Past the end of share B of `K'` lay share B
+of the rejection key's first word, and past that, share A of the same word, one cycle later. Every word routine now leaves its
+loop before the pointer increments of the last pass (`gen_keccak_masked_asm.py`); after the change the key choice is 2.6 at
+sigma 5 and 2.7 without noise. The same pattern would have hit any caller whose two share arrays are adjacent in memory; it is
+the third read-port mechanism of this assessment, after the pointer sum of a branch and the old word of a store.
+
+**Re-run of the earlier windows (11 Dec 2026).** The program around the masked routines changed (the sponge routines, the new data of `J`), which moves code and data in the caches, so the windows of 10 Dec 2026 were run again with the same seeds and N (simulated, sigma 5; `doc/leakage/<name>.json` holds the new figures, and the table in the section above keeps the 10 Dec values): every separated window passes and every broken build fails.
+
+| Window | N | cycles | HD | HW | HD+HW |
+|---|---|---|---|---|---|
+| Masked Keccak round | 1898 | 2732 | 4.0 | 4.1 | 4.0 |
+| Masked Keccak round, broken | 1812 | 8805 | 58.1 | 55.2 | 57.7 |
+| Null run, Keccak round | 1898 | 2732 | 3.7 | 3.7 | 3.7 |
+| Interval check | 2852 | 2962 | 3.6 | 3.6 | 3.5 |
+| Interval check, broken | 1905 | 162 | 50.5 | 47.3 | 57.1 |
+| Masked sampling | 2854 | 803 | 3.1 | 3.1 | 3.1 |
+| Masked sampling, broken | 2992 | 123 | 10.6 | 10.9 | 8.8 |
+| Decode | 2992 | 2870 | 3.5 | 3.4 | 3.5 |
+
 ## Second order
 
 First-order masking does not stop a second-order attack, and the model shows it. On the separated compare of shares (first order
@@ -349,7 +406,7 @@ and cost 4.0 million cycles per Decaps at five writes, against 3.2 million once 
 
 ```
 . ~/.local/opt/verilator-5048/env.sh                  # Verilator 5.048 (a heavy job: take a slot first)
-SEP=1 tests/leakage/run_leak.sh <unmasked|masked|broken> <target 1..6> <n> <seed>     # SEP unset: the default MASK_SEP
+SEP=1 tests/leakage/run_leak.sh <unmasked|masked|broken|brokenk|brokens> <target 1..13> <n> <seed>     # SEP unset: the default MASK_SEP
 MODE=matched|null tests/leakage/run_leak.sh ...       # bit-matched decode classes; null run
 python3 tests/leakage/tvla.py selfcheck
 KSEP=1 python3 tests/leakage/make_report.py 26      # all tests, doc/leakage/, site/data/leakage.json
@@ -366,7 +423,8 @@ Files: `tests/leakage/leak_probe.vh` (the model), `leak_windows.inc` and `leak_m
 
 * A measurement. The board work (Red Pitaya on the board's supply, brief D9c part 2) is not done.
 * Glitches, and everything a gate-level or transistor-level power model would add.
-* The key provisioning load, whole Decaps, and anything between windows; the masked sponges' byte conversions (compiled C); `J(z || c)` (not masked).
+* The load of a plain key when it is split (`kem_dk_share`, once per key), whole Decaps, and anything between windows. (The
+  sponges' byte conversions and `J(z || c)` are masked and assessed since 11 Dec 2026, above.)
 * Higher orders beyond the one small second-order demonstration; EM probing; fault injection; the quality of the
   masks (here a generator seeded per trace, not the Zkr source).
 * The Spike lockstep run of the separated build: Spike is not installed on the machine this was made on, so the assembly was checked

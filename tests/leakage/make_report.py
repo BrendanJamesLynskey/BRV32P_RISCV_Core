@@ -50,6 +50,15 @@ RESULTS = [
     ("interval_broken", "Re-encryption compare, interval check, broken mask", "broken", "8", 3000, "41"),
     ("cbd_masked", "Re-encryption sampling, masked centred binomial (B2A) of one coefficient, shares separated", "masked", "9k" + KSEP, 3000, "41"),
     ("cbd_broken", "Re-encryption sampling, masked centred binomial, broken mask", "broken", "9", 3000, "41"),
+    # brief 14: the sponges' byte packing, J's key choice on shares and z's refresh
+    ("absorb_masked", "Masked sponge, first-block absorb of 32 shared bytes, shares separated", "masked", "10k" + KSEP, 4000, "51"),
+    ("absorb_broken", "Masked sponge absorb, broken mask (input recombined)", "brokens", "10", 4000, "51"),
+    ("squeeze_masked", "Masked sponge, squeeze of 32 bytes, shares separated", "masked", "11k" + KSEP, 2000, "51"),
+    ("squeeze_broken", "Masked sponge squeeze, broken mask (lanes recombined)", "brokens", "11", 2000, "51"),
+    ("select_masked", "Key choice on shares (K' or the rejection key), shares separated", "masked", "12k" + KSEP, 2000, "51"),
+    ("select_broken", "Key choice, broken mask (on the recombined keys)", "brokens", "12", 2000, "51"),
+    ("zrefresh_masked", "Refresh of z's shares with the random-word feed, shares separated", "masked", "13k" + KSEP, 2000, "51"),
+    ("zrefresh_broken", "Refresh of z's shares, broken mask (z recombined)", "brokens", "13", 2000, "51"),
 ]
 # ONLY=<name,name,...>: run just those results and merge them into the existing summary.json, results.md and
 # site/data/leakage.json, leaving the other results (whose traces need not be on this machine) as they are

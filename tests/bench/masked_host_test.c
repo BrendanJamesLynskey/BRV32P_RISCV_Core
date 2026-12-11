@@ -4,7 +4,9 @@
         many random splits (the sharing never changes the answer);
      2. masked_cbd against sample_cbd, for eta 2 and 3, on random byte strings and random splits;
      3. Decaps on every vector of the file (gen_masked_vectors.py): the masked result equals the expected key
-        and equals the unmasked kem_decaps, with several different mask seeds each. */
+        and equals the unmasked kem_decaps, with several different mask seeds each, and once more with the key
+        stored as shares (kem_dk_split, kem_dk_load_shares; brief 14).
+     2c. (brief 14) the masked J(z || c) against SHAKE256(z || c). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -81,11 +83,30 @@ int main(int argc, char **argv)
     bad += kbad;
   }
 
+  /* 2c (brief 14): the masked J(z || c) against SHAKE256(z || c), random z, c and splits */
+  {
+    unsigned jbad = 0;
+    for (unsigned rep = 0; rep < 20; rep++) {
+      static uint8_t in[SYM_BYTES + KEM_CT_BYTES], c[KEM_CT_BYTES];
+      uint8_t want[32], got[32];
+      uint32_t z0[8], z1[8], k0[8], k1[8];
+      for (unsigned i = 0; i < 8; i++) { uint32_t z = rnd() ^ (rnd() << 16); z0[i] = rnd() ^ (rnd() << 16); z1[i] = z ^ z0[i];
+                                          for (unsigned b = 0; b < 4; b++) in[4 * i + b] = (uint8_t)(z >> (8 * b)); }
+      for (unsigned i = 0; i < KEM_CT_BYTES; i++) c[i] = in[SYM_BYTES + i] = (uint8_t)rnd();
+      shake256(want, 32, in, sizeof in);
+      km_j(k0, k1, z0, z1, c, &rng);
+      for (unsigned i = 0; i < 8; i++) for (unsigned b = 0; b < 4; b++) got[4 * i + b] = (uint8_t)((k0[i] ^ k1[i]) >> (8 * b));
+      if (memcmp(want, got, 32)) jbad++;
+    }
+    printf("masked J(z || c): SHAKE256 of 800 bytes, 20 random z, c and splits: %s\n", jbad ? "FAIL" : "pass");
+    bad += jbad;
+  }
+
   /* 3 */
   if (argc > 1) {
     FILE *f = fopen(argv[1], "rb");
     static uint8_t dk[KEM_DK_BYTES], c[KEM_CT_BYTES], k[32], key[32], key2[32];
-    unsigned n = 0, words = 0;
+    unsigned n = 0, words = 0, nl = 0;
     if (!f) return 2;
     while (fread(dk, 1, KEM_DK_BYTES, f) == KEM_DK_BYTES && fread(c, 1, KEM_CT_BYTES, f) == KEM_CT_BYTES &&
            fread(k, 1, 32, f) == 32) {
@@ -99,9 +120,22 @@ int main(int argc, char **argv)
         }
         words = mask_words_used;
       }
+      {                                              /* the key stored as shares (kem_dk_split, kem_dk_load_shares) */
+        static dks_t sh0, sh1;
+        static dkm_t dl;
+        static uint8_t pub[KEM_EK_BYTES + SYM_BYTES];
+        mask_host_seed = 1000 * n + 7;
+        if (kem_dk_split(&sh0, &sh1, pub, dk) || kem_dk_load_shares(&dl, &sh0, &sh1, pub) ||
+            kem_decaps_masked(key, &dl, c) || memcmp(key, k, 32)) {
+          printf("vector %u: Decaps with the key loaded as shares wrong\n", n);
+          bad++;
+        }
+        nl++;
+      }
       n++;
     }
     printf("masked Decaps: %u vectors x 3 mask seeds: %s (random words per Decaps: %u)\n", n, bad ? "FAIL" : "pass", words);
+    printf("masked Decaps with the key loaded as shares: %u vectors: %s\n", nl, bad ? "FAIL" : "pass");
   }
   return bad != 0;
 }

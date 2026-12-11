@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # run_vectors_core.sh — masked Decaps ON THE CORE (Verilator) over test vectors: the model's valid, tampered and random
 # ciphertexts for several keys (tests/bench/gen_masked_vectors.py; ACVP_DIR=<folder> adds NIST's ACVP ML-KEM-512 decapsulation
-# cases if a few fit), each run twice (the core's entropy source gives different masks each time). The key must equal the
+# cases if a few fit), each run twice (the core's entropy source gives different masks each time; the first run splits the plain
+# dk with kem_dk_share, the second loads it as two share records with kem_dk_load_shares, brief 14). The key must equal the
 # unmasked reference's. The host test (masked_host_test.c) runs all vectors, but on the plain C: the assembly routines of the
 # separated build only run here. Prints RESULT PASS if every key is right.
 # Usage: [NV=<vectors, default 9>] [SEP=<n>] [SIMDIR=<built model>] tests/leakage/run_vectors_core.sh

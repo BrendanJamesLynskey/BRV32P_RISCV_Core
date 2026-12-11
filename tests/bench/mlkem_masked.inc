@@ -14,9 +14,13 @@
               through the polynomial back end, the message to arithmetic shares;
               the compare: each coefficient of u', v' checked against the interval
               of c's coefficient on shares, the 768 bits ANDed with secure ANDs.
-     NOT      J(z || c), the rejection key: z is hashed unmasked. The compare's
-              final bit and the output key are recombined (UNMASK POINT below):
-              both are outputs.
+              J(z || c), the rejection key (brief 14): z is held as two boolean
+              shares, refreshed on every Decaps, hashed by the masked SHAKE256, and
+              the choice between K' and the rejection key is made on shares.
+     NOT      the compare's final bit and the output key are recombined (UNMASK
+              POINT below): both are outputs. kem_dk_share, the split of a plain
+              dk, loads the plain key (provisioning, once per key);
+              kem_dk_load_shares takes a key stored as shares and never forms it.
 
    Randomness: a small PRNG (xoshiro128**) seeded on every operation from sixteen
    Zkr `seed` reads (256 raw bits), conditioned by SHA3-256. This is a mask
@@ -695,8 +699,17 @@ static void decode_shared(uint8_t m0[SYM_BYTES], uint8_t m1[SYM_BYTES], const po
 
 typedef struct {
   poly s0[K], s1[K];                    /* s = s0 + s1 mod q, NTT domain, in [0, q) */
-  uint8_t pub[KEM_EK_BYTES + 2 * SYM_BYTES];   /* ek || H(ek) || z, as in dk */
+  uint32_t z0[SYM_BYTES / 4] __attribute__((aligned(16)));   /* z = z0 ^ z1 (brief 14), each in its own cache lines */
+  uint32_t z1[SYM_BYTES / 4] __attribute__((aligned(16)));
+  uint8_t pub[KEM_EK_BYTES + SYM_BYTES] __attribute__((aligned(4)));   /* ek || H(ek), as in dk (z is not kept plain) */
 } dkm_t;
+
+/* One share of a key stored as shares (kem_dk_load_shares): s's share in the NTT domain, as 16-bit coefficients in
+   [0, q), and z's share. A key provisioned this way is never formed on the device. */
+typedef struct {
+  poly s[K];
+  uint32_t z[SYM_BYTES / 4] __attribute__((aligned(16)));
+} dks_t;
 
 static void add_mod(coef_t *r, uint32_t x)          /* *r = (*r + x) mod q, branch-free */
 {
@@ -709,9 +722,11 @@ static void sub_mod(coef_t *r, uint32_t x)
   *r = (coef_t)(t + (Q & (t >> 31)));
 }
 
-/* PROVISIONING, once per key (at KeyGen in a full design): split dk's s into shares. This load of s is
-   the one place the unmasked key passes through registers; a deployment shares the key where it is
-   generated or stores only shares. Draws K*256 random coefficients. Returns 0, or -1 if Zkr is DEAD. */
+/* PROVISIONING, once per key, from a PLAIN dk: split s into arithmetic shares and z into boolean shares. This
+   load of the plain dk is the one place the unmasked key passes through registers (a load of a value in memory
+   shows that value on the data bus: no software can split it without loading it); it runs once per key, not per
+   Decaps. A deployment that must not have it splits the key where it is generated (or at a provisioning station)
+   and stores only shares: kem_dk_load_shares. Draws K*256 + 8 random words. Returns 0, or -1 if Zkr is DEAD. */
 int kem_dk_share(dkm_t *d, const uint8_t dk[KEM_DK_BYTES])
 {
   prng_t rng;
@@ -725,7 +740,59 @@ int kem_dk_share(dkm_t *d, const uint8_t dk[KEM_DK_BYTES])
       sub_mod(&d->s1[i][j], r);
     }
   }
+  const uint8_t *z = dk + K * POLY_BYTES + KEM_EK_BYTES + SYM_BYTES;
+  for (unsigned i = 0; i < SYM_BYTES / 4; i++) {
+    uint32_t r = prng_next(&rng);
+    d->z0[i] = r;
+    d->z1[i] = km_ld4(z + 4 * i) ^ r;
+  }
   copy(d->pub, dk + K * POLY_BYTES, sizeof d->pub);
+  return 0;
+}
+
+/* The provisioning station's side (or KeyGen's, in a design that generates the key in shares): a plain dk into two
+   share records, for a device that will load them with kem_dk_load_shares. Not part of the device's Decaps. */
+int kem_dk_split(dks_t *sh0, dks_t *sh1, uint8_t pub[KEM_EK_BYTES + SYM_BYTES], const uint8_t dk[KEM_DK_BYTES])
+{
+  static dkm_t t;
+  if (kem_dk_share(&t, dk))
+    return -1;
+  for (unsigned i = 0; i < K; i++)
+    for (unsigned j = 0; j < N; j++) {
+      sh0->s[i][j] = t.s0[i][j];
+      sh1->s[i][j] = t.s1[i][j];
+    }
+  for (unsigned i = 0; i < SYM_BYTES / 4; i++) {
+    sh0->z[i] = t.z0[i];
+    sh1->z[i] = t.z1[i];
+  }
+  copy(pub, t.pub, KEM_EK_BYTES + SYM_BYTES);
+  return 0;
+}
+
+static void refresh(dkm_t *d, prng_t *rng);
+static void refresh_z(dkm_t *d, prng_t *rng);
+
+/* The masked key load (brief 14): a key stored as two share records goes in one share at a time (each copied by the
+   word routine km_select with an all-ones mask: one share per call, the data paths cleared between), then both
+   sharings are refreshed with fresh randomness, so the stored shares are not the ones the first Decaps uses. The
+   plain key is never formed. Returns 0, or -1 if Zkr is DEAD. */
+int kem_dk_load_shares(dkm_t *d, const dks_t *sh0, const dks_t *sh1, const uint8_t pub[KEM_EK_BYTES + SYM_BYTES])
+{
+  prng_t rng;
+  if (prng_seed(&rng))
+    return -1;
+  km_select((uint32_t *)d->s0, (const uint32_t *)sh0->s, K * N / 2, 0xFFFFFFFFu, km_zero);
+  SEP();
+  km_select(d->z0, sh0->z, SYM_BYTES / 4, 0xFFFFFFFFu, km_zero);
+  SEP();
+  km_select((uint32_t *)d->s1, (const uint32_t *)sh1->s, K * N / 2, 0xFFFFFFFFu, km_zero);
+  SEP();
+  km_select(d->z1, sh1->z, SYM_BYTES / 4, 0xFFFFFFFFu, km_zero);
+  SEP();
+  copy(d->pub, pub, KEM_EK_BYTES + SYM_BYTES);
+  refresh(d, &rng);
+  refresh_z(d, &rng);
   return 0;
 }
 
@@ -738,6 +805,47 @@ static void refresh(dkm_t *d, prng_t *rng)
       add_mod(&d->s0[i][j], r);
       sub_mod(&d->s1[i][j], r);
     }
+}
+
+/* a fresh sharing of z: z0 ^= r, z1 ^= r with 8 fresh random words (km_rnd_fill, then one share per km_xorw call).
+   -DKEM_BROKEN_SPONGE: z is recombined and split again (deliberately broken, never the default). */
+static uint32_t km_zr[SYM_BYTES / 4] __attribute__((aligned(16)));
+static void refresh_z(dkm_t *d, prng_t *rng)
+{
+  km_rnd_fill(rng, km_zr, SYM_BYTES / 4, km_zero);
+  SEP();
+#ifdef KEM_BROKEN_SPONGE
+  for (unsigned i = 0; i < SYM_BYTES / 4; i++) {
+    uint32_t z = d->z0[i] ^ d->z1[i];
+    d->z0[i] = km_zr[i];
+    d->z1[i] = z ^ km_zr[i];
+  }
+#else
+  km_xorw(d->z0, km_zr, SYM_BYTES / 4, km_zero);
+  SEP();
+  km_xorw(d->z1, km_zr, SYM_BYTES / 4, km_zero);
+  SEP();
+#endif
+}
+
+/* The key choice on shares (brief 14): k = K' if the compare passed, else the rejection key, share by share:
+   k_i ^= mask & (k_i ^ kbar_i), mask all ones on a failed compare (public: the compare's result). Only after it is the
+   output key recombined. -DKEM_BROKEN_SPONGE: the choice is made on the recombined keys (deliberately broken). */
+static void key_select_shared(uint32_t k0[SYM_BYTES / 4], uint32_t k1[SYM_BYTES / 4], const uint32_t kb0[SYM_BYTES / 4],
+                              const uint32_t kb1[SYM_BYTES / 4], uint32_t mask)
+{
+#ifdef KEM_BROKEN_SPONGE
+  for (unsigned i = 0; i < SYM_BYTES / 4; i++) {
+    uint32_t k = k0[i] ^ k1[i], kb = kb0[i] ^ kb1[i];
+    k0[i] = k ^ (mask & (k ^ kb));
+    k1[i] = 0;
+  }
+#else
+  km_select(k0, kb0, SYM_BYTES / 4, mask, km_zero);
+  SEP();
+  km_select(k1, kb1, SYM_BYTES / 4, mask, km_zero);
+  SEP();
+#endif
 }
 
 /* ---- masked decryption ------------------------------------------------------ */
@@ -1236,31 +1344,30 @@ unsigned mask_words_used;                           /* random words drawn by the
 
 /* As kem_decaps, with the shared key, and from the decode on with the message kept in shares: G is masked SHA3-512
    on the shares of m' (K' and r' come out shared), the re-encryption and its compare are masked
-   (reencrypt_compare_masked), and K' is recombined only as the output key. J(z || c) (the rejection key) is not
-   masked. Returns 0, or -1 if the entropy source is DEAD (key not written). */
+   (reencrypt_compare_masked), J(z || c) is masked SHAKE256 on the shares of z (brief 14), the choice between K' and
+   the rejection key is made on shares, and only the chosen key is recombined, as the output. Returns 0, or -1 if the
+   entropy source is DEAD (key not written). */
 int kem_decaps_masked(uint8_t key[SYM_BYTES], dkm_t *d, const uint8_t c[KEM_CT_BYTES])
 {
-  const uint8_t *ek = d->pub, *h = ek + KEM_EK_BYTES, *z = h + SYM_BYTES;
+  const uint8_t *ek = d->pub, *h = ek + KEM_EK_BYTES;
   static uint8_t m0[SYM_BYTES] __attribute__((aligned(16))), m1[SYM_BYTES] __attribute__((aligned(16)));
   static uint8_t g0[64] __attribute__((aligned(16))), g1[64] __attribute__((aligned(16)));
-  static uint8_t buf[SYM_BYTES + KEM_CT_BYTES], kbar[SYM_BYTES];
+  static uint32_t kb0[SYM_BYTES / 4] __attribute__((aligned(16))), kb1[SYM_BYTES / 4] __attribute__((aligned(16)));
   prng_t rng;
   if (prng_seed(&rng))
     return -1;
+  refresh_z(d, &rng);
   pke_decrypt_masked(m0, m1, d, c, &rng);
   km_sha3_512(g0, g1, m0, m1, h, &rng);             /* (K', r') = G(m' || h), shared */
-  copy(buf, z, SYM_BYTES);                          /* K_bar = J(z || c), not masked */
-  copy(buf + SYM_BYTES, c, KEM_CT_BYTES);
-  shake256(kbar, SYM_BYTES, buf, SYM_BYTES + KEM_CT_BYTES);
-  uint8_t eq = (uint8_t)reencrypt_compare_masked(c, ek, m0, m1, g0 + SYM_BYTES, g1 + SYM_BYTES, &rng);
-  uint8_t mask = (uint8_t)(eq - 1);                 /* 0xFF if the compare failed */
+  km_j(kb0, kb1, d->z0, d->z1, c, &rng);            /* K_bar = J(z || c), shared */
+  uint32_t eq = reencrypt_compare_masked(c, ek, m0, m1, g0 + SYM_BYTES, g1 + SYM_BYTES, &rng);
+  uint32_t mask = eq - 1;                           /* all ones if the compare failed */
+  key_select_shared((uint32_t *)g0, (uint32_t *)g1, kb0, kb1, mask);
   for (unsigned i = 0; i < SYM_BYTES; i++)
     key[i] = g0[i];
   SEP();
   for (unsigned i = 0; i < SYM_BYTES; i++)
-    key[i] ^= g1[i];                                /* UNMASK POINT (the output key K') */
-  for (unsigned i = 0; i < SYM_BYTES; i++)
-    key[i] ^= mask & (key[i] ^ kbar[i]);
+    key[i] ^= g1[i];                                /* UNMASK POINT (the output key) */
   mask_words_used = rng.words;
   return 0;
 }
@@ -1269,3 +1376,13 @@ int kem_decaps_masked(uint8_t key[SYM_BYTES], dkm_t *d, const uint8_t c[KEM_CT_B
 static dkm_t kem_dkm;
 int kem_dk_share_g(const uint8_t dk[KEM_DK_BYTES]) { return kem_dk_share(&kem_dkm, dk); }
 int kem_decaps_masked_g(uint8_t key[SYM_BYTES], const uint8_t c[KEM_CT_BYTES]) { return kem_decaps_masked(key, &kem_dkm, c); }
+/* the key stored as shares (brief 14): dk split into two share records, as a provisioning station would, then loaded as
+   shares into the benchmark programs' key (tests/leakage/run_vectors_core.sh runs its second pass this way) */
+int kem_dk_load_split_g(const uint8_t dk[KEM_DK_BYTES])
+{
+  static dks_t sh0, sh1;
+  static uint8_t pub[KEM_EK_BYTES + SYM_BYTES];
+  if (kem_dk_split(&sh0, &sh1, pub, dk))
+    return -1;
+  return kem_dk_load_shares(&kem_dkm, &sh0, &sh1, pub);
+}
