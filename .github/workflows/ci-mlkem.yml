@@ -5,6 +5,12 @@
 # - every night at 03:47 UTC on main (catches anything the path filter does not see), and on request
 #   (Actions -> "CI, ML-KEM" -> Run workflow).
 # The jobs and their checks are unchanged, only when they run.
+# Simulator: the masked jobs (kem-masked and the masked const-time cases, hours in Icarus) run on Verilator on every
+# push and pull request (minutes; the same programs, the same Spike lockstep, the same pass rules), and on Icarus every
+# night and when started by hand with sim = iverilog; one masked const-time case runs on Icarus on every push as well.
+# The unmasked jobs stay on Icarus. Equivalence: the cycle counts between the benchmark marks and the lockstep
+# instruction counts are the same in both (the total cycle in the RESULT line is one higher in Verilator: its clock
+# starts one cycle later).
 name: CI, ML-KEM
 
 on:
@@ -27,6 +33,12 @@ on:
   schedule:
     - cron: "47 3 * * *"
   workflow_dispatch:
+    inputs:
+      sim:
+        description: "Simulator for the masked jobs (auto: Verilator, Icarus on the nightly run)"
+        type: choice
+        options: [auto, verilator, iverilog]
+        default: auto
 
 env:
   SPIKE_REV: fb225a5f5e50d889305b8ef6e53c2b66d9e765f7          # riscv-isa-sim, the revision the results were taken with
@@ -109,12 +121,15 @@ jobs:
   # Spike lockstep (a fixed mask stream: Spike's entropy is not the core's) and once with the core's Zkr source.
   # The simulated build is the separated one (MASK_SEP=1: masked Keccak, decode, re-encryption sampling and compare
   # in the assembly routines with the share rules); run_kem.sh fails if any of those routines is missing from the ELF.
+  # Verilator on pushes and pull requests, Icarus on the nightly run (about 2.5 hours there).
   # Shown to fail (10 Dec 2026, locally, the same command): a build whose masked Keccak round had one instruction
   # changed (wrong key: RESULT FAIL), and a build reading the core's own entropy while Spike reads its own (lockstep
   # MISMATCH at the first mask-dependent value).
   kem-masked:
     name: Masked ML-KEM-512 Decaps (${{ matrix.backend }})
     runs-on: ubuntu-24.04
+    env:
+      SIM: ${{ matrix.sim || (github.event_name == 'workflow_dispatch' && inputs.sim != 'auto' && inputs.sim) || (github.event_name == 'schedule' && 'iverilog' || 'verilator') }}
     strategy:
       fail-fast: false
       matrix:
@@ -125,7 +140,7 @@ jobs:
       - name: Install toolchain and simulator
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-riscv64-unknown-elf iverilog device-tree-compiler
+          sudo apt-get install -y gcc-riscv64-unknown-elf iverilog verilator device-tree-compiler
 
       - name: Restore Spike
         id: spike-cache
@@ -185,6 +200,8 @@ jobs:
   const-time:
     name: ML-KEM-512 Decaps cycles, ${{ matrix.name }}
     runs-on: ubuntu-24.04
+    env:
+      SIM: ${{ matrix.sim || (matrix.masked != '1' && 'iverilog') || (github.event_name == 'workflow_dispatch' && inputs.sim != 'auto' && inputs.sim) || (github.event_name == 'schedule' && 'iverilog' || 'verilator') }}
     strategy:
       fail-fast: false
       matrix:
@@ -194,13 +211,14 @@ jobs:
           - { name: "leaky compare (teaching aid), must differ", be: ref, leaky: "1", expect: leaky, cases: "valid:0:0 p0:0:1 p400:400:1 p767:767:1" }
           - { name: "masked, reference C, constant-time", be: ref, leaky: "0", masked: "1", expect: equal, cases: "valid:0:0 p100:100:1 v1:700:0x88 u2:300:0xFF rnd1:65535:1" }
           - { name: "masked, Xbrvdsp kernels, constant-time", be: ext, leaky: "0", masked: "1", expect: equal, cases: "valid:0:0 v1:700:0x88 u2:300:0xFF rnd1:65535:1" }
+          - { name: "masked, Xbrvdsp kernels, Icarus smoke (one case)", be: ext, leaky: "0", masked: "1", expect: equal, sim: iverilog, cases: "valid:0:0" }
     steps:
       - uses: actions/checkout@v4
 
       - name: Install toolchain and simulator
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-riscv64-unknown-elf iverilog
+          sudo apt-get install -y gcc-riscv64-unknown-elf iverilog verilator
 
       - name: Check the ciphertext cases (which change the recovered message)
         run: cd tests/bench && python3 ct_cases.py ${{ matrix.cases }}
@@ -212,7 +230,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: const-time-${{ matrix.be }}-${{ matrix.leaky }}-${{ matrix.masked }}
+          name: const-time-${{ matrix.be }}-${{ matrix.leaky }}-${{ matrix.masked }}${{ matrix.sim && format('-{0}', matrix.sim) || '' }}
           path: |
             tests/bench/build/ct_*.txt
             tests/bench/build/ct_*.json
