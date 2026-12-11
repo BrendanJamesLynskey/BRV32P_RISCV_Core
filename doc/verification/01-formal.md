@@ -468,6 +468,16 @@ four at a time, and one shard each for the six other checks. The joined table is
 `tests/formal/logs/formal_full_2026-12-09.md`. Result: **113 of the 115 checks pass at those depths; `liveness` fails (below), and `pc_fwd` did not finish within its 335-minute cap (one check cannot be split further, so it is recorded as not finished at depth 30; a local run on 10 Dec 2026, one solver (boolector) on the shared i7-3770 under a 12 GB cap, did not finish either: 13 h 58 min until its 50,300 s cap, all of it in the single query of the assertion at step 30 (steps 0 to 29 are skipped by riscv-formal's `skip`), peak memory 4.4 GB; log `tests/formal/logs/pc_fwd_d30_local_2026-12-10.txt`; it did not finish with two more solvers either: yices and bitwuzla on GitHub (runs 48526815268 and 48526828157, 10 Dec 2026; each stopped at its shard's 20,100 s cap, 5 h 35 min, TIMEOUT; the logs show `engine_0: smtbmc yices` and `smtbmc bitwuzla`) and bitwuzla locally (13 h 58 min until its 50,300 s cap, 11 Dec 2026, all of it again in the single step-30 query; memory not recorded); log `tests/formal/logs/pc_fwd_d30_local_bitwuzla_2026-12-11.txt`, GitHub shard results in the two runs' artifacts). `reg` passed in 2 h 55 min, `causal` in 21 min, `pc_bwd` and `unique` in under a minute; the 109 instruction checks took 20.4 solver-hours together**. Instruction checks took 4 to 40 minutes each
 (`insn_jal` the longest, 2,389 s).
 
+**riscv-formal at full depth with `pc_fwd` unbounded** (11 Dec 2026, `formal-full.yml` run 48812704778 on main
+`882f17a`, all shards, `method_overrides=pc_fwd=lemmas`; joined table `tests/formal/logs/formal_full_2026-12-11.md`;
+RTL formal proofs, GitHub ubuntu-24.04 runners): **115 of 115 riscv-formal checks pass, none unfinished**: the 109
+instruction checks at depth 20 (70,266 solver-seconds together, `insn_bne` the longest at 2,355 s), `reg` at 25
+(10,198 s), `pc_bwd`, `causal` and `unique` at 30, `liveness` at its derived 41 (195 s), and `pc_fwd` proved unbounded
+(boolector, induction length 4, 8 s), which implies the check at 30 (section 5b). In the same run the cache proofs at
+the built sizes pass as before except `cache_flat_built.sby`'s I-cache task at 256 sets (Yices, valid and LRU
+memories not mapped), which did not finish in its 3-hour cap as on 9 Dec; the mapped form passes (25 to 27 s) and the
+unmapped one with bitwuzla passes (1,405 s).
+
 **`pc_fwd` unbounded (11 Dec 2026, section 5b; RTL formal proof, shared i7-3770, one run at a time;
 `tests/formal/logs/pcfwd_unbounded_2026-12-11.txt`).** riscv-formal's own `pc_fwd` harness with the proved helper
 invariants, `run_subset.sh` `METHOD=lemmas`:
@@ -479,8 +489,17 @@ invariants, `run_subset.sh` `METHOD=lemmas`:
 | smtbmc Yices | 1, 2, 3 | pass (length 1 alone leaves step 1 uncovered, section 5b) | 17 s each | 268 to 272 MiB |
 | cover of two consecutive records compared by `P` (non-vacuity) | depth 20 | reached at step 7 | 160 s | |
 
-The unchanged harness with unbounded engines (GitHub, 11 Dec 2026, 3-hour cap each): `abc pdr` run 48752825115,
-smtbmc `prove` with boolector run 48752836269 and with Yices run 48752849670.
+The unchanged harness with unbounded engines (RTL formal proof attempts, GitHub ubuntu-24.04 runners, 11 Dec 2026,
+3-hour cap each, logs `tests/formal/logs/pcfwd_unchanged_harness_*_2026-12-11.txt`): none finished.
+
+| Engine | Run | Result | How far it got |
+|---|---|---|---|
+| `abc pdr` | 48752825115 | not finished, stopped at the 10,800 s cap | frame 30 within 30 s (one frame per cycle of the counter), then the rest of the 3 hours at frame 30 |
+| smtbmc `prove`, boolector | 48752836269 | not finished, stopped at the 10,800 s cap | the induction step passed after 8 min 42 s, at the full length of 31, where it is trivially true (no 31-step path without a reset ends at cycle 30); the base case was in the single step-30 query until the cap, as in the bounded check |
+| smtbmc `prove`, Yices | 48752849670 | not finished, stopped at the 10,800 s cap | neither the base case (step-30 query) nor the induction step finished |
+
+These are the outcomes section 5b predicts: on the unchanged harness `prove` is the bounded check again, and PDR needs
+the same invariants as the lemmas above but did not find them in 3 hours.
 
 Controls, each failing the induction step as it must: the checker's wires joined to the fetch pc (`pf_link`), left
 unjoined (`pf_link`), and the checker without `pf_link` (its own assertion, line 41). The assumptions in the proof's

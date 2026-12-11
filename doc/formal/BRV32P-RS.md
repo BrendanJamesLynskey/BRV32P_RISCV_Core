@@ -4,7 +4,7 @@ docnum: BRV32P-RS
 revision: 1.16
 date: 2026-12-11
 status: Released
-abstract: The requirements of the BRV32P RISC-V core and its SoC, in the layout of ISO/IEC/IEEE 29148. Each of the 87 requirements has an identifier, an acceptance criterion, a verification method and a status, and the traceability table links each one to its evidence in the repository, including what ran on the FPGA board. The requirement, traceability and rationale tables are copied at build time from doc/specification.md, the maintained specification, so this document cannot disagree with it. Performance is specified by industry-standard benchmarks at the fixed 50 MHz board clock. 75 requirements are met, 5 partly met and 7 pending, and none is not met; each open one is listed with what comes next.
+abstract: The requirements of the BRV32P RISC-V core and its SoC, in the layout of ISO/IEC/IEEE 29148. Each of the 87 requirements has an identifier, an acceptance criterion, a verification method and a status, and the traceability table links each one to its evidence in the repository, including what ran on the FPGA board. The requirement, traceability and rationale tables are copied at build time from doc/specification.md, the maintained specification, so this document cannot disagree with it. Performance is specified by industry-standard benchmarks at the fixed 50 MHz board clock. 77 requirements are met, 3 partly met and 7 pending, and none is not met; each open one is listed with what comes next.
 ---
 
 ## Document control
@@ -38,6 +38,7 @@ abstract: The requirements of the BRV32P RISC-V core and its SoC, in the layout 
 | 1.15 | 2026-12-11 | REQ-VER-2's acceptance criterion names its arithmetic units, the owner's decision of 10 Dec 2026: "the arithmetic units" now reads "the multiplier and divider"; the custom extension units (DSP, GF, Zk, mod-q) keep their evidence under their own requirements. Formal evidence, no status changed: `pc_fwd` at depth 30 did not finish with two more solvers: yices (GitHub run 48526815268) and bitwuzla (run 48526828157) each stopped at the 20,100 s shard cap after 5 h 35 min, and bitwuzla locally stopped at its 50,300 s cap after 13 h 58 min (RTL formal proof attempts; the logs show the solver that ran). REQ-ISA-4 and REQ-VER-2 stay Partly met. Compliance summary unchanged: 74 met, 6 partly met, 0 not met, 7 pending. |
 | 1.16 | 2026-12-11 | REQ-PERF-3 now met, the criterion unchanged: Decaps in the fastest ML-KEM build takes 425,600 cycles (RTL simulation, 8 KB I-cache, lockstep with Spike), 2,567 cycles under the hand-optimised Cortex-M4 figure (428,167); it took 597,809 before. The centred binomial sampling, compression, encoding, decoding and the ciphertext copy and compare work a word at a time, the absorb and squeeze loops a lane at a time, and the two base multiplications of the K = 2 inner product share one pass (`doc/lattice_crypto.md` step 8); no hardware changed and no custom instruction was added. The masked build hashes its unmasked values with the scheduled Keccak; the D7 test gives zero spread (4,364,817 and 3,795,069 cycles masked; 1,340,812 and 1,018,039 unmasked with the 64-bit Keccak). REQ-SEC-4 and REQ-SEC-6.7 quote the re-run cycles. REQ-SEC-7's windows that the changed program could touch (masked Keccak round, interval check, masked sampling, decode) were run again in the simulated model: all separated windows pass, all broken builds fail; still Partly met (no board capture). Compliance summary recounted: 75 met, 5 partly met, 0 not met, 7 pending. |
 | 1.17 | 2026-12-11 | REQ-SEC-6 evidence, the criterion and status unchanged: the parts it listed as not masked are now masked where software can. `J(z || c)` runs on the masked Keccak with `z` held in boolean shares refreshed on every Decaps, and the choice between `K'` and the rejection key is made on shares; the masked sponges' byte conversions and random-word feed are assembly with the share rules; a key stored as shares loads without being formed. Still unmasked, and stated: the load of a plain `dk` when it is split (once per key). Spike lockstep (8,826,080 and 7,575,244 instructions), the host and ACVP tests and the D7 test (zero spread; 4,841,373 and 4,257,950 cycles, RTL simulation) pass. REQ-SEC-7 gains four simulated windows (the absorb, the squeeze, the key choice and the refresh of `z`: pass; their broken builds fail; one read-port leak found and fixed) and stays Partly met (no board capture). Compliance summary unchanged: 75 met, 5 partly met, 0 not met, 7 pending. |
+| 1.18 | 2026-12-11 | REQ-ISA-4 and REQ-VER-2 now met, the criteria and the depths unchanged: `pc_fwd`, which did not finish at depth 30 with three solvers, is proved unbounded on riscv-formal's own `pc_fwd` harness (the owner's decision of 11 Dec 2026: an unbounded method counts only if what it proves implies the check at its `checks.cfg` depth of 30; it does, `doc/verification/01-formal.md` section 5b): k-induction (Yices, induction length 4, 19 s; boolector agrees) with helper invariants on the pipeline's pcs that are themselves proved, the checker's text and the harness's five assumptions unchanged; five seeded next-pc faults each fail it and riscv-formal's bounded check; `abc pdr` and plain k-induction on the unchanged harness did not finish in 3 hours each (RTL formal proof attempts, GitHub). The committed full-depth run (`formal-full.yml` run 48812704778, main 882f17a): 115 of 115 riscv-formal checks pass, 114 at their `checks.cfg` depths and `pc_fwd` unbounded. Compliance summary: 77 met, 3 partly met, 0 not met, 7 pending. |
 
 **Change control.** The specification in `doc/specification.md` is the controlled source of every requirement, acceptance
 criterion and status. A change to it is a reviewed commit, and the git history records each one. This document adds the
@@ -436,7 +437,7 @@ Counted from the status column of the requirement tables in `doc/specification.m
 
 | Area | Met | Partly met | Not met | Pending | Total |
 |---|---|---|---|---|---|
-| ISA | 7 | 1 | 0 | 0 | 8 |
+| ISA | 8 | 0 | 0 | 0 | 8 |
 | UA | 5 | 0 | 0 | 0 | 5 |
 | PERF | 5 | 0 | 0 | 0 | 5 |
 | EXT | 6 | 0 | 0 | 0 | 6 |
@@ -448,8 +449,8 @@ Counted from the status column of the requirement tables in `doc/specification.m
 | SEC | 5 | 2 | 0 | 0 | 7 |
 | VS | 0 | 0 | 0 | 6 | 6 |
 | TH | 19 | 0 | 0 | 0 | 19 |
-| VER | 7 | 1 | 0 | 0 | 8 |
-| **All** | **75** | **5** | **0** | **7** | **87** |
+| VER | 8 | 0 | 0 | 0 | 8 |
+| **All** | **77** | **3** | **0** | **7** | **87** |
 
 ![Requirement status by area, counted from the status column of doc/specification.md (11 December 2026). A count of statuses, not a measurement.](fig/rs_compliance.svg)
 
@@ -457,14 +458,9 @@ The core, its extensions, the bus, the test harness, the board clock and the boa
 benchmarks on the board (REQ-PERF-1, REQ-PERF-2), the CI gate on benchmark cycles (REQ-PERF-4), the +0.5 ns timing
 margin in every board build (REQ-FPGA-5), the seeded-fault check of the directed tests (REQ-VER-4) and the entropy
 source's min-entropy measured on the board with the NIST SP 800-90B tool (REQ-SEC-5) and the first-order masked Decaps with
-masked Keccak and the masked re-encryption (REQ-SEC-6). No requirement
-is Not met. The open items fall into three groups:
+masked Keccak and the masked re-encryption (REQ-SEC-6), and the formal proofs of the retire stream and the bus (REQ-ISA-4, REQ-VER-2: every riscv-formal check passes at its full depth, `pc_fwd` proved unbounded). No requirement
+is Not met. The open items fall into two groups:
 
-- **Bounded proofs.** The riscv-formal checks are bounded and use stand-ins for the multiplier and divider
-  (REQ-ISA-4, REQ-VER-2). The real units are proved on their own (the core's 32-bit multiply for all operands, the
-  divider unbounded); both caches are proved unbounded at their built sizes. The full-depth riscv-formal run (9 Dec
-  2026) failed `liveness` at depth 40, a horizon one cycle short of the pipeline's derived worst case; at the derived
-  41 it passes. `pc_fwd` did not finish at depth 30, neither in GitHub's job limit nor in a 14-hour local run, and not with yices or bitwuzla either (GitHub runs 48526815268 and 48526828157, 5 h 35 min each; bitwuzla locally, 13 h 58 min).
 - **Board measurements not yet made.** Power, leakage, the voltage sensor and the FIR audio path.
 - **Work not yet built.** Linux without an MMU (REQ-SW-4).
 
@@ -475,13 +471,11 @@ the cited document; nothing below is claimed as done.
 
 | ID | Status | Position | Next |
 |---|---|---|---|
-| REQ-ISA-4 | Partly met | riscv-formal: 115 of 115 checks pass to depth 12 to 28 in CI (3 Dec 2026), above the criterion's minimum of 12. Full depth (the `checks.cfg` depths, 9 Dec 2026, by hand on GitHub): 113 of 115 checks pass, `pc_fwd` did not finish at depth 30 in its 335-minute limit, and `liveness` failed at 40. The liveness horizon is now the pipeline's derived worst case, 31 cycles (owner's decision, 9 Dec 2026), and `liveness` passes at 41 (run 48372914415). The core's 32-bit multiply is proved for all operands and the four operations (9 Dec 2026); the divider is proved unbounded at unit level; with the stand-in core checks that is an argument, stated as one | Next: `pc_fwd` at depth 30, which did not finish with boolector (GitHub, then 14 hours locally), nor with yices or bitwuzla (GitHub, 5 h 35 min each; bitwuzla locally, 13 h 58 min; 10 to 11 Dec 2026): more time on a larger machine, or an owner decision; the owner's condition for Met is the 32-bit proof (done) and a committed PASS for every check at its `checks.cfg` depth |
 | REQ-FPGA-3 | Partly met | 0.287 W against the 2.0 W limit, a Vivado estimate | Next: a measurement of the board's power with a USB power meter on the board's supply, which the criterion now requires beside the estimate |
 | REQ-SW-4 | Pending | Linux (with an MMU) boots on the QEMU model only; no kernel without an MMU has been built for the core. The A extension it needs is built | Next: a nommu kernel configuration, firmware to start it, and the UART and timer drivers; the pass condition is a shell prompt on the RTL's UART |
 | REQ-SEC-2 | Partly met | The audio path passes in simulation (FIR 287.2 cycles per sample plain, 89.7 with Xbrvdsp). The microphone path ran on the board in the STFT demonstration | Next: the FIR audio path on the board |
 | REQ-SEC-7 | Partly met | Simulated assessment only (a Hamming-distance and Hamming-weight model): after share separation the masked windows pass first order, including the masked Keccak round, the re-encryption's interval check and the masked sampling (10 Dec 2026) and the sponges' absorb and squeeze, the key choice on shares and the refresh of `z` (11 Dec 2026), and the unmasked and broken builds fail | Next: the board capture with an external instrument on the board's supply, which needs the voltage-sensor path |
 | REQ-VS-1 to REQ-VS-6 | Pending | The sensor is built, simulated with a behavioural delay model, placed and timed in Vivado. Phase 2 ran once on the board (7 Dec 2026): about 18 ps per tap, but the load bench moves VCCINT by about 0.6 mV, less than one tap, so no calibration yet | Next: a larger load step (or sub-tap dithering) and phase 2 again, for the static calibration and idle noise in millivolts, then phases 3 and 4 of `doc/vsensor.md`: load steps with an external probe, then a sensor-only leakage test |
-| REQ-VER-2 | Partly met | Criterion reworded 9 Dec 2026 (owner). riscv-formal at the full `checks.cfg` depths: every check has a committed PASS except `pc_fwd` at 30, not finished (`liveness` passes at its derived 41). Proved unbounded at the built sizes: the D-cache at 64 sets and the I-cache at 256 sets against a flat memory (9 Dec 2026), the AXI fabric (PDR); the divider unbounded and the core's 32-bit multiply for all operands | Next: `pc_fwd` at depth 30 (as REQ-ISA-4); the criterion now names the multiplier and divider as the arithmetic units (owner, 10 Dec 2026) |
 
 ## Traceability
 
