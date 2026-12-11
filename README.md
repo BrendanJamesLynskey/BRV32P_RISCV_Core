@@ -222,7 +222,7 @@ BRV32P_RISCV_Core/
 │   ├── pipeview.py                   # Pipeline trace: check, diagrams, JSON for animation
 │   └── lint_waivers.vlt              # The waived rules, each with its reason
 ├── .github/workflows/ci.yml          # CI on every push: ISA + lockstep + pipeline trace, testbenches, lint, random streams, RTOS
-├── .github/workflows/ci-mlkem.yml      # CI: ML-KEM-512 on the core and constant-time Decaps; nightly and when the RTL or tests/bench change
+├── .github/workflows/ci-mlkem.yml      # CI: ML-KEM-512 on the core and constant-time Decaps; nightly and when the RTL or tests/bench change; the masked jobs on Verilator, Icarus nightly
 ├── .github/workflows/ci-formal.yml      # CI: formal subset and SVA proofs; nightly and when the RTL or tests/formal change
 ├── .github/workflows/formal-full.yml    # riscv-formal at the full checks.cfg depths in 14 shards, the cache proofs at built size; started by hand only
 ├── doc/

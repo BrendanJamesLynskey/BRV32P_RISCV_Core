@@ -24,6 +24,8 @@
 # A check stopped by its time limit is reported as TIMEOUT (not finished at that depth), never as a pass.
 # The summary job joins the shards' results into one table (check, depth, result, time) in the run summary
 # and in the artifact formal-full-summary; counterexample traces of a failed check are in that shard's artifact.
+# Each shard also uploads its sby logs (logfile.txt and engine_*/logfile.txt of every task) as the artifact
+# sbylogs-<shard>, also after a timeout, so an unfinished check shows the last step it reached.
 name: Formal, full depth
 
 on:
@@ -163,6 +165,28 @@ jobs:
         with:
           name: formal-full-${{ matrix.shard }}
           path: shard-out/
+
+      # The sby logs of every task of the shard, kept even when the job runs into its time limit or is cancelled, so
+      # a TIMEOUT shows the last step the solver reached (the last lines of logfile.txt and engine_*/logfile.txt).
+      # Not under formal-full-*: the summary job merges those and would mix the log directories.
+      - name: Collect the sby logs (logfile.txt and engine_*/logfile.txt of each task)
+        if: always() && env.RUN_SHARD == 'true'
+        run: |
+          mkdir -p sby-logs
+          for root in build/formal/riscv-formal-run/cores/brv32p/checks build/formal/sva; do
+            [ -d "$root" ] || continue
+            find "$root" -maxdepth 3 -name logfile.txt -print0 | xargs -0 -r cp --parents -t sby-logs
+          done
+          find sby-logs -type f | sort | head -50
+          du -sh sby-logs
+
+      - name: Upload the sby logs
+        if: always() && env.RUN_SHARD == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbylogs-${{ matrix.shard }}
+          path: sby-logs/
+          if-no-files-found: warn
 
   summary:
     name: Summary (one table)
