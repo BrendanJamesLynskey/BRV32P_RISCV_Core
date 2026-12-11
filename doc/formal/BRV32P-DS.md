@@ -15,7 +15,7 @@ abstract: The micro-architecture specification of the BRV32P core and SoC: a fiv
 | 1.1 | 2026-12-08 | Brendan Lynskey | Brought in line with the specification (RS 1.5). Changes since 1.0 that had no revision row: the B extension, Zcb and Zicond, and `misa` 0x4080_1107; call and return prediction (BTB trained on jumps, return-address stack); the 8 KB instruction cache; unimplemented CSRs and writes to read-only CSRs trap, WFI is a no-op; Fmax and timing margins after the Fmax steps; the interrupt latency (REQ-INT-6: 2 cycles warm, bound 60, RTL simulation); the board min-entropy of the Zkr source (REQ-SEC-5 Met); REQ-SW-4 worded as nommu Linux; the timer's status clear no longer loses a same-clock match |
 | 1.2 | 2026-12-08 | Brendan Lynskey | The ASAP7 area is stated in kGE (about 127 kGE, tool estimate) and REQ-ASIC-2 is Met (RS 1.8). |
 | 1.3 | 2026-12-10 | Brendan Lynskey | REQ-PERF-3 limitation row: Decaps 597,809 cycles with the Keccak permutation in scheduled assembly (RS 1.13); the Keccak-unit estimate rescaled to 1.9×. |
-| 1.4 | 2026-12-11 | Brendan Lynskey | REQ-PERF-3 is Met (RS 1.15), so its limitation row is removed: Decaps 425,600 cycles; the Keccak-unit estimate is about 2.5× on the word-wise build. |
+| 1.4 | 2026-12-11 | Brendan Lynskey | REQ-PERF-3 is Met (RS 1.16), so its limitation row is removed: Decaps 425,600 cycles; the Keccak-unit estimate is about 2.5× on the word-wise build. |
 
 This document is built from `doc/formal/BRV32P-DS.md` by `tools/docs/build_docs.py`. Tables marked as copied are
 inserted at build time from the extension documents named beside them, so the encodings here cannot drift from

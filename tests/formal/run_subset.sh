@@ -11,6 +11,8 @@
 # IMEM_REGISTERED=1: model the instruction memory as a registered read (a core whose I-cache reads one cycle ahead).
 # REAL_MULDIV=1: build without RISCV_FORMAL_ALTOPS, so the real multiplier and divider are in the core and the
 #   instruction specs use the real arithmetic (for the insn_mul* and insn_div* checks; the divider then takes 33 cycles).
+# SOLVER: the smtbmc solver on every sby engine line (boolector (default), yices, bitwuzla): written into the
+#   generated checks.cfg as genchecks' "solver" option, so each check's .sby has "smtbmc <solver>" and its log shows it.
 # Tools: yosys, sby and boolector (oss-cad-suite), python3.
 # Which source fronts the core: native Yosys read_verilog -sv (no slang, no sv2v);
 # the core is plain Verilog-2001 plus `include.
@@ -44,6 +46,7 @@ cd "$RUN/cores/brv32p"
 if [ "$mode" = deep ] || [ "${CFG:-}" = deep ]; then cfg=checks; else cfg=fast; fi   # CFG=deep: named checks at the deep depths
 # wrapper.sv lives in tests/, the RTL in the patched copy
 sed -e "s|@repo@/tests|$REPO/tests|g" -e "s|@repo@|$RUN/src|g" "$REPO/tests/formal/brv32p/checks.cfg" > "$cfg.cfg"
+[ -n "${SOLVER:-}" ] && sed -i "s/^isa rv32imac\$/isa rv32imac\nsolver $SOLVER/" "$cfg.cfg"   # sby engine: smtbmc $SOLVER
 [ -n "${REAL_MULDIV:-}" ] && sed -i '/^`define RISCV_FORMAL_ALTOPS$/d' "$cfg.cfg"
 [ -n "${IMEM_REGISTERED:-}" ] && sed -i 's/^`define BRV32P_IMEM_MODEL$/`define BRV32P_IMEM_MODEL\n`define BRV32P_IMEM_REGISTERED/' "$cfg.cfg"
 if [ "$cfg" = fast ]; then   # the CI gate: modest depths

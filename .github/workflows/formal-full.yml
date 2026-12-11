@@ -28,6 +28,16 @@ on:
         description: 'Shards to run, comma-separated (e.g. liveness or reg,causal); empty runs all 17'
         required: false
         default: ''
+      solver:
+        description: 'smtbmc solver for the riscv-formal checks (the sby engine line); boolector is the default'
+        required: false
+        type: choice
+        options: [boolector, yices, bitwuzla]
+        default: boolector
+      solver_overrides:
+        description: 'Per-shard solver, comma-separated shard=solver (e.g. pc_fwd=yices,liveness=boolector); the others use "solver"'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -80,6 +90,13 @@ jobs:
           export CFG=deep IMEM_REGISTERED=1 OUT=$PWD/build/formal
           set -- ${{ matrix.select }}
           mkdir -p shard-out
+          # the solver: the "solver" input, or this shard's entry in "solver_overrides"
+          SOLVER=${{ inputs.solver || 'boolector' }}
+          for o in $(echo '${{ inputs.solver_overrides }}' | tr ',' ' '); do
+            [ "${o%%=*}" = '${{ matrix.shard }}' ] && SOLVER=${o#*=}
+          done
+          export SOLVER
+          echo "solver for this shard: $SOLVER"
           if [ "$1" = sva ]; then   # SVA proofs (the caches' flat-memory proofs at the built sizes): one row per sby task
             n=$2; shift 2   # any further words: the sby tasks to run (default: all of the file's tasks)
             SBY_TASKS="$*" SBY_J=${{ matrix.jobs }} TIMEOUT=${{ matrix.timeout }} OUT=$PWD/build/formal/sva tests/formal/run_sva.sh "$n" || true
@@ -102,6 +119,9 @@ jobs:
           echo "checks in this shard:" $names
           nproc; free -g
           JOBS=${{ matrix.jobs }} TIMEOUT=${{ matrix.timeout }} tests/formal/run_subset.sh $names || true
+          # proof of which solver ran: the engine line of each generated sby file and the one the log reports
+          grep -H '^smtbmc\|^abc\|^btor' build/formal/riscv-formal-run/cores/brv32p/checks/*.sby | head -3 || true
+          grep -h 'engine_0\]: .*smtbmc\|engine_0: smtbmc' build/formal/riscv-formal-run/cores/brv32p/checks/*/logfile.txt | head -3 || true
           cp build/formal/riscv-formal-run/cores/brv32p/results_detail.tsv shard-out/${{ matrix.shard }}.tsv
           # counterexample traces of any failed check
           for d in build/formal/riscv-formal-run/cores/brv32p/checks/*/; do
