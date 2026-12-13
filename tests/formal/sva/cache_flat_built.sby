@@ -9,8 +9,11 @@ d64
 mode prove
 depth 4
 
+# The I-cache at 256 sets, valid and LRU memories not mapped, did not finish with Yices in the 3-hour cap (9 and 11 Dec 2026);
+# bitwuzla passes it in about 23 minutes (brief 12). The D-cache task keeps Yices (2 h 15 min).
 [engines]
-smtbmc yices
+i256: smtbmc bitwuzla
+d64: smtbmc yices
 
 [script]
 verilog_defaults -add -I@rtl@/pkg -I@sva@

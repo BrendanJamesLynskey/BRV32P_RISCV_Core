@@ -325,6 +325,7 @@ bit written into the neighbouring set (the frame lemma). One gives a counterexam
 to it, and for the flat proof matches the earlier faults, whose BMC at 2 sets gives the trace. The plain solver change works too, more slowly:
 bitwuzla on the I-cache at 256 sets without the mapping passes in 1,394 s (about 23 minutes; Yices had not finished
 in 3 hours). All five tasks: GitHub run 48373809987, 9 Dec 2026.
+`cache_flat_built.sby` (shard `caches-built` of `formal-full.yml`) now runs its I-cache task, the 256-set one with the memories not mapped, with bitwuzla; its D-cache task keeps Yices. With Yices that task timed out in every full run (3-hour cap); the change is only the solver, the proof (k-induction, k = 4, the same lemmas) and the cap are unchanged.
 
 **The per-set argument, and the part of it that is proved.** Why a proof at 2 and 4 sets stands for 64 and 256:
 
