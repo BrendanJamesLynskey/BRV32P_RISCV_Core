@@ -71,6 +71,8 @@ jobs:
 
       - name: Install toolchain and simulator
         run: |
+          # The runner image lists packages.microsoft.com, which answered HTTP 403 on 11 Dec 2026; no job needs it.
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
           sudo apt-get update
           sudo apt-get install -y gcc-riscv64-unknown-elf iverilog device-tree-compiler
 
@@ -139,6 +141,8 @@ jobs:
 
       - name: Install toolchain and simulator
         run: |
+          # The runner image lists packages.microsoft.com, which answered HTTP 403 on 11 Dec 2026; no job needs it.
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
           sudo apt-get update
           sudo apt-get install -y gcc-riscv64-unknown-elf iverilog verilator device-tree-compiler
 
@@ -217,6 +221,8 @@ jobs:
 
       - name: Install toolchain and simulator
         run: |
+          # The runner image lists packages.microsoft.com, which answered HTTP 403 on 11 Dec 2026; no job needs it.
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
           sudo apt-get update
           sudo apt-get install -y gcc-riscv64-unknown-elf iverilog verilator
 
