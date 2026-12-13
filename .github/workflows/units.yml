@@ -30,7 +30,7 @@ jobs:
       - name: Install
         run: |
           # The runner image lists packages.microsoft.com, which answered HTTP 403 on 11 Dec 2026; no job needs it.
-          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+          sudo grep -l packages.microsoft.com /etc/apt/sources.list.d/* 2>/dev/null | xargs -r sudo rm -f
           sudo apt-get update
           sudo apt-get install -y iverilog
           pip install cocotb==2.0.1 pyuvm==5.0.0 "hypothesis>=6.100,<7" pytest
