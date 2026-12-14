@@ -17,9 +17,10 @@
 #   smtbmc $SOLVER); prove (mode prove: smtbmc k-induction with $SOLVER, the same depth as the induction length);
 #   pdr (mode prove, engine abc pdr; the skip option is dropped, PDR has no depth; x constants become free inputs,
 #   setundef -anyseq, as AIGER needs). The harness is not changed.
-#   lemmas (pc_fwd checks only): mode prove, smtbmc k-induction with $SOLVER at length PCFWD_K (default 4), with the
-#   proved helper invariants of tests/formal/brv32p/pcfwd_props.vh in the core and one proved assertion added at the
-#   end of the riscv-formal checker (pcfwd_check_lemma.vh; the checker's own text, assertion and assumptions unchanged).
+#   lemmas (pc_fwd, pc_bwd, causal, unique, reg): mode prove, smtbmc k-induction with $SOLVER at length LEMMA_K
+#   (default 4; PCFWD_K is the older name), with proved assertions added at the end of the riscv-formal checker
+#   (tests/formal/brv32p/<check>_check_lemma.vh; the checker's own text, assertion and assumptions unchanged) and,
+#   for pc_fwd and reg, proved helper invariants in the core (pcfwd_props.vh, reg_props.vh). Other checks: bmc.
 # Tools: yosys, sby and boolector (oss-cad-suite), python3.
 # Which source fronts the core: native Yosys read_verilog -sv (no slang, no sv2v);
 # the core is plain Verilog-2001 plus `include.
@@ -84,17 +85,46 @@ case "${METHOD:-bmc}" in   # unbounded engines on the unchanged harness (only th
   pdr) sed -i -e 's/^mode bmc$/mode prove/' -e '/^skip [0-9]*$/d' -e 's/^smtbmc .*$/abc pdr/' \
          -e 's/^chformal -early$/chformal -early\nmemory_map -formal\ntechmap\nopt -fast\nsetundef -anyseq/' "$cfg"/*.sby ;;
   lemmas)
-    for f in "$cfg"/pc_fwd_*.sby; do
-      [ -e "$f" ] || continue
-      # the checker with the link lemma inserted before its last endmodule; the upstream text is otherwise identical
-      mkdir -p "$PWD/$cfg/pcfwd_lemma"; lem=$PWD/$cfg/pcfwd_lemma/rvfi_pc_fwd_check.sv   # same name: pc_fwd_ch0.sv includes it
-      awk -v inc="$REPO/tests/formal/brv32p/pcfwd_check_lemma.vh" '{ l[NR] = $0 } /^endmodule/ { last = NR }
+    # brief 12 (pc_fwd) and brief 18 (pc_bwd, causal, unique, reg): for each such check, the riscv-formal checker
+    # with its lemma file (tests/formal/brv32p/<check>_check_lemma.vh, the check name without "_") inserted before
+    # its last endmodule; the upstream text is otherwise identical. Checks without a lemma file keep riscv-formal's bmc.
+    # LEMMA_MODE=cover: the same model in sby mode cover at the check's own depth (the lemma files' non-vacuity covers).
+    # Controls (brief 12/18): LEMMA_JOIN=none leaves the checker's ghost wires unjoined, LEMMA_JOIN=wrong joins them to
+    # another signal; LEMMA_CHECKER=plain uses riscv-formal's checker without the lemma file.
+    for f in "$cfg"/*.sby; do
+      c=$(basename "$f" .sby); c=${c%_ch*}
+      case "$c" in pc_fwd|pc_bwd|causal|unique|reg) ;; *) continue ;; esac
+      inc="$REPO/tests/formal/brv32p/${c//_/}_check_lemma.vh"
+      [ -e "$inc" ] || continue
+      mkdir -p "$PWD/$cfg/lemma_$c"; lem=$PWD/$cfg/lemma_$c/rvfi_${c}_check.sv   # same name: <check>_ch0.sv includes it
+      if [ "${LEMMA_CHECKER:-}" = plain ]; then cp "$RF/checks/rvfi_${c}_check.sv" "$lem"; else
+      awk -v inc="$inc" '{ l[NR] = $0 } /^endmodule/ { last = NR }
         END { for (i = 1; i <= NR; i++) { if (i == last) while ((getline x < inc) > 0) print x; print l[i] } }' \
-        "$RF/checks/rvfi_pc_fwd_check.sv" > "$lem"
-      sed -i -e 's/^mode bmc$/mode prove/' -e "s/^depth [0-9]*$/depth ${PCFWD_K:-4}/" -e '/^skip [0-9]*$/d' \
-        -e "s|^\(verilog_defaults -add .*\)$|\1 -I$REPO/tests/formal/brv32p -DBRV32P_PCFWD_PROPS|" \
-        -e "s|^.*/checks/rvfi_pc_fwd_check.sv$|$lem|" \
-        -e 's/^chformal -early$/chformal -early\nconnect -set checker_inst.pf_core_g_npc wrapper.uut.pf_g_npc\nconnect -set checker_inst.pf_core_g_v wrapper.uut.pf_g_v/' "$f"
+        "$RF/checks/rvfi_${c}_check.sv" > "$lem"; fi
+      case "$c" in   # the Yosys connect lines that join the checker's ghost wires, and the core's lemma define
+        pc_fwd) def=BRV32P_PCFWD_PROPS
+                join='connect -set checker_inst.pf_core_g_npc wrapper.uut.pf_g_npc\nconnect -set checker_inst.pf_core_g_v wrapper.uut.pf_g_v'
+                wrong='connect -set checker_inst.pf_core_g_npc wrapper.uut.pc_if\nconnect -set checker_inst.pf_core_g_v wrapper.uut.pf_g_v' ;;
+        reg)    def="BRV32P_REG_PROPS -DBRV32P_PCFWD_PROPS"   # the reg lemmas build on the proved pc_fwd invariants
+                rf='connect -set wrapper.uut.rg_r checker_inst.register_index\nconnect -set wrapper.uut.u_regfile.rg_r_rf checker_inst.register_index\nconnect -set wrapper.uut.u_regfile.rg_gv_rf wrapper.uut.rg_gv'
+                join="connect -set checker_inst.pf_cyc cycle_reg\\n$rf\\nconnect -set checker_inst.pf_core_gv wrapper.uut.rg_gv"
+                wrong="connect -set checker_inst.pf_cyc cycle_reg\\n$rf\\nconnect -set checker_inst.pf_core_gv wrapper.uut.rv_rs1d" ;;
+        *)      def=
+                join='connect -set checker_inst.pf_cyc cycle_reg'
+                wrong='connect -set checker_inst.pf_cyc checker_inst.insn_order[7:0]' ;;
+      esac
+      case "${LEMMA_JOIN:-}" in none) join= ;; wrong) join=$wrong ;; esac
+      if [ "${LEMMA_CHECKER:-}" = plain ]; then   # riscv-formal's checker has none of the lemma files' wires
+        case "$c" in reg) join=$rf ;; *) join= ;; esac
+      fi
+      if [ "${LEMMA_MODE:-prove}" = cover ]; then
+        sed -i -e 's/^mode bmc$/mode cover/' -e '/^skip [0-9]*$/d' -e '/^expect /d' "$f"
+      else
+        sed -i -e 's/^mode bmc$/mode prove/' -e "s/^depth [0-9]*$/depth ${LEMMA_K:-${PCFWD_K:-4}}/" -e '/^skip [0-9]*$/d' "$f"
+      fi
+      sed -i -e "s|^\(verilog_defaults -add .*\)$|\1 -I$REPO/tests/formal/brv32p${def:+ -D$def}|" \
+        -e "s|^.*/checks/rvfi_${c}_check.sv$|$lem|" "$f"
+      [ -n "$join" ] && sed -i "s/^chformal -early$/chformal -early\n$join/" "$f"
     done ;;
   *) echo "unknown METHOD ${METHOD}"; exit 2 ;;
 esac
@@ -116,7 +146,7 @@ for n in $names; do
   # an unbounded method (METHOD prove, pdr, lemmas): the depth column says so, with the engine and the induction length
   if grep -q '^mode prove$' "$cfg/$n.sby"; then
     eng=$(sed -n '/^\[engines\]/{n;p}' "$cfg/$n.sby")
-    case "$eng" in abc*) dep="unbounded ($eng)" ;; *) dep="unbounded ($eng k-induction, length $dep$(grep -q PCFWD_PROPS "$cfg/$n.sby" && echo ', proved helper invariants'))" ;; esac
+    case "$eng" in abc*) dep="unbounded ($eng)" ;; *) dep="unbounded ($eng k-induction, length $dep$(grep -q '/lemma_' "$cfg/$n.sby" && echo ', proved helper invariants'))" ;; esac
   fi
   printf '%s\t%s\t%s\t%s\t%s\n' "$n" "$dep" \
     "$(tail -1 "$l" 2>/dev/null | sed -n 's/.*DONE (\([A-Z]*\).*/\1/p' | grep . || echo TIMEOUT)" \

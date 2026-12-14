@@ -258,6 +258,101 @@ joined to a wrong signal (the fetch pc) or left unjoined: `pf_link` fails the in
 (`tests/formal/pcfwd_mutants.sh`, `tests/formal/logs/pcfwd_mutants.txt`): five wrong next pcs, each must stop the
 proof passing and fail riscv-formal's own bounded `pc_fwd` check (section 7).
 
+### 5c. `pc_bwd`, `causal` and `unique` proved unbounded (14 Dec 2026)
+
+On the owner's direction of 14 Dec 2026 the method of section 5b was applied to the other riscv-formal checks that
+relate records to one another, with the depths and the criteria unchanged (they already pass at their `checks.cfg`
+depths; an unbounded proof strengthens that evidence). Same rules: riscv-formal's own harness, the checker's text,
+assertion and assumptions unchanged, k-induction (smtbmc, Yices, induction length 4), and every added line an
+assertion that is proved with the rest, never an assumption.
+
+**What these three checks see of the core.** On a core that retires one instruction per cycle (`NRET` 1), each of
+them is a statement about the order numbers alone:
+
+- `pc_bwd` remembers the pc of record `insn_order + 1` and compares it, at the check cycle, with the next pc of record
+  `insn_order`. Its assertion can only be reached if record `insn_order + 1` has gone by before record `insn_order`,
+  so on this core it checks that the numbers never go backwards; the pcs themselves are `pc_fwd`'s subject.
+- `causal` flags a record younger than `insn_order` that reads the register record `insn_order` writes, and asserts
+  at the check cycle that none was seen; again reachable only if a younger record retires first.
+- `unique` asserts that no record other than the one at the trigger cycle carries `insn_order`.
+
+The order number is `rvfi_order`, a 64-bit counter in `rtl/pkg/brv32p_rvfi.vh` that adds one per record. The one
+thing an unbounded proof must rule out is the counter wrapping: after 2^64 records the numbers do repeat. They cannot
+repeat before the check, because riscv-formal's testbench has an 8-bit cycle counter (`cycle_reg`, stuck at 255) and
+asserts only at cycle 30 (`unique`'s trigger is cycle 10).
+
+**The lemmas** (one file per check, appended before the last `endmodule` of a copy of riscv-formal's checker, as
+for `pc_fwd`): `tests/formal/brv32p/pcbwd_check_lemma.vh`, `causal_check_lemma.vh`, `unique_check_lemma.vh`. Each
+has one wire, `pf_cyc`, joined by Yosys `connect` to the testbench's `cycle_reg` after flattening; no core lemma is
+needed.
+
+| Check | Lemma | What it says |
+|---|---|---|
+| all three | `pb_cyc`, `cs_cyc`, `uq_cyc` | after the first cycle and until the cycle counter stops at 255, fewer records have gone by than cycles (`rvfi_order < cycle_reg`), so the counter cannot have wrapped |
+| `pc_bwd` | `pb_link` | once record `insn_order + 1` has been seen (`expect_pc_valid`), the counter is past it (`insn_order + 1 < rvfi_order`) |
+| `causal` | `cs_link` | once a younger record has been seen (`found_non_causal`), the counter is past `insn_order` |
+| `unique` | `uq_found`, `uq_trig` | once a record numbered `insn_order` has been seen outside the trigger cycle, the counter is past it; after the trigger cycle (where the checker assumes record `insn_order`), the counter is past `insn_order` and no other such record has been seen |
+
+With them, the checker's assumptions at the check cycle (a record there, numbered `insn_order`) contradict the
+state that would break its assertion, in any state the lemmas allow. The guard on the first cycle uses Yosys's
+`$initstate`, so the induction step (which never contains the initial state) assumes the counter lemma in every
+step, and the base case covers steps 0 to 3.
+
+**Why each proof implies its check at depth 30.** As in section 5b: the model is riscv-formal's own testbench,
+wrapper, core and checker, and the assumption set in the solver's input is the same six as the bounded check's (the
+testbench's reset in the first cycle, the wrapper's two load-extension assumptions, the checker's two, and Yosys's
+`formalff` one; compared in each run's `design_smt2.smt2`). The added lines are assertions and one wire joined to an
+existing counter; they drive nothing. A `prove` pass means every assertion holds in every state reachable from reset;
+the checker's assertion is one of them and the check cycle of every trace is reachable, so it holds at cycle 30 for
+every input sequence, which is what the bounded check asks.
+
+**Controls** (each must fail; `tests/formal/lemma_mutants.sh`, log `tests/formal/logs/lemma_mutants.txt`):
+`pf_cyc` left unjoined, `pf_cyc` joined to a wrong signal (the low byte of `insn_order`), and riscv-formal's checker
+without the lemma file. **Non-vacuity**: a cover at the check cycle with the checker's assumptions met, in `sby`
+mode cover at the `checks.cfg` depth. **Seeded faults**: these checks see the core only through `rvfi_order`, so the
+faults are in its counter (a trap's record makes the number go back by one; an MRET's record restarts it at 0;
+for `unique` also a trap's record that does not advance it); each must stop the proof passing and fail
+riscv-formal's own bounded check. Results in section 7.
+
+### 5d. `reg` proved unbounded (14 Dec 2026)
+
+`reg` takes the longest of the riscv-formal checks at full depth (2 h 50 min at 25). Its checker keeps a shadow of
+one register (`register_index`, chosen by the solver) from the records numbered below `insn_order`, and asserts at
+the check cycle that record `insn_order` reports that value for any source register with that number. Unlike the
+three above it is about the core's datapath: the register file, the forwarding paths and the divider's operand copy.
+
+**The lemmas.** The register is the checker's own `register_index`, joined into the core and the register file by
+Yosys `connect` (`rg_r`), so every lemma is about that one register and holds for all 32 because the solver may
+pick any. `tests/formal/brv32p/reg_props.vh` (included at the end of `brv32p_core.v` under `BRV32P_REG_PROPS`),
+`reg_rf_props.vh` (at the end of `regfile.v`, same define) and `reg_check_lemma.vh` (in the checker), all assertions;
+the proved `pc_fwd` invariants of section 5b (`pcfwd_props.vh`) are included and proved again with them, for the
+facts they give about bubbles, stage decode and the divider.
+
+| Group | Lemmas | What they say |
+|---|---|---|
+| ghost | `rg_gv` (register), `rg_z` | the value the records have written to the register (0 from reset, as the register file); 0 for `x0` |
+| register file | `rg_rf` | the register file holds that value (`regfile.v`) |
+| WB | `rg_vwb`, `rg_wb` | `valid_wb` is a record without a trap; an instruction that retired while WB is held still forwards the value it wrote |
+| record | `rg_rec1`, `rg_rec2` | a record's source values are the register's value before it |
+| MEM | `rg_mem1`, `rg_mem2` | the operands MEM carries are the value after the instruction in WB |
+| EX | `rg_ex1`, `rg_ex2`, `rg_fwd` | forwarding gives the value after the instruction in MEM (unless MEM traps, which flushes EX); the registered forwarding selects equal the hazard unit's |
+| divider | `rg_cap1`, `rg_cap2`, `rg_cap0`, `rg_bsy`, `rg_capx`, `rg_cap9` | a division past its first cycle uses the copy taken then (`cap1`, `cap2`), which is still the value after MEM; the divider is busy only for a division in EX |
+| hazards | `rg_haz` | a result MEM produces late (load, A extension, multiply, mq, CSR read) is never what EX reads |
+| bubbles and copies | `rg_bid`, `rg_bex`, `rg_jm`, `rg_jw` | bubbles write no register; MEM's invalid copies of a held division name its rd, and an instruction in EX that could forward from such a copy in WB finds the division itself in MEM first |
+| checker | `rc_cyc`, `rc_link` | the cycle-counter lemma above; while no record numbered `insn_order` or later has gone by, the checker's shadow (once written) is the core's ghost |
+
+The first attempts failed the induction step on states the core cannot reach (a division in EX marked invalid, a copy
+in MEM naming another register, a busy divider with a multiply in EX, the copy flag set by a division that a trap
+flushed in its first cycle); each was answered with a lemma above or by correcting the ghost, never with an
+assumption. The implication argument is section 5c's: the same six assumptions as the bounded check (compared in
+`design_smt2.smt2`), and the added logic only observes.
+
+**Controls, cover and faults** (`tests/formal/lemma_mutants.sh`): the ghost wires unjoined, the checker's wire joined
+to a wrong signal (the record's rs1 value), and riscv-formal's checker without `reg_check_lemma.vh`, each must fail;
+a cover at the check cycle of a record that reads `register_index` after it was written; three seeded faults in the
+core (forwarding preferring WB over MEM, the register file's write-through for rs1 removed, no load-use bubble for
+rs2), each must stop the proof passing and fail riscv-formal's own bounded `reg` check. Results in section 7.
+
 ## 6. SVA-style proofs on the bus and the caches
 
 Native Yosys reads only immediate asserts, so the properties are written as `always @(posedge clk) if (...) assert (...)`
@@ -519,6 +614,54 @@ A first choice of fourth fault, a taken prediction for an instruction that is no
 (a BTB alias), also failed the induction step but passed the bounded check at 14 (666 s): with the harness's fixed
 instruction memory a BTB hit always finds the instruction that trained it, so that fault may not be reachable here; it
 was replaced, not counted.
+
+**`pc_bwd`, `causal`, `unique` and `reg` unbounded (14 Dec 2026, sections 5c and 5d; RTL formal proofs).**
+riscv-formal's own harnesses with the proved lemmas, `run_subset.sh` `METHOD=lemmas`, smtbmc Yices, induction length
+4; nothing assumed beyond the harnesses' own six assumptions:
+
+| Check | Lemmas | Local (shared i7-3770, sby wall clock) | Peak memory (largest process) | GitHub (run 49249932135, branch `formal18`) |
+|---|---|---|---|---|
+| `pc_bwd` | `pcbwd_check_lemma.vh` | pass, 12 s | 183 MiB | pass, 5 s |
+| `causal` | `causal_check_lemma.vh` | pass, 9 s | 183 MiB | pass, 6 s |
+| `unique` | `unique_check_lemma.vh` | pass, 11 s | 183 MiB | pass, 5 s |
+| `reg` | `reg_check_lemma.vh`, `reg_props.vh`, `reg_rf_props.vh`, `pcfwd_props.vh` | pass, 79 s (117 s in a first run with more load on the machine) | 250 MiB | pass, 29 s |
+
+All four run in `ci-formal.yml` (one step, 42 s on GitHub in the branch's CI run). For comparison, the bounded checks
+at their `checks.cfg` depths took 32 s (`pc_bwd`), 1,323 s (`causal`), 44 s (`unique`) and 10,198 s (`reg`) in run
+48812704778.
+
+The `reg` lemmas took four rounds: each failed induction step was a state the core cannot reach (a division in EX
+marked invalid while the divider was busy; an invalid copy in MEM naming a different register from the division in
+EX; the divider busy with a multiply in EX; the ghost copy flag set by a division that a trap flushed in its first
+cycle). The first three were answered with lemmas (`rg_jm`, `rg_jw`, `rg_bsy`, `rg_capx`, `rg_cap9`, and the
+proved `pc_fwd` invariants included), the fourth by clearing the ghost flag first when EX changes. No assumption was
+added at any round.
+
+Controls and seeded faults (`tests/formal/lemma_mutants.sh`, log `tests/formal/logs/lemma_mutants.txt`, 14 Dec
+2026): all twelve controls fail (for each check, the joined wire left unjoined, joined to a wrong signal, and
+riscv-formal's checker without the lemma file), and all ten faults are caught by both runs:
+
+| Check | Fault | Unbounded proof | riscv-formal bounded check |
+|---|---|---|---|
+| `pc_bwd` | F1: after a trap's record the order number goes back by one | induction step fails (`pb_cyc`: at order 0 the counter wraps), 27 s | FAIL at step 20, 384 s |
+| `pc_bwd` | F2: after an MRET's record the order number starts again at 0 | induction step fails (`pb_link`), 29 s | FAIL at step 20, 477 s |
+| `causal` | F1 | induction step fails (`cs_cyc`), 35 s | FAIL at step 20, 1,040 s |
+| `causal` | F2 | induction step fails (`cs_link`), 21 s | FAIL at step 20, 547 s |
+| `unique` | F1 | induction step fails (`uq_found`), 32 s | FAIL at step 20, 235 s |
+| `unique` | F2 | induction step fails (`uq_trig`), 19 s | FAIL at step 20, 284 s |
+| `unique` | F3: a trap's record does not advance the order number | induction step fails (`uq_found`), 19 s | FAIL at step 20, 197 s |
+| `reg` | R1: forwarding prefers WB over MEM | induction step fails (`rg_fwd`), 156 s | FAIL at step 16, 275 s |
+| `reg` | R2: the register file's write-through for rs1 removed | induction step fails (`rg_ex1`), 187 s | FAIL at step 16, 407 s |
+| `reg` | R3: no load-use bubble when the dependent reads the load's rd as rs2 | induction step fails (`rg_haz`), 97 s | FAIL at step 16, 153 s |
+
+The bounded runs use the CI configuration with the check step moved later (20; 16 for `reg`) so that a pair of
+records falls after the checkers' reset window (records before step 10 are ignored). The faults of `pc_bwd`, `causal`
+and `unique` are in the RVFI order counter because that is all of the core these checks read (section 5c); `reg`'s
+are in the core.
+
+Non-vacuity covers (each check cycle reached with the checker's assumptions met, and for `reg` a record reading
+`register_index` after it was written): `formal-full.yml` with `lemma_mode=cover` on GitHub, at the `checks.cfg`
+depths; results are recorded with the full-depth run below.
 
 **The `liveness` failure at 40, and the horizon now** (trace in `tests/formal/logs/formal_full_traces/liveness_ch0/`).
 The check picked an instruction that retires at step 10 and asserted that the next one retires by step 40. The trace
