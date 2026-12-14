@@ -88,6 +88,12 @@ Keccak (`KECCAK=bi_zbkb`), and 4,364,817 and 3,795,069 for the masked build (`do
 on a coefficient or a byte of the ciphertext: the compare ORs whole words, the sampling is shifts, masks, adds and a multiply by constants, and the
 compression is a multiply-high by a constant on the secret value, which the multiplier does in the same time for any operands (REQ-EXT-3).
 
+**With the Keccak instruction** (14 Dec 2026, RTL simulation, the Verilator model, 8 KB I-cache, the seven default cases,
+`KECCAK=kc tests/bench/run_ct.sh`): spread 0 in both builds, 167,798 cycles for Xbrvdsp and 490,631 for the reference C
+(`doc/lattice_crypto.md` step 9). `kc.perm` always takes its 24 rounds, and the moves of the state are one fixed
+instruction sequence, so nothing in the permutation depends on the data. On the same RTL the 64-bit-lane builds still take
+1,018,039 and 1,340,812, spread 0: the unit changes nothing for code that does not use it. CI runs the Xbrvdsp case.
+
 ### The leaky variant
 
 `-DKEM_LEAKY_COMPARE` (`LEAKY=1 tests/bench/run_ct.sh`) replaces the constant-time compare and the conditional move

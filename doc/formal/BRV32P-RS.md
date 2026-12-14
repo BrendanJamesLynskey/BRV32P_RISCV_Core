@@ -4,7 +4,7 @@ docnum: BRV32P-RS
 revision: 1.19
 date: 2026-12-14
 status: Released
-abstract: The requirements of the BRV32P RISC-V core and its SoC, in the layout of ISO/IEC/IEEE 29148. Each of the 87 requirements has an identifier, an acceptance criterion, a verification method and a status, and the traceability table links each one to its evidence in the repository, including what ran on the FPGA board. The requirement, traceability and rationale tables are copied at build time from doc/specification.md, the maintained specification, so this document cannot disagree with it. Performance is specified by industry-standard benchmarks at the fixed 50 MHz board clock. 77 requirements are met, 3 partly met and 7 pending, and none is not met; each open one is listed with what comes next.
+abstract: The requirements of the BRV32P RISC-V core and its SoC, in the layout of ISO/IEC/IEEE 29148. Each of the 88 requirements has an identifier, an acceptance criterion, a verification method and a status, and the traceability table links each one to its evidence in the repository, including what ran on the FPGA board. The requirement, traceability and rationale tables are copied at build time from doc/specification.md, the maintained specification, so this document cannot disagree with it. Performance is specified by industry-standard benchmarks at the fixed 50 MHz board clock. 78 requirements are met, 3 partly met and 7 pending, and none is not met; each open one is listed with what comes next.
 ---
 
 ## Document control
@@ -86,7 +86,7 @@ BRV32P is a 32-bit RISC-V core built from an original design, in Verilog-2001, w
 | Feature | Value |
 |---|---|
 | Instruction set | RV32IMAC (Machine mode only), the ratified B extension (Zba, Zbb, Zbs), Zcb, Zicond, and the ratified scalar-crypto extensions Zbkb, Zbkc, Zbkx, Zknd, Zkne, Zknh, the data-independent-timing set Zkt and the entropy source Zkr |
-| Custom extensions | Xbrvdsp (40-bit multiply-accumulate, address generators, hardware loops, saturating and packed operations); finite-field operations for GF(2^8) and GF(2); packed arithmetic mod q for ML-KEM |
+| Custom extensions | Xbrvdsp (40-bit multiply-accumulate, address generators, hardware loops, saturating and packed operations); finite-field operations for GF(2^8) and GF(2); packed arithmetic mod q for ML-KEM; Keccak-f[1600] in one instruction |
 | Pipeline | Five stages, in order, full forwarding, stalls for load-use, mul-use and csr-use; selectable branch predictor (five kinds) |
 | Caches | 8 KB two-way instruction cache; 2 KB two-way write-through data cache; peripheral window uncached |
 | SoC | AXI4-Lite fabric with two masters and two slaves, 32 KB SRAM, GPIO, UART, timer, secure-boot ROM and fuse block |
@@ -258,7 +258,7 @@ traceability table has one row for each part (REQ-ISA-3.1 and so on) under the r
 | ISA and compliance | ISA | 8 | The instruction set, traps, formal checking of the retire stream, the A extension |
 | Micro-architecture and performance | UA | 5 | Pipeline, cycle accounting, branch prediction, caches, FENCE.I |
 | Performance on standard benchmarks | PERF | 5 | CoreMark/MHz (the limit and the goal), Embench-IoT, ML-KEM against published figures, no unrecorded slowdown |
-| Extensions | EXT | 6 | Xbrvdsp and its interrupted-MAC rule, scalar crypto, Zkt, finite fields, mod-q for ML-KEM |
+| Extensions | EXT | 7 | Xbrvdsp and its interrupted-MAC rule, scalar crypto, Zkt, finite fields, mod-q for ML-KEM, Keccak |
 | Memory system and bus | MEM | 4 | AXI4-Lite fabric, memory map, data cache under load, peripheral registers |
 | Interrupts, traps, CSRs and counters | INT | 6 | Interrupts, the CSR subset, the performance counters, reset state, interrupt latency |
 | FPGA implementation | FPGA | 6 | Fit, the 50 MHz board clock, power, board cycle counts, timing margin, verifiable on the board |
@@ -289,7 +289,7 @@ under each):
 | ISA | 1, 2, 3, 5, 6 | 4, 6 | — | — |
 | UA | 1, 2, 3, 4, 5 | 3, 4 | — | — |
 | PERF | 1, 1g, 2, 3, 4 | 1, 1g, 2, 3 | — | — |
-| EXT | 1, 1b, 2, 3, 4, 5 | — | — | — |
+| EXT | 1, 1b, 2, 3, 4, 5, 6 | — | — | — |
 | MEM | 2, 3, 4 | 1 | — | — |
 | INT | 1, 2, 3, 4, 5, 6 | — | — | — |
 | FPGA | 4, 6 | 1, 2, 3, 5, 6 | — | 1, 6 |
@@ -339,8 +339,8 @@ Cycles, not clock rate, are the measure, because the clock is fixed (REQ-FPGA-2)
 run, in RTL simulation (`doc/industry_benchmarks.md`): CoreMark 2.66 CoreMark/MHz at `-O2` and 3.01 at
 `-O3 -funroll-loops` (REQ-PERF-1, Met: on the board, 2.73 at `-O2` and 3.12 at `-O3 -funroll-loops` with the B extension, 2,000
 iterations over 10 s, validated, cycles equal to the simulation's), and Embench IoT 1.0 at 0.78 per MHz for speed
-and 1.20 for size, all 19 programs passing their checks (REQ-PERF-2, Met; on the board 0.807 per MHz with the B build, 19 of 19 pass, cycles equal to the simulation of the same programs). ML-KEM Decaps takes 425,600 cycles
-(RTL simulation in lockstep with Spike, 8 KB I-cache and call and return prediction, 10 Dec 2026), under both the portable-C and the hand-optimised Cortex-M4 figures (REQ-PERF-3, Met).
+and 1.20 for size, all 19 programs passing their checks (REQ-PERF-2, Met; on the board 0.807 per MHz with the B build, 19 of 19 pass, cycles equal to the simulation of the same programs). ML-KEM Decaps takes 164,293 cycles
+with the Keccak instruction (163,523 with B as well; 425,600 with the software Keccak; RTL simulation in lockstep with Spike, 8 KB I-cache and call and return prediction, 14 Dec 2026), under both the portable-C and the hand-optimised Cortex-M4 figures (REQ-PERF-3, Met).
 
 @@table doc/specification.md "Performance on standard benchmarks" 1@@
 
@@ -441,7 +441,7 @@ Counted from the status column of the requirement tables in `doc/specification.m
 | ISA | 8 | 0 | 0 | 0 | 8 |
 | UA | 5 | 0 | 0 | 0 | 5 |
 | PERF | 5 | 0 | 0 | 0 | 5 |
-| EXT | 6 | 0 | 0 | 0 | 6 |
+| EXT | 7 | 0 | 0 | 0 | 7 |
 | MEM | 4 | 0 | 0 | 0 | 4 |
 | INT | 6 | 0 | 0 | 0 | 6 |
 | FPGA | 5 | 1 | 0 | 0 | 6 |
@@ -451,9 +451,9 @@ Counted from the status column of the requirement tables in `doc/specification.m
 | VS | 0 | 0 | 0 | 6 | 6 |
 | TH | 19 | 0 | 0 | 0 | 19 |
 | VER | 8 | 0 | 0 | 0 | 8 |
-| **All** | **77** | **3** | **0** | **7** | **87** |
+| **All** | **78** | **3** | **0** | **7** | **88** |
 
-![Requirement status by area, counted from the status column of doc/specification.md (11 December 2026). A count of statuses, not a measurement.](fig/rs_compliance.svg)
+![Requirement status by area, counted from the status column of doc/specification.md (14 December 2026). A count of statuses, not a measurement.](fig/rs_compliance.svg)
 
 The core, its extensions, the bus, the test harness, the board clock and the board results are met, including the
 benchmarks on the board (REQ-PERF-1, REQ-PERF-2), the CI gate on benchmark cycles (REQ-PERF-4), the +0.5 ns timing
@@ -586,6 +586,10 @@ when the document is built.
 #### REQ-EXT-5: packed arithmetic mod q for ML-KEM
 
 @@include doc/specification.md "REQ-EXT-5: packed arithmetic mod q for ML-KEM"@@
+
+#### REQ-EXT-6: Keccak-f[1600] in one instruction
+
+@@include doc/specification.md "REQ-EXT-6: Keccak-f[1600] in one instruction"@@
 
 #### REQ-MEM-1: AXI4-Lite fabric with a priority arbiter
 

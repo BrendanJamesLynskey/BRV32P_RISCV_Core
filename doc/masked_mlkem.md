@@ -134,6 +134,12 @@ names a share register through its low five bits (the generator checks this). Th
 specification, the host's version and the `MASK_SEP=0` build. The sponges the re-encryption needs are `km_sha3_512` (`G`,
 with `m'` shared and `h` public) and `km_prf` (SHAKE256 of the shared `r'` and a public nonce, 128 or 192 bytes).
 
+**Not the Keccak instruction.** The core has had a Keccak-f[1600] unit since 14 Dec 2026 (`kc.perm`,
+`doc/dsp_extension.md`). The masked build does not use it. The unit is not safe on shares: chi is not linear, so a permutation of one share is
+not a share of the result, and loading both shares into the one state would put the secret together in the unit's
+flip-flops; a masked unit would need two share states and fresh randomness in chi, and its own leakage assessment. The
+unmasked hashes keep the scheduled software Keccak too, so the masked program and its leakage results are unchanged. `run_ct.sh` refuses `KECCAK=kc` with `MASKED=1`.
+
 ### The masked re-encryption
 
 `reencrypt_compare_masked` in `tests/bench/mlkem_masked.inc`:
