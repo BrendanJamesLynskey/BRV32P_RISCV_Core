@@ -574,6 +574,11 @@ the built sizes pass as before except `cache_flat_built.sby`'s I-cache task at 2
 memories not mapped), which did not finish in its 3-hour cap as on 9 Dec; the mapped form passes (25 to 27 s) and the
 unmapped one with bitwuzla passes (1,405 s).
 
+**riscv-formal at full depth with `pc_fwd`, `reg`, `pc_bwd`, `causal` and `unique` unbounded** (14 Dec 2026,
+`formal-full.yml` run 49284822236 on main `e6dbdb1`, all shards; `method_overrides` lemmas for those five, Yices for them,
+boolector for the rest; joined table `tests/formal/logs/formal_full_2026-12-14.md`; RTL formal proofs, GitHub
+ubuntu-24.04 runners): 122 of 122 checks pass in the run's summary table (109 `insn`, `liveness`, the five unbounded ones, the 7 cache proofs), the longest the I-cache and D-cache proofs at their built sizes (up to 7,571 s) and `reg` the longest of the five unbounded ones (36 s). The run was made on main `e6dbdb1`, before the Keccak instruction (PR #150) was merged: it does not cover the design with the Keccak unit. That design has been through the CI-depth proofs of the same four lemma sets in the `CI, formal` run 49323673595 on the merge of PR #150 (green); no full-depth run has been made on it
+
 **`pc_fwd` unbounded (11 Dec 2026, section 5b; RTL formal proof, shared i7-3770, one run at a time;
 `tests/formal/logs/pcfwd_unbounded_2026-12-11.txt`).** riscv-formal's own `pc_fwd` harness with the proved helper
 invariants, `run_subset.sh` `METHOD=lemmas`:
@@ -659,9 +664,15 @@ records falls after the checkers' reset window (records before step 10 are ignor
 and `unique` are in the RVFI order counter because that is all of the core these checks read (section 5c); `reg`'s
 are in the core.
 
-Non-vacuity covers (each check cycle reached with the checker's assumptions met, and for `reg` a record reading
-`register_index` after it was written): `formal-full.yml` with `lemma_mode=cover` on GitHub, at the `checks.cfg`
-depths; results are recorded with the full-depth run below.
+Non-vacuity covers (the lemma files' cover statements: each check cycle reached with the checker's assumptions met,
+and for `reg` a record reading `register_index` after it was written; `tests/formal/logs/lemma_covers_2026-12-14.txt`):
+in the CI configuration (check cycle 14, the same lemma files and harness otherwise), boolector, all four reached at
+step 14: `pc_bwd` 47 s, `unique` 284 s, `reg` 313 s, `causal` 369 s (RTL formal covers, shared i7-3770). At the
+`checks.cfg` depths (`formal-full.yml` run 49253706403, `lemma_mode=cover`, Yices, GitHub): `reg`'s cover is reached
+at its check cycle, step 25, in 8,323 s; those of `pc_bwd`, `causal` and `unique` were still in the step-30 query after
+about 3 h 55 min, when the run was cancelled to free runners for the full-depth run (not reached, not refuted). Boolector
+locally passed 7.9 GB at step 24 of `pc_bwd`'s and was stopped. The bounded fault runs above are a second check that the checkers' assertions are live:
+each fault drives one to FAIL.
 
 **The `liveness` failure at 40, and the horizon now** (trace in `tests/formal/logs/formal_full_traces/liveness_ch0/`).
 The check picked an instruction that retires at step 10 and asserted that the next one retires by step 40. The trace

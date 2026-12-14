@@ -1,7 +1,7 @@
 ---
 title: BRV32P Verification Plan
 docnum: BRV32P-VP
-revision: 1.17
+revision: 1.18
 date: 2026-12-14
 status: Released
 abstract: How the BRV32P RV32IMAC core and SoC are verified, and what the evidence shows. It sets out the verification strategy and its layers (Spike lockstep, riscv-formal and SVA proofs, constrained-random programs with functional coverage, cocotb and pyuvm unit benches, a UVM 1.2 environment, mutation testing, a board soak and side-channel checks), the environments, the testpoints and coverage model, the staged sign-off criteria V1 to V4 with their status, the results, the regression, and the gaps that remain with the plan for each.
@@ -29,6 +29,7 @@ abstract: How the BRV32P RV32IMAC core and SoC are verified, and what the eviden
 | 1.15 | 2026-12-14 | Brendan Lynskey | CI only, no status changed (brief 15): the unmasked `ref, Keccak 64` and `ext, Keccak 64` lockstep jobs run on Verilator on every push (Icarus nightly), a new job runs the masked Decaps on the core over the test vectors, the apt source that gave HTTP 403 is removed, and the I-cache task at 256 sets in `cache_flat_built.sby` uses bitwuzla |
 | 1.16 | 2026-12-14 | Brendan Lynskey | The Keccak instruction (RS 1.20): REQ-PERF-3 result 164,293 cycles (163,523 with B); how riscv-formal covers the unit (an ALTOPS stand-in) and what checks the permutation; unit-bench bins 454 (three decoder rules) |
 | 1.17 | 2026-12-14 | Brendan Lynskey | REQ-PERF-3 row: the fastest build on the board (RS 1.21, brief 17), Decaps 426,789 cycles, equal to RTL simulation of the same program; no status changed |
+| 1.18 | 2026-12-14 | Brendan Lynskey | Gap G2 and REQ-VER-2 evidence (brief 18, RS 1.22): `reg`, `pc_bwd`, `causal` and `unique` proved unbounded on riscv-formal's own harnesses (k-induction with proved lemmas), in CI; full-depth run 49284822236 |
 
 This plan is built from the repository by `tools/docs/build_docs.py`. The requirement tables, the test-plan tables
 and the sign-off table are copied in at build time from `doc/specification.md` and `doc/verification/testplan.md`,
@@ -178,6 +179,7 @@ D-cache delivers it; instruction memory consistent for the multi-instruction che
 | `reg`, `pc_fwd`, `pc_bwd` | 14 | operand values are the last written; consecutive retirements chain their pcs |
 | `causal`, `unique` | 14 | no result depends on a younger instruction; each order number appears once |
 | `liveness` (MAXWAIT 1) | 28 | the next instruction retires within the depth under the stall bound |
+| `pc_fwd`, `reg`, `pc_bwd`, `causal`, `unique` on their `checks.cfg` harnesses | unbounded (k-induction, length 4, proved lemmas) | the same claims for every reachable state, which implies each check at its full depth (`01-formal.md` sections 5b to 5d) |
 | A: LR and nine AMOs (`tests/formal/insns_a`) | 12 | the atomics' retire records (written for this core; riscv-formal has no A specs) |
 
 `tests/formal/run_subset.sh` is the one command; every `fmax-*` pull request must pass it before merge.
@@ -385,7 +387,7 @@ The verification requirements, from the specification, with their status:
 
 @@table doc/specification.md "Verification requirements" 1@@
 
-REQ-VER-2 is met: under its criterion as reworded on 9 Dec 2026 every riscv-formal check needs a committed pass at its full `checks.cfg` depth, and run 48812704778 has one for every check (`pc_fwd` proved unbounded, which implies depth 30; `liveness` at its derived horizon of 41); both caches are proved at their built sizes, the bus by PDR, the divider unbounded and the 32-bit multiply for all operands. REQ-VER-4 is met:
+REQ-VER-2 is met: under its criterion as reworded on 9 Dec 2026 every riscv-formal check needs a committed pass at its full `checks.cfg` depth, and run 48812704778 has one for every check (and run 49284822236, 14 Dec 2026, with `reg`, `pc_bwd`, `causal` and `unique` proved unbounded as well) (`pc_fwd` proved unbounded, which implies depth 30; `liveness` at its derived horizon of 41); both caches are proved at their built sizes, the bus by PDR, the divider unbounded and the 32-bit multiply for all operands. REQ-VER-4 is met:
 the directed tests kill 11 of 11 seeded RTL faults (`tests/mutants/`, run nightly); the benches' own mutation check
 (REQ-VER-7) is reproducible and is met.
 
@@ -464,7 +466,7 @@ board. Each local result is committed with its log and named as local wherever i
 | ID | Gap | Risk | Next |
 |---|---|---|---|
 | G1 | No code coverage; no commercial simulator (xsim Basic licence refuses `xcrg`) | Unreached RTL is invisible except through surviving mutants | Next: collect line and toggle coverage with Verilator `--coverage` on the ISA and random regressions, and report the unreached lines |
-| G2 | riscv-formal at full depth (`formal-full.yml`): run 48812704778 (11 Dec 2026, main 882f17a) passes all 115 checks, 114 at their `checks.cfg` depths (`liveness` at its derived horizon of 41) and `pc_fwd` proved unbounded (k-induction with proved helper invariants on riscv-formal's own harness, which implies the check at depth 30; `pc_fwd` at depth 30 as a bounded check did not finish with three solvers). The cache proofs are unbounded at 2 and 4 sets and at the built sizes (D-cache 64 sets; I-cache 256 sets with the valid and LRU memories mapped to flip-flops in the proof script) | The other riscv-formal checks remain bounded at their stated depths; the units are stand-ins in the core checks and proved on their own | Next: none for this requirement; the helper invariants run in CI so a core change that breaks them is seen |
+| G2 | riscv-formal at full depth (`formal-full.yml`): run 49284822236 (14 Dec 2026, main e6dbdb1): 122 of 122 pass (the 115 riscv-formal checks and the 7 cache proofs at their built sizes): the 109 `insn` checks and `liveness` at their `checks.cfg` depths, `pc_fwd`, `pc_bwd`, `causal`, `reg` and `unique` unbounded; the run is on main before the Keccak instruction (PR #150), so it does not cover the design with the Keccak unit, which the `CI, formal` run 49323673595 on the merge of that PR proves at CI depth, `reg`, `pc_bwd`, `causal` and `unique` unbounded included (green); before it, run 48812704778 (11 Dec 2026, main 882f17a) passes all 115 checks, 114 at their `checks.cfg` depths (`liveness` at its derived horizon of 41) and `pc_fwd` proved unbounded (k-induction with proved helper invariants on riscv-formal's own harness, which implies the check at depth 30; `pc_fwd` at depth 30 as a bounded check did not finish with three solvers). The cache proofs are unbounded at 2 and 4 sets and at the built sizes (D-cache 64 sets; I-cache 256 sets with the valid and LRU memories mapped to flip-flops in the proof script) | The instruction checks and `liveness` remain bounded at their stated depths (since 14 Dec 2026 `reg`, `pc_bwd`, `causal` and `unique` are unbounded too); the units are stand-ins in the core checks and proved on their own | Next: none for this requirement; the helper invariants run in CI so a core change that breaks them is seen |
 | G3 | Core checks use stand-ins for the product and quotient; the real units are proved at unit level (divider unbounded; multiply extension and half select at 8 bits, exhaustive at 12 and 16), and the composition is an argument | A 32-bit multiply fault that does not show at 16 bits; a pipeline fault that needs the real 33-cycle division | Covered also by lockstep, the divider bench and ML-KEM runs. Next: a 32-bit multiply proof (the core check `insn_mul` with the real multiplier did not finish in 2 hours) |
 | G4 | SC.W has no riscv-formal spec | Its result depends on the reservation, which the retire-stream specs do not model | Covered today by `rv32ua`, the `amo_*` tests, random AMO streams and the soak. Next: a spec with a reservation model |
 | G5 | CSR checks `csrw`, `csrc_*` and the `imem`/`dmem` checks not run | CSR side effects proved only by test | Next: per-CSR RVFI ports |

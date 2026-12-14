@@ -1,0 +1,6 @@
+# Non-vacuity covers of the brief 18 lemma files, 2026-12-14: run_subset.sh METHOD=lemmas LEMMA_MODE=cover, CI configuration (check cycle 14), IMEM_REGISTERED=1, smtbmc boolector
+# RTL formal (cover), shared i7-3770, one run at a time, MemoryMax=4G. Yices on the same covers had not finished in 15 minutes; boolector at the checks.cfg depth (31) reached 7.9 GB and was stopped
+unique PASS Reached cover statement in step 14 at rvfi_testbench: checker_inst.uq_c_check  284 s
+pc_bwd PASS Reached cover statement in step 14 at rvfi_testbench: checker_inst.pb_c_check  47 s
+causal PASS Reached cover statement in step 14 at rvfi_testbench: checker_inst.cs_c_check  369 s
+reg PASS Reached cover statement in step 14 at rvfi_testbench: checker_inst.rc_c_check  313 s
