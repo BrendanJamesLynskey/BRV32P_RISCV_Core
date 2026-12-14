@@ -144,6 +144,8 @@ void km_squeeze(const uint32_t *s, void *out, unsigned nlanes, const uint32_t *z
 void km_rnd_fill(prng_t *p, uint32_t *dst, unsigned n, const uint32_t *zero);
 void km_select(uint32_t *dst, const uint32_t *src, unsigned n, uint32_t mask, const uint32_t *zero);
 void km_xorw(uint32_t *dst, const uint32_t *src, unsigned n, const uint32_t *zero);
+void km_refq(coef_t *dst, prng_t *p, unsigned n, unsigned neg, const uint32_t *zero);
+void cbd_poly(const uint8_t *b0, const uint8_t *b1, coef_t *f0, coef_t *f1, prng_t *rng, unsigned ncoef, unsigned eta);
 #include "keccak_masked_sponge.inc"
 #else
 #define KM_SPONGE_ASM 0
@@ -206,6 +208,16 @@ static void km_xorw(uint32_t *dst, const uint32_t *src, unsigned n, const uint32
   (void)zero;
   for (unsigned i = 0; i < n; i++)
     dst[i] ^= src[i];
+}
+/* one share of an arithmetic sharing mod q refreshed: dst[j] +/- prng_q(p) mod q (neg 0: add, 1: subtract) */
+static void km_refq(coef_t *dst, prng_t *p, unsigned n, unsigned neg, const uint32_t *zero)
+{
+  (void)zero;
+  for (unsigned j = 0; j < n; j++) {
+    uint32_t r = prng_q(p);
+    int32_t t = (int32_t)dst[j] + (int32_t)(neg ? Q - r : r) - Q;
+    dst[j] = (coef_t)(t + (Q & (t >> 31)));
+  }
 }
 #endif
 

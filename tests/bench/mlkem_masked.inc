@@ -711,11 +711,6 @@ typedef struct {
   uint32_t z[SYM_BYTES / 4] __attribute__((aligned(16)));
 } dks_t;
 
-static void add_mod(coef_t *r, uint32_t x)          /* *r = (*r + x) mod q, branch-free */
-{
-  int32_t t = (int32_t)(uint16_t)*r + (int32_t)x - Q;
-  *r = (coef_t)(t + (Q & (t >> 31)));
-}
 static void sub_mod(coef_t *r, uint32_t x)
 {
   int32_t t = (int32_t)(uint16_t)*r - (int32_t)x;
@@ -770,8 +765,38 @@ int kem_dk_split(dks_t *sh0, dks_t *sh1, uint8_t pub[KEM_EK_BYTES + SYM_BYTES], 
   return 0;
 }
 
-static void refresh(dkm_t *d, prng_t *rng);
+static void refresh_n(dkm_t *d, prng_t *rng, unsigned ncoef);
 static void refresh_z(dkm_t *d, prng_t *rng);
+
+/* The masked key load's work on the first swords words of s's shares (2 swords coefficients) and on z's shares:
+   kem_dk_load_shares runs it on the whole key (swords = K N / 2); the leakage window of brief 16 (tests/leakage,
+   target 14) on a part of it, with the same routines in the same order. -DKEM_BROKEN_SPONGE: the two share records are
+   recombined in registers and split again by the refreshes (deliberately broken, for that window; never the default). */
+static void dk_load_shares_part(dkm_t *d, const dks_t *sh0, const dks_t *sh1, unsigned swords, prng_t *rng)
+{
+#ifdef KEM_BROKEN_SPONGE
+  for (unsigned i = 0; i < 2 * swords; i++) {
+    uint32_t x = ((const coef_t *)sh0->s)[i] + ((const coef_t *)sh1->s)[i];
+    ((coef_t *)d->s0)[i] = (coef_t)(x % Q);
+    ((coef_t *)d->s1)[i] = 0;
+  }
+  for (unsigned i = 0; i < SYM_BYTES / 4; i++) {
+    d->z0[i] = sh0->z[i] ^ sh1->z[i];
+    d->z1[i] = 0;
+  }
+#else
+  km_select((uint32_t *)d->s0, (const uint32_t *)sh0->s, swords, 0xFFFFFFFFu, km_zero);
+  SEP();
+  km_select(d->z0, sh0->z, SYM_BYTES / 4, 0xFFFFFFFFu, km_zero);
+  SEP();
+  km_select((uint32_t *)d->s1, (const uint32_t *)sh1->s, swords, 0xFFFFFFFFu, km_zero);
+  SEP();
+  km_select(d->z1, sh1->z, SYM_BYTES / 4, 0xFFFFFFFFu, km_zero);
+  SEP();
+#endif
+  refresh_n(d, rng, 2 * swords);
+  refresh_z(d, rng);
+}
 
 /* The masked key load (brief 14): a key stored as two share records goes in one share at a time (each copied by the
    word routine km_select with an all-ones mask: one share per call, the data paths cleared between), then both
@@ -782,30 +807,25 @@ int kem_dk_load_shares(dkm_t *d, const dks_t *sh0, const dks_t *sh1, const uint8
   prng_t rng;
   if (prng_seed(&rng))
     return -1;
-  km_select((uint32_t *)d->s0, (const uint32_t *)sh0->s, K * N / 2, 0xFFFFFFFFu, km_zero);
-  SEP();
-  km_select(d->z0, sh0->z, SYM_BYTES / 4, 0xFFFFFFFFu, km_zero);
-  SEP();
-  km_select((uint32_t *)d->s1, (const uint32_t *)sh1->s, K * N / 2, 0xFFFFFFFFu, km_zero);
-  SEP();
-  km_select(d->z1, sh1->z, SYM_BYTES / 4, 0xFFFFFFFFu, km_zero);
-  SEP();
   copy(d->pub, pub, KEM_EK_BYTES + SYM_BYTES);
-  refresh(d, &rng);
-  refresh_z(d, &rng);
+  dk_load_shares_part(d, sh0, sh1, K * N / 2, &rng);
   return 0;
 }
 
-/* a fresh sharing of the same s: s0 += r, s1 -= r. 2 K 256 random coefficients' worth: K*256 words. */
-static void refresh(dkm_t *d, prng_t *rng)
+/* a fresh sharing of the same s: s0 += r, s1 -= r on the first ncoef coefficients (K N: all of s; the coefficients of
+   s0[0], s0[1], ... are contiguous). One random word (prng_q) per coefficient. One share per call of km_refq (in
+   assembly on the core): share A with a copy of the generator, then share B with the generator, so both get the same
+   r_j. Brief 16: the C loop that did both shares at once was compiled with share A's and share B's sums in consecutive
+   instructions (the key-load window, target 14, failed at |t| 7.0 in the HD model, confirmed in both halves). */
+static void refresh_n(dkm_t *d, prng_t *rng, unsigned ncoef)
 {
-  for (unsigned i = 0; i < K; i++)
-    for (unsigned j = 0; j < N; j++) {
-      uint32_t r = prng_q(rng);
-      add_mod(&d->s0[i][j], r);
-      sub_mod(&d->s1[i][j], r);
-    }
+  prng_t t = *rng;
+  km_refq((coef_t *)d->s0, &t, ncoef, 0, km_zero);
+  SEP();
+  km_refq((coef_t *)d->s1, rng, ncoef, 1, km_zero);
+  SEP();
 }
+static void refresh(dkm_t *d, prng_t *rng) { refresh_n(d, rng, K * N); }
 
 /* a fresh sharing of z: z0 ^= r, z1 ^= r with 8 fresh random words (km_rnd_fill, then one share per km_xorw call).
    -DKEM_BROKEN_SPONGE: z is recombined and split again (deliberately broken, never the default). */
@@ -1138,16 +1158,15 @@ __asm__(
 
 /* SamplePolyCBD_eta of b0 ^ b1 (64 eta bytes each): f0 + f1 = the coefficients mod q. 2 eta random words per
    coefficient. For the masked re-encryption (masked Keccak's PRF output is boolean shares); on the core with
-   MASK_SEP > 0 each coefficient is cbd_acc, in assembly. */
+   MASK_SEP > 0 the whole polynomial is cbd_poly, generated assembly (gen_keccak_masked_asm.py, brief 16: one call per
+   polynomial and no divides; before it, one call of cbd_acc per coefficient). */
 void masked_cbd(coef_t f0[N], coef_t f1[N], const uint8_t *b0, const uint8_t *b1, unsigned eta, prng_t *rng)
 {
-  for (unsigned i = 0; i < N; i++) {
 #if DECODE_ASM
-    uint32_t par[9] = { (uint32_t)b0, (uint32_t)b1, 2 * i * eta, eta, eta, 1, (uint32_t)&f0[i], (uint32_t)&f1[i],
-                        (uint32_t)rng };
-    cbd_acc(par);
-    rng->words += 2 * eta;
+  cbd_poly(b0, b1, f0, f1, rng, N, eta);
+  rng->words += 2 * eta * N;
 #else
+  for (unsigned i = 0; i < N; i++) {
     uint32_t a0 = 0, a1 = 0, bit = 2 * i * eta;
     for (unsigned j = 0; j < 2 * eta; j++, bit++) {
       uint32_t x0 = (b0[bit >> 3] >> (bit & 7)) & 1, x1 = (b1[bit >> 3] >> (bit & 7)) & 1, A0, A1;
@@ -1162,8 +1181,8 @@ void masked_cbd(coef_t f0[N], coef_t f1[N], const uint8_t *b0, const uint8_t *b1
     }
     f0[i] = (coef_t)(a0 % Q);
     f1[i] = (coef_t)(a1 % Q);
-#endif
   }
+#endif
 }
 
 /* ---- masked re-encryption and compare ---------------------------------------------- */

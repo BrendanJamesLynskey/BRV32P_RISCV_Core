@@ -45,9 +45,10 @@ def load(path_trace, path_classes):
     ends = np.append(starts[1:], len(flat))
     lens = (ends - starts - 1)[WARMUP:]
     starts, cls = starts[WARMUP:], cls[WARMUP:]
-    # A few windows (about 1 in 64, at a fixed period of the trace index, not related to the class) are 13 cycles longer:
-    # a cache-line refill of the harness's input table lands inside the window. They cannot be aligned by cycle count,
-    # so they are dropped; the number dropped is reported (LAST_DROPPED) and their class mix is checked in the document.
+    # Windows of a different length cannot be aligned by cycle count, so they are dropped; the number dropped is reported
+    # (LAST_DROPPED). Before brief 16 some windows were 13 cycles longer or shorter, in runs set by the trace index (the
+    # harness's read of its input table evicted one of the window's D-cache lines; absorb: about 45% dropped); leak_main.c
+    # now warms the cache by running the window once on constant inputs after that read, and none are dropped.
     L = int(np.bincount(lens).argmax())
     keep = lens == L
     global LAST_DROPPED
