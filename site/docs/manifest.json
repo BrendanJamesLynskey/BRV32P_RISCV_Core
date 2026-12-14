@@ -60,11 +60,11 @@
  "BRV32P-VP": {
   "source": "doc/formal/BRV32P-VP.md",
   "title": "BRV32P Verification Plan",
-  "revision": "1.11",
-  "date": "2026-12-11",
+  "revision": "1.14",
+  "date": "2026-12-14",
   "status": "Released",
   "pdf": "docs/BRV32P-VP.pdf",
-  "sha256": "73f8a1283164f8d84d5e6ded9decc08193b229532482e0050537c17d97eff1e2",
+  "sha256": "da5924a4a796d8afae9f056e32d38ccf8a7590410068a09abd41566597335717",
   "deps": [
    "doc/formal/BRV32P-VP.md",
    "doc/formal/fig/vp_bugs.svg",
