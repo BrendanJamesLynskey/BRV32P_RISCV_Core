@@ -50,6 +50,10 @@ on:
         description: 'Per-shard proof method, comma-separated shard=method (bmc, prove, pdr, lemmas; e.g. pc_fwd=lemmas); the others use bmc'
         required: false
         default: ''
+      lemma_mode:
+        description: 'With method lemmas: empty proves (k-induction); cover runs the same model in sby mode cover at the check depth (the lemma files non-vacuity covers, brief 18)'
+        required: false
+        default: ''
       timeout_overrides:
         description: 'Per-shard time limit in seconds, comma-separated shard=seconds (e.g. pc_fwd=10800); the others keep the matrix limit'
         required: false
@@ -122,6 +126,7 @@ jobs:
             [ "${o%%=*}" = '${{ matrix.shard }}' ] && TMO=${o#*=}
           done
           export METHOD
+          if [ -n '${{ inputs.lemma_mode }}' ]; then export LEMMA_MODE='${{ inputs.lemma_mode }}'; fi
           echo "method for this shard: $METHOD; time limit: $TMO s"
           if [ "$1" = sva ]; then   # SVA proofs (the caches' flat-memory proofs at the built sizes): one row per sby task
             n=$2; shift 2   # any further words: the sby tasks to run (default: all of the file's tasks)

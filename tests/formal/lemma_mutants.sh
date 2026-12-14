@@ -14,7 +14,8 @@
 #             violation with a trace from reset. pc_bwd, causal and unique see the core only through rvfi_order, so
 #             their faults (F1-F3) are in the order counter of rtl/pkg/brv32p_rvfi.vh; reg's (R1-R3) are in the core.
 # Environment: REPO, WORK (default build/formal/lemma_mutants), SOLVER (default yices), TIMEOUT (seconds per run, 1800;
-# COVER_TIMEOUT for the covers, default 3600), ONLY (run ids, e.g. "pc_bwd:F1 unique:cover reg:R2").
+# COVER_TIMEOUT for the covers, default 3600; COVER_SOLVER, default yices: boolector's cover of pc_bwd at depth 31 passed 7.9 GB and was stopped;
+# NO_COVER=1 skips the covers), ONLY (run ids, e.g. "pc_bwd:F1 unique:cover reg:R2").
 set -u
 REPO=${REPO:-$(cd "$(dirname "$0")/../.." && pwd)}
 WORK=${WORK:-$REPO/build/formal/lemma_mutants}
@@ -28,8 +29,8 @@ res() {   # $1 = run_subset OUT dir, $2 = check: result word and the first faile
 }
 proof() {   # $1 = repo, $2 = out, $3 = check, then env assignments
   local r=$1 o=$2 c=$3; shift 3
-  env "$@" REPO="$r" OUT="$o" CFG=deep IMEM_REGISTERED=1 METHOD=lemmas SOLVER=${SOLVER:-yices} JOBS=1 \
-    TIMEOUT=${TIMEOUT:-1800} "$REPO/tests/formal/run_subset.sh" "${c}_ch0" >/dev/null 2>&1
+  env REPO="$r" OUT="$o" CFG=deep IMEM_REGISTERED=1 METHOD=lemmas SOLVER=${SOLVER:-yices} JOBS=1 \
+    TIMEOUT=${TIMEOUT:-1800} "$@" "$REPO/tests/formal/run_subset.sh" "${c}_ch0" >/dev/null 2>&1
 }
 want() { [ -z "${ONLY:-}" ] || echo " $ONLY " | grep -q " $1 "; }
 for c in pc_bwd causal unique reg; do
@@ -40,8 +41,8 @@ for c in pc_bwd causal unique reg; do
     r=$(res "$WORK/$c-$k" $c); case "$r" in PASS*) v=MISSED; rc=1 ;; *) v=fails ;; esac
     echo "$c control $k: $v; proof: $r ($(( $(date +%s) - t0 )) s)"
   done
-  if want "$c:cover"; then
-    t0=$(date +%s); proof "$REPO" "$WORK/$c-cover" $c LEMMA_MODE=cover TIMEOUT=${COVER_TIMEOUT:-3600}
+  if want "$c:cover" && [ -z "${NO_COVER:-}" ]; then
+    t0=$(date +%s); proof "$REPO" "$WORK/$c-cover" $c LEMMA_MODE=cover TIMEOUT=${COVER_TIMEOUT:-3600} SOLVER=${COVER_SOLVER:-yices}
     l="$WORK/$c-cover/riscv-formal-run/cores/brv32p/checks/${c}_ch0/logfile.txt"
     r=$(res "$WORK/$c-cover" $c); [ "${r%% *}" = PASS ] || rc=1
     echo "$c cover: $r; $(grep -h 'Reached cover statement' "$l" | sed 's/.*Reached cover statement at \([^ ]*\) in step \([0-9]*\).*/\1 reached in step \2/' | sort -u | tr '\n' ' ')($(( $(date +%s) - t0 )) s)"
