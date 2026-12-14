@@ -1,8 +1,8 @@
 ---
 title: BRV32P Design Specification
 docnum: BRV32P-DS
-revision: 1.4
-date: 2026-12-11
+revision: 1.5
+date: 2026-12-14
 status: Released
 abstract: The micro-architecture specification of the BRV32P core and SoC: a five-stage in-order RV32IMAC pipeline with the ratified scalar-cryptography extensions and the custom Xbrvdsp extension (multiply-accumulate, address generators, hardware loop, GF(2⁸) and ML-KEM mod-q arithmetic), two-way instruction and data caches, an AXI4-Lite fabric, SRAM, peripherals, a secure-boot fuse block, a Zkr entropy source and an in-FPGA test harness. It describes every block's function, interface, latency and the reasons for its design, with the hazard rules, memory map, register maps, encodings and CSR map, so that an engineer new to the design can understand and modify it.
 ---
@@ -16,6 +16,7 @@ abstract: The micro-architecture specification of the BRV32P core and SoC: a fiv
 | 1.2 | 2026-12-08 | Brendan Lynskey | The ASAP7 area is stated in kGE (about 127 kGE, tool estimate) and REQ-ASIC-2 is Met (RS 1.8). |
 | 1.3 | 2026-12-10 | Brendan Lynskey | REQ-PERF-3 limitation row: Decaps 597,809 cycles with the Keccak permutation in scheduled assembly (RS 1.13); the Keccak-unit estimate rescaled to 1.9×. |
 | 1.4 | 2026-12-11 | Brendan Lynskey | REQ-PERF-3 is Met (RS 1.16), so its limitation row is removed: Decaps 425,600 cycles; the Keccak-unit estimate is about 2.5× on the word-wise build. |
+| 1.5 | 2026-12-14 | Brendan Lynskey | `keccak_unit` (RS 1.20): hierarchy, reset state, the `kc_stall` hold and its counter event, latencies, the unit's section and cost, the Keccak encodings; the improvement list now names a resident Keccak state |
 
 This document is built from `doc/formal/BRV32P-DS.md` by `tools/docs/build_docs.py`. Tables marked as copied are
 inserted at build time from the extension documents named beside them, so the encodings here cannot drift from

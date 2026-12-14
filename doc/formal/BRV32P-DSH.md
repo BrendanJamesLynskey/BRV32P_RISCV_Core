@@ -1,7 +1,7 @@
 ---
 title: BRV32P Datasheet
 docnum: BRV32P-DSH
-revision: 1.12
+revision: 1.13
 date: 2026-12-14
 status: Released
 abstract: BRV32P is a 32-bit RISC-V soft core (RV32IMACB, Machine mode) with a five-stage in-order pipeline, branch prediction, an 8 KB instruction cache and a 2 KB data cache, an AXI4-Lite fabric and a small peripheral set. It implements the ratified B extension (Zba, Zbb, Zbs), Zcb and Zicond, and adds the ratified scalar-cryptography extensions (Zbkb, Zbkc, Zbkx, Zknh, Zkne, Zknd), a Zkr entropy source, and its own Xbrvdsp extension for signal processing, finite fields and ML-KEM arithmetic. This datasheet gives the features, interfaces, parameters, memory map, performance, FPGA and ASIC implementation results, security features, software support, verification status and known limitations. Every number names its source document and whether it was measured on the board, came from simulation or is a tool estimate.
@@ -710,3 +710,4 @@ The board build and loading procedure are in `doc/board_bringup.md`; the ten-min
 | 1.10 | 2026-12-11 | Brendan Lynskey | Masked Decaps and leakage rows: `J(z || c)` and the key choice masked, the sponges' byte conversions in assembly; cycles and simulated TVLA results (RS 1.17). |
 | 1.11 | 2026-12-11 | Brendan Lynskey | Verification rows: `pc_fwd` proved unbounded; the full-depth riscv-formal run 48812704778 passes all 115 checks (RS 1.18) |
 | 1.12 | 2026-12-14 | Brendan Lynskey | Masked Decaps row: 4,414,267 cycles (reference C) and 3,831,869 (Xbrvdsp), 5.87 and 8.93 times the unmasked, after the masked sampling moved to one assembly routine per polynomial (RS 1.19; RTL simulation) |
+| 1.13 | 2026-12-14 | Brendan Lynskey | The Keccak instruction (RS 1.20): product summary, ML-KEM rows with the instruction (Decaps 164,293 cycles, 4.55× over the reference), the PERF row, the improvement list; coverage bins 454 |

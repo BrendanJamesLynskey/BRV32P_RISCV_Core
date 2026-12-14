@@ -1,7 +1,7 @@
 ---
 title: BRV32P Verification Plan
 docnum: BRV32P-VP
-revision: 1.15
+revision: 1.16
 date: 2026-12-14
 status: Released
 abstract: How the BRV32P RV32IMAC core and SoC are verified, and what the evidence shows. It sets out the verification strategy and its layers (Spike lockstep, riscv-formal and SVA proofs, constrained-random programs with functional coverage, cocotb and pyuvm unit benches, a UVM 1.2 environment, mutation testing, a board soak and side-channel checks), the environments, the testpoints and coverage model, the staged sign-off criteria V1 to V4 with their status, the results, the regression, and the gaps that remain with the plan for each.
@@ -27,6 +27,7 @@ abstract: How the BRV32P RV32IMAC core and SoC are verified, and what the eviden
 | 1.13 | 2026-12-11 | Brendan Lynskey | Gap G2 closed for `pc_fwd`: proved unbounded on riscv-formal's own harness (k-induction with proved helper invariants); full-depth run 48812704778 passes all 115 checks; REQ-ISA-4 and REQ-VER-2 met (RS 1.18) |
 | 1.14 | 2026-12-14 | Brendan Lynskey | K15: the TVLA results of brief 16 (RS 1.19): the key-load window (4.0 after the refresh fix, 7.0 before; broken 55.6), the sampling as `cbd_poly` (3.1; broken 10.4), the harness's cache warm-up (no trace dropped; absorb 3.6), the other masked windows re-run (all simulated) |
 | 1.15 | 2026-12-14 | Brendan Lynskey | CI only, no status changed (brief 15): the unmasked `ref, Keccak 64` and `ext, Keccak 64` lockstep jobs run on Verilator on every push (Icarus nightly), a new job runs the masked Decaps on the core over the test vectors, the apt source that gave HTTP 403 is removed, and the I-cache task at 256 sets in `cache_flat_built.sby` uses bitwuzla |
+| 1.16 | 2026-12-14 | Brendan Lynskey | The Keccak instruction (RS 1.20): REQ-PERF-3 result 164,293 cycles (163,523 with B); how riscv-formal covers the unit (an ALTOPS stand-in) and what checks the permutation; unit-bench bins 454 (three decoder rules) |
 
 This plan is built from the repository by `tools/docs/build_docs.py`. The requirement tables, the test-plan tables
 and the sign-off table are copied in at build time from `doc/specification.md` and `doc/verification/testplan.md`,
