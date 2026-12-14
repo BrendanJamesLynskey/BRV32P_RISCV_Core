@@ -345,7 +345,7 @@ def lost_cycles(cycles, occupancy=None):
 
     def held(c):
         return "D-cache wait" if c.dmem_stall else "I-cache miss" if c.imem_stall else \
-            "mq 2nd MEM cycle"                  # mqmul2 or gsmul2 (mq_unit.v)
+            "mq 2nd MEM cycle"                  # mqmul2 or gsmul2 (mq_unit.v), and kc.perm's rounds (keccak_unit.v)
 
     def origin(stage, k):
         while True:

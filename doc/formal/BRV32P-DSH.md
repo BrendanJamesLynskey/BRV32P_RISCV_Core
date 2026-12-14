@@ -1,7 +1,7 @@
 ---
 title: BRV32P Datasheet
 docnum: BRV32P-DSH
-revision: 1.12
+revision: 1.13
 date: 2026-12-14
 status: Released
 abstract: BRV32P is a 32-bit RISC-V soft core (RV32IMACB, Machine mode) with a five-stage in-order pipeline, branch prediction, an 8 KB instruction cache and a 2 KB data cache, an AXI4-Lite fabric and a small peripheral set. It implements the ratified B extension (Zba, Zbb, Zbs), Zcb and Zicond, and adds the ratified scalar-cryptography extensions (Zbkb, Zbkc, Zbkx, Zknh, Zkne, Zknd), a Zkr entropy source, and its own Xbrvdsp extension for signal processing, finite fields and ML-KEM arithmetic. This datasheet gives the features, interfaces, parameters, memory map, performance, FPGA and ASIC implementation results, security features, software support, verification status and known limitations. Every number names its source document and whether it was measured on the board, came from simulation or is a tool estimate.
@@ -14,7 +14,7 @@ abstract: BRV32P is a 32-bit RISC-V soft core (RV32IMACB, Machine mode) with a f
 <li><b>RV32IMACB</b> with Zicsr, Zifencei, Zcb and Zicond; Machine mode; B is Zba, Zbb and Zbs</li>
 <li><b>Scalar cryptography:</b> Zbkb, Zbkc, Zbkx, Zknh, Zkne, Zknd (all of Zkn)</li>
 <li><b>Zkr entropy source</b> with hardware health tests</li>
-<li><b>Xbrvdsp</b> custom extension: 40-bit MAC, address generators, hardware loop, saturating and packed SIMD, GF(2<sup>8</sup>) multiply, mod-q arithmetic and NTT butterflies for ML-KEM</li>
+<li><b>Xbrvdsp</b> custom extension: 40-bit MAC, address generators, hardware loop, saturating and packed SIMD, GF(2<sup>8</sup>) multiply, mod-q arithmetic and NTT butterflies for ML-KEM, and Keccak-f[1600] in one instruction</li>
 <li><b>Five-stage in-order pipeline</b>, full forwarding, one-bubble interlocks</li>
 <li><b>Branch prediction:</b> 2-bit BHT (256) and BTB (64) for branches and jumps, 4-entry return-address stack; five direction predictors selectable</li>
 <li><b>Caches:</b> 8 KB 2-way I-cache, 2 KB 2-way write-through D-cache</li>
@@ -38,7 +38,7 @@ abstract: BRV32P is a 32-bit RISC-V soft core (RV32IMACB, Machine mode) with a f
 <tr><td>ASIC, routed</td><td>sky130 88.7 MHz, 0.711 mm²; ASAP7 781 MHz, 0.0111 mm² (2 KB I-cache build; the 8 KB default has not been through the flow)</td><td>Tool</td><td><code>doc/asic_estimate.md</code></td></tr>
 <tr><td>ML-KEM-512 at 50 MHz</td><td>KeyGen 25.8, Encaps 26.2, Decaps 27.9 ms; Decaps equal cycles for valid and tampered input (6 keys)</td><td>Board</td><td><code>doc/kem_demo.md</code>, <code>doc/constant_time.md</code></td></tr>
 <tr><td>Random programs vs Spike</td><td>431,759, no core mismatch</td><td>Board</td><td><code>doc/board_soak.md</code></td></tr>
-<tr><td>Extension speed-ups</td><td>up to 14.5× (kernels); 1.39–1.76× (whole ML-KEM); Decaps 425,600 cycles (8 KB I-cache), under the Cortex-M4 hand-optimised 428,167</td><td>Sim</td><td><code>README.md</code></td></tr>
+<tr><td>Extension speed-ups</td><td>up to 14.5× (kernels); 1.39–1.76× (whole ML-KEM, arithmetic mod q); 4.6–5.1× with the Keccak instruction; Decaps 164,293 cycles (8 KB I-cache; 425,600 with software Keccak), under the Cortex-M4 hand-optimised 428,167</td><td>Sim</td><td><code>README.md</code></td></tr>
 <tr><td>Board build power</td><td>0.287 W at 50 MHz</td><td>Tool</td><td><code>doc/board_bringup.md</code></td></tr>
 </tbody></table>
 
@@ -325,13 +325,17 @@ assembly) in both builds, measured on 10 Dec 2026 with the 8 KB I-cache and call
 | ML-KEM-512 KeyGen | reference | 518048 | Xbrvdsp | 371911 | Xbrvdsp mod q | 1.39 |
 | ML-KEM-512 Encaps | reference | 610480 | Xbrvdsp | 383053 | Xbrvdsp mod q | 1.59 |
 | ML-KEM-512 Decaps | reference | 748328 | Xbrvdsp | 425600 | Xbrvdsp mod q | 1.76 |
+| ML-KEM-512 KeyGen, Keccak instruction | reference | 518048 | Xbrvdsp with `kc.perm` | 102621 | Xbrvdsp mod q and Keccak | 5.05 |
+| ML-KEM-512 Encaps, Keccak instruction | reference | 610480 | Xbrvdsp with `kc.perm` | 122109 | Xbrvdsp mod q and Keccak | 5.00 |
+| ML-KEM-512 Decaps, Keccak instruction | reference | 748328 | Xbrvdsp with `kc.perm` | 164293 | Xbrvdsp mod q and Keccak | 4.55 |
 
 ![Cycles, plain RV32IMC against the extension build, log scale. Simulation; data from README.md (DSP benchmarks and ML-KEM-512), the table above.](fig/dsh_cycles.svg)
 
 ![Speed-up of the extension build over plain RV32IMC (plain cycles / extension cycles). Simulation; computed from the table above.](fig/dsh_speedup.svg)
 
-Whole operations gain less than kernels because Keccak (SHA-3) takes 62% to 73% of the time in the extension
-build (`README.md`). The whole of ML-KEM-512 (four operations) takes 1,606,215 cycles with Xbrvdsp, the Zbkb
+Whole operations gain less than kernels with software Keccak, because Keccak (SHA-3) then takes 62% to 73% of the time
+in the extension build (`README.md`); with the Keccak instruction (14 Dec 2026) it is 5% to 8%, and the whole of
+ML-KEM-512 takes 552,525 cycles (RTL simulation, 8 KB I-cache). The whole of ML-KEM-512 (four operations) takes 1,606,215 cycles with Xbrvdsp, the Zbkb
 Keccak in scheduled assembly and the sampling, compression and encoding loops a word at a time (8 KB I-cache and call and return prediction, simulation, `README.md`; 2,177,235 before the word-wise loops, 2,835,898 with the Keccak in C). With the 2 KB I-cache it takes 1,743,152, 3.68× fewer than the original reference build's 6,406,500 measured with the same cache.
 
 ### Standard benchmarks
@@ -344,7 +348,7 @@ Performance is specified by industry-standard benchmarks at the fixed 50 MHz boa
 |---|---|---|---|---|
 | CoreMark/MHz | At least 2.5 (default build); 3.0 should be reached (fastest build) | Met: 2.66 (`-O2`, meets 2.5); 3.01 (`-O3 -funroll-loops`, reaches 3.0); 8 KB I-cache and call and return prediction (2.56 and 2.91 before it; 2.53 and 2.73 with the 2 KB I-cache). Met on the board: 2.73 (`-O2`) and 3.12 (`-O3 -funroll-loops`) with B, validated, cycles equal to the simulation's | Sim, Board | `doc/industry_benchmarks.md`, REQ-PERF-1 |
 | Embench-IoT | Speed and size scores reported (default build) | Met: speed 0.78 per MHz, size 1.20 (19 of 19 programs; 8 KB I-cache and call and return prediction; 0.75 before it, 0.59 with the 2 KB I-cache) | Sim | `doc/industry_benchmarks.md`, REQ-PERF-2 |
-| ML-KEM-512 Decaps, fastest build | No more than pqm4's Cortex-M4 portable C (888,653 cycles); approach the hand-optimised 428,167 | 425,600 cycles (8 KB I-cache and call and return prediction, the Keccak permutation in scheduled assembly and the word-wise loops; 597,809 before them, 461,840 with the 2 KB I-cache): under the portable-C figure and under the hand-optimised one (Met) | Sim | `tests/bench/run_kem.sh`, REQ-PERF-3 |
+| ML-KEM-512 Decaps, fastest build | No more than pqm4's Cortex-M4 portable C (888,653 cycles); approach the hand-optimised 428,167 | 163,523 cycles with the Keccak instruction and B (164,293 without B; 8 KB I-cache and call and return prediction; 425,600 with the scheduled software Keccak, 179,576 with the 2 KB I-cache and the instruction): under the portable-C figure and 0.38 times the hand-optimised one | Sim | `tests/bench/run_kem.sh`, REQ-PERF-3 |
 | Slowdown gate | CI fails on an unrecorded increase in any kernel's cycles | Met: 70 kernels against a committed baseline (`tests/bench/check_cycles.py`) | Sim | `doc/specification.md`, REQ-PERF-4 |
 
 The CoreMark and Embench figures are **simulation** (Verilator, cycle-exact for the RTL; `doc/industry_benchmarks.md`);
@@ -527,7 +531,7 @@ The verification plan and its status are in **BRV32P-VP**; this is the short for
 | riscv-formal | 115 of 115 checks pass to depth 12–28 in CI; at the full `checks.cfg` depths all 115 pass (run 48812704778, 11 Dec 2026): `pc_fwd` proved unbounded (k-induction with proved helper invariants), `liveness` at its derived horizon of 41; multiply and divide are stand-ins there, the real units proved on their own (the core's 32-bit multiply for all operands, the divider unbounded) | Formal | `doc/specification.md`, REQ-ISA-4 |
 | AXI and cache proofs | Fabric unbounded; I-cache and D-cache against a flat memory, one tracked word at any address, unbounded (k-induction, 2 and 4 sets) | Formal | `doc/verification/01-formal.md` |
 | Random programs | 40 seeds on every pull request, more nightly | Sim | `doc/verification/02-random-and-coverage.md` |
-| Unit and pyuvm benches | All pass; 451 of 451 coverage bins; 255 of 262 seeded faults killed | Sim | `doc/verification/03-cocotb-pyuvm.md` |
+| Unit and pyuvm benches | All pass; 454 of 454 coverage bins; 255 of 262 seeded faults killed | Sim | `doc/verification/03-cocotb-pyuvm.md` |
 | UVM 1.2 bench (xsim) | 56 of 56 runs; 72,086 instructions match Spike; 1,164 interrupts checked | Sim | `doc/verification/04-uvm.md` |
 | Board soak | 431,759 random programs against Spike, 21.7 billion instructions, 19.5 million interrupts; 0 mismatches outside a documented Spike reservation artefact | Board | `doc/board_soak.md` |
 
@@ -573,8 +577,9 @@ and fixed"); notable ones are in the Errata section below.
 In the order planned, each chosen by what it is measured to gain and kept within the 50 MHz board clock:
 
 1. The RISC-V architectural tests (RISCOF) as a pass table (E1, WFI and CSR trapping, done 3 Dec 2026).
-2. Keccak acceleration: Keccak is 62% of Decaps after the scheduled software Keccak and the word-wise loops; a Keccak unit is estimated at
-   about 2.5× on the whole ML-KEM build (`doc/lattice_crypto.md`, an estimate, not built), and is not approved.
+2. Keccak state kept in the unit across a hash: with the Keccak instruction (built 14 Dec 2026) Keccak is 5% of Decaps, most of
+   each permutation's 322 cycles being the moves of the state; absorbing straight into the unit would remove most of them
+   (`doc/lattice_crypto.md` step 9).
 3. Memory protection and User mode (PMP or ePMP), the standard `mtime` timer and interrupt controller.
 4. A RISC-V Debug Module (GDB, OpenOCD) and RISC-V Efficient Trace over the board's Ethernet.
 5. Security evidence to standard methods: 100,000-trace leakage tests, the SP 800-90B result for the source inside a core build (the board bench gave 0.566 to 0.774 bit per sample), simulated fault
@@ -705,3 +710,4 @@ The board build and loading procedure are in `doc/board_bringup.md`; the ten-min
 | 1.10 | 2026-12-11 | Brendan Lynskey | Masked Decaps and leakage rows: `J(z || c)` and the key choice masked, the sponges' byte conversions in assembly; cycles and simulated TVLA results (RS 1.17). |
 | 1.11 | 2026-12-11 | Brendan Lynskey | Verification rows: `pc_fwd` proved unbounded; the full-depth riscv-formal run 48812704778 passes all 115 checks (RS 1.18) |
 | 1.12 | 2026-12-14 | Brendan Lynskey | Masked Decaps row: 4,414,267 cycles (reference C) and 3,831,869 (Xbrvdsp), 5.87 and 8.93 times the unmasked, after the masked sampling moved to one assembly routine per polynomial (RS 1.19; RTL simulation) |
+| 1.13 | 2026-12-14 | Brendan Lynskey | The Keccak instruction (RS 1.20): product summary, ML-KEM rows with the instruction (Decaps 164,293 cycles, 4.55× over the reference), the PERF row, the improvement list; coverage bins 454 |

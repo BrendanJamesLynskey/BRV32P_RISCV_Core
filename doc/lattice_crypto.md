@@ -17,6 +17,7 @@ what it does to the transform.
 | 6 | A faster Keccak in software (bit-interleaved 32-bit lanes, with Zbkb), whole ML-KEM re-measured | **done** |
 | 7 | The same Keccak scheduled by hand for the write buffer (assembly), whole ML-KEM re-measured | **done** |
 | 8 | The sampling, compression, encoding and copy loops a word at a time, a fused two-product kernel; whole ML-KEM re-measured | **done** |
+| 9 | Keccak-f[1600] through the Keccak instruction (`kc.perm`, Xbrvdsp); whole ML-KEM re-measured | **done** |
 
 ## The instructions
 
@@ -617,4 +618,44 @@ the longer program moves its data in the cache.
 `pke_encrypt` 19,423, `kem_decaps` 18,577, the NTTs 34,382, SampleNTT 16,257, sampling 13,686, absorb and squeeze 13,959. About 45,000 cycles of the
 Decaps are data-cache stalls on the write-through buffer and on misses (a 2 KB data cache), about 23,000 of them in the base multiplications and the two NTTs. A Keccak instruction is not needed
 to reach the target; a figure for one, as an estimate only (no RTL written; the owner has not approved one): a unit at step 6's 150 to 250 cycles a
-permutation would take the 26 permutations of Decaps from about 264,000 to 4,000 to 6,500 cycles, so Decaps to about 166,000 to 168,000 cycles (about 2.5 times faster, from the profile above; not measured).
+permutation would take the 26 permutations of Decaps from about 264,000 to 4,000 to 6,500 cycles, so Decaps to about 166,000 to 168,000 cycles (about 2.5 times faster, from the profile above; not measured). The instruction was approved and built on 14 Dec 2026: step 9 measures 164,293.
+
+## Step 9: Keccak-f[1600] through the Keccak instruction
+
+The owner approved a Keccak instruction on 14 Dec 2026 (it was declined on 10 Dec). The unit, its four instructions
+and why this design was chosen are in [dsp_extension.md](dsp_extension.md#keccak-the-permutation-in-one-instruction):
+the 1,600-bit state is held in the core, `kc.perm` does one round a cycle for 24 cycles, and `keccak_f1600_kc`
+(`gen_keccak_kc_asm.py`) moves the state in with 25 `kc.wr` and out with 50 reads. `run_kem.sh` builds it with
+`KECCAK=kc`; the sponge is the word loop of step 8 with the lanes kept plain.
+
+Every build the requirements quote, before (the scheduled software Keccak of step 7, `KECCAK=bi_zbkb`) and after
+(`KECCAK=kc`), on the same RTL (RTL simulation, Verilator 5.048, 14 Dec 2026; every run checked byte for byte
+against the model, the FIPS 202 known answers first, and in lockstep with Spike, MATCH in every run):
+
+| Build | KeyGen | Encaps | Decaps | All four | One permutation |
+|---|---|---|---|---|---|
+| Xbrvdsp, 8 KB I-cache | 371,911 -> 102,621 | 383,053 -> 122,109 | 425,600 -> **164,293** | 1,606,215 -> 552,525 | 10,124 -> 322 |
+| Reference C, 8 KB | 518,048 -> 248,519 | 610,480 -> 348,633 | 748,328 -> 486,843 | 2,624,019 -> 1,569,663 | 10,127 -> 326 |
+| Xbrvdsp, 2 KB I-cache | 401,654 -> 108,931 | 417,385 -> 134,243 | 461,840 -> 179,576 | 1,743,152 -> 602,461 | 10,804 -> 447 |
+| Reference C, 2 KB | 547,604 -> 254,490 | 643,117 -> 358,407 | 783,128 -> 499,187 | 2,756,683 -> 1,611,107 | 10,801 -> 427 |
+| Xbrvdsp with B (Zba, Zbb, Zbs), 8 KB | 371,708 -> 102,334 | 382,066 -> 120,404 | 425,819 -> **163,523** | 1,604,337 -> 548,719 | 10,135 -> 317 |
+| Xbrvdsp with B, Zcb and Zicond, 8 KB | 372,312 -> 102,704 | 382,353 -> 121,031 | 425,724 -> 163,758 | 1,604,994 -> 550,158 | 10,137 -> 311 |
+
+The "before" column is the software build re-run on the RTL with the unit: every figure equals step 8's, so the unit
+changes nothing for code that does not use it. Decaps with Xbrvdsp is 2.59 times faster (425,600 to 164,293) and the
+whole of ML-KEM-512 2.91 times (1,606,215 to 552,525); step 8's estimate was 166,000 to 168,000 cycles for Decaps. Keccak
+is now 5.3% of the Decaps (8,758 cycles for 26 permutations), from 62%. The reference-C build gains less (1.54 times on
+Decaps) because its arithmetic mod q is now most of its time. With the B extension the build is the fastest, 163,523
+cycles, 0.5% under the plain one.
+
+**Where a permutation's 322 cycles go.** About 180 instructions: 50 loads, 25 `kc.wr`, `kc.perm` (24 cycles holding the
+pipeline), 50 reads, 50 stores and the call. The other cycles are waits that were not broken down cycle by cycle here;
+the likely ones are the stores (one every other instruction into the write-through cache's one-word buffer) and loads
+of the state that miss in the 2 KB data cache. With the 2 KB I-cache the routine's code competes with the rest of the program (447 cycles). Keeping the
+state in the unit across a whole hash, absorbing straight into it, would remove most of the moves; at 5% of Decaps it was
+not worth the added state tracking (a sponge whose state lives in the unit must be saved when another sponge runs).
+
+**Against the Cortex-M4 figures (REQ-PERF-3).** 164,293 cycles (163,523 with B) is 0.38 times the hand-optimised
+`m4fspeed` figure (428,167) and 0.18 times the portable-C one (888,653). The Cortex-M4 figures use software Keccak, so the
+comparison now includes a hardware unit the M4 does not have; the requirement's criterion is unchanged.
+
