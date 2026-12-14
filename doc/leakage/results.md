@@ -17,18 +17,21 @@
 | Null run: masked compare of shares, shares separated, identical inputs, random labels | masked | 1962 (962 / 1000) | 3527 | 3.7 (pass) | 3.2 (pass) | 3.3 (pass) |
 | Null run: five-write C-level compare, identical inputs, random labels | masked | 1960 (961 / 999) | 3866 | 4.0 (pass) | 3.7 (pass) | 3.7 (pass) |
 | AES-128 first round, Zkne, unmasked | unmasked | 5992 (2998 / 2994) | 55 | 160.7 (FAIL) | 67.4 (FAIL) | 127.1 (FAIL) |
-| Masked Keccak-f[1600], one round, shares separated | masked | 1898 (919 / 979) | 2732 | 4.0 (pass) | 4.1 (pass) | 4.0 (pass) |
-| Masked Keccak-f[1600], one round, broken mask (chi on recombined lanes) | brokenk | 1812 (870 / 942) | 8805 | 58.1 (FAIL) | 55.2 (FAIL) | 57.7 (FAIL) |
+| Masked Keccak-f[1600], one round, shares separated | masked | 1992 (960 / 1032) | 2730 | 3.9 (pass) | 3.9 (pass) | 3.9 (pass) |
+| Masked Keccak-f[1600], one round, broken mask (chi on recombined lanes) | brokenk | 1992 (960 / 1032) | 8843 | 60.9 (FAIL) | 58.1 (FAIL) | 61.7 (FAIL) |
 | Null run: masked Keccak round, identical inputs, random labels | masked | 1898 (940 / 958) | 2732 | 3.7 (pass) | 3.7 (pass) | 3.7 (pass) |
-| Re-encryption compare, interval check of two coefficients, shares separated | masked | 2852 (1387 / 1465) | 2962 | 3.6 (pass) | 3.6 (pass) | 3.5 (pass) |
-| Re-encryption compare, interval check, broken mask | broken | 1905 (1316 / 589) | 162 | 50.5 (FAIL) | 47.3 (FAIL) | 57.1 (FAIL) |
-| Re-encryption sampling, masked centred binomial (B2A) of one coefficient, shares separated | masked | 2854 (1388 / 1466) | 803 | 3.1 (pass) | 3.1 (pass) | 3.1 (pass) |
-| Re-encryption sampling, masked centred binomial, broken mask | broken | 2992 (1453 / 1539) | 123 | 10.6 (FAIL) | 10.9 (FAIL) | 8.8 (FAIL) |
-| Masked sponge, first-block absorb of 32 shared bytes, shares separated | masked | 2194 (1100 / 1094) | 2134 | 4.4 (pass) | 3.4 (pass) | 3.9 (pass) |
-| Masked sponge absorb, broken mask (input recombined) | brokens | 2183 (1093 / 1090) | 1941 | 65.5 (FAIL) | 54.8 (FAIL) | 61.5 (FAIL) |
-| Masked sponge, squeeze of 32 bytes, shares separated | masked | 1840 (926 / 914) | 607 | 3.5 (pass) | 3.5 (pass) | 3.5 (pass) |
-| Masked sponge squeeze, broken mask (lanes recombined) | brokens | 1777 (881 / 896) | 434 | 80.9 (FAIL) | 32.4 (FAIL) | 50.4 (FAIL) |
-| Key choice on shares (K' or the rejection key), shares separated | masked | 1992 (1004 / 988) | 590 | 2.6 (pass) | 2.7 (pass) | 2.6 (pass) |
-| Key choice, broken mask (on the recombined keys) | brokens | 1992 (1004 / 988) | 146 | 36.4 (FAIL) | 28.8 (FAIL) | 30.9 (FAIL) |
-| Refresh of z's shares with the random-word feed, shares separated | masked | 1992 (1004 / 988) | 923 | 3.2 (pass) | 3.2 (pass) | 3.2 (pass) |
-| Refresh of z's shares, broken mask (z recombined) | brokens | 1992 (1004 / 988) | 483 | 27.9 (FAIL) | 23.0 (FAIL) | 28.6 (FAIL) |
+| Re-encryption compare, interval check of two coefficients, shares separated | masked | 2992 (1453 / 1539) | 3077 | 3.6 (pass) | 3.6 (pass) | 3.6 (pass) |
+| Re-encryption compare, interval check, broken mask | broken | 2092 (1453 / 639) | 169 | 54.5 (FAIL) | 53.3 (FAIL) | 66.1 (FAIL) |
+| Re-encryption sampling, masked centred binomial (B2A), two coefficients of cbd_poly, shares separated | masked | 2992 (1453 / 1539) | 1156 | 3.1 (pass) | 3.2 (pass) | 3.0 (pass) |
+| Re-encryption sampling, masked centred binomial, broken mask | broken | 2992 (1453 / 1539) | 304 | 10.4 (FAIL) | 9.3 (FAIL) | 9.4 (FAIL) |
+| Masked sponge, first-block absorb of 32 shared bytes, shares separated | masked | 1992 (1004 / 988) | 2122 | 3.6 (pass) | 3.6 (pass) | 3.6 (pass) |
+| Masked sponge absorb, second seed (52) | masked | 1992 (1033 / 959) | 2122 | 3.4 (pass) | 3.5 (pass) | 3.5 (pass) |
+| Masked sponge absorb, broken mask (input recombined) | brokens | 1992 (1004 / 988) | 1917 | 61.7 (FAIL) | 53.6 (FAIL) | 61.3 (FAIL) |
+| Masked sponge, squeeze of 32 bytes, shares separated | masked | 1992 (1004 / 988) | 602 | 3.1 (pass) | 3.3 (pass) | 3.1 (pass) |
+| Masked sponge squeeze, broken mask (lanes recombined) | brokens | 1992 (1004 / 988) | 441 | 80.6 (FAIL) | 33.6 (FAIL) | 58.3 (FAIL) |
+| Key choice on shares (K' or the rejection key), shares separated | masked | 1992 (1004 / 988) | 624 | 3.4 (pass) | 3.3 (pass) | 3.3 (pass) |
+| Key choice, broken mask (on the recombined keys) | brokens | 1992 (1004 / 988) | 147 | 42.7 (FAIL) | 29.6 (FAIL) | 31.1 (FAIL) |
+| Refresh of z's shares with the random-word feed, shares separated | masked | 1992 (1004 / 988) | 982 | 3.2 (pass) | 3.3 (pass) | 3.3 (pass) |
+| Refresh of z's shares, broken mask (z recombined) | brokens | 1992 (1004 / 988) | 486 | 37.8 (FAIL) | 22.8 (FAIL) | 35.2 (FAIL) |
+| Key load from share records (copies, refresh of s and z), shares separated | masked | 1992 (971 / 1021) | 3849 | 4.0 (pass) | 4.0 (pass) | 4.0 (pass) |
+| Key load, broken mask (the share records recombined) | brokens | 1992 (971 / 1021) | 2928 | 55.6 (FAIL) | 31.2 (FAIL) | 53.1 (FAIL) |

@@ -9,8 +9,9 @@
 #   target  1 decode | 2 compare (as built) | 3 compare of shares (masked) | 4 AES first round (Zkne)
 #           5 compare of shares with the shares kept apart by a constant write (experiment, masked)
 #           6 the same with five constant writes between uses of different shares (experiment, masked)
-#           7 one round of masked Keccak-f[1600]  8 the re-encryption's interval check  9 masked CBD of one coefficient
+#           7 one round of masked Keccak-f[1600]  8 the re-encryption's interval check  9 masked CBD (two coefficients of cbd_poly)
 #           10 masked sponge absorb (32 shared bytes)  11 squeeze of 32 bytes  12 key choice on shares  13 z refresh
+#           14 masked key load (kem_dk_load_shares on a part of the key; brokens: the share records recombined)
 #   n       traces;  seed  the input table's seed (use different seeds for independent repeats)
 # ASM=1        with SEP=0: keep the assembly routines but no constant write (experiment; tag k0a)
 # SEP=<n>      share separation: constant writes between uses of different shares (MASK_SEP in mlkem_masked.inc); the tag gets k<n>
@@ -42,6 +43,7 @@ python3 "$HERE/gen_leak_inputs.py" "$target" "$n" "$seed" "$B/leak_data.h" "$B/$
 defs=(-DLEAK_WINDOWS)
 [ -n "$SEP" ] && defs+=(-DMASK_SEP="$SEP")
 [ -n "${ASM:-}" ] && defs+=(-DMASK_ASM)
+[ "${WARM:-1}" = 0 ] && defs+=(-DLEAK_WARM=0)    # WARM=0: no cache warm-up before each window (the harness before brief 16; leak_main.c)
 case "$build" in
   unmasked) ;;
   masked) defs+=(-DKEM_MASKED) ;;
