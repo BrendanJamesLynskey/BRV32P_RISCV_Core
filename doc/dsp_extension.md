@@ -17,6 +17,7 @@ project's own.
 | 5c | Packed halving add and subtract, and a pack, for 16-bit pairs (FFT butterflies) | **done** |
 | GF | Packed GF(2⁸) multiply (`gfmul4`, `gf.cfg`, `gf.rd`; custom-0 funct3 101): documented with the finite-field kernels in [finite_fields.md](finite_fields.md) | **done** |
 | MQ | Packed arithmetic mod q for ML-KEM's NTT (`mqmul2`, `mqadd2`, `mqsub2`, `ctadd2`, `ctsub2`, `gsmul2`, `mq.cfg`, `mq.zeta`, `mq.rd`, `mq.rdz`; custom-0 funct3 110): documented with the lattice kernels in [lattice_crypto.md](lattice_crypto.md) | **done** |
+| KC | Keccak-f[1600] in the core (`kc.wr`, `kc.rdl`, `kc.rdh`, `kc.perm`; custom-0 funct3 111): [below](#keccak-the-permutation-in-one-instruction), the ML-KEM results in [lattice_crypto.md](lattice_crypto.md) step 9 | **done** |
 
 ## Step 1: the multiply-accumulate unit
 
@@ -402,3 +403,126 @@ before the layout changed, and its copy times differ by the D-cache conflicts.
 After the multiply-accumulate was pipelined (2 Dec 2026), each `acc.rdh` waits two cycles behind its `dmac`: the
 butterflies take 6,226 cycles with packed halves (5,458 on main before) and 9,107 with `dmac` alone (8,339). With
 the bit-reversed copy, the whole FFT is 6,652 cycles against 11,864 for the plain C, 1.8×.
+
+## Keccak: the permutation in one instruction
+
+ML-KEM spends most of its time in Keccak-f[1600] (SHA3-256, SHA3-512, SHAKE128 and SHAKE256): after the software work of
+[lattice_crypto.md](lattice_crypto.md) steps 6 to 8 the scheduled bit-interleaved permutation still took about 10,124
+cycles, 62% of a Decaps. This step puts the permutation in the core (the owner's decision of 14 Dec 2026; it had been
+declined on 10 Dec, when the speed target was reached in software).
+
+### Options considered
+
+| Option | Area (estimate before building) | Cycles a permutation | Risk |
+|---|---|---|---|
+| **A. The whole state in the unit, one round a cycle** (chosen) | 1,600 flip-flops for the state, the round's XOR network (theta's column parities, chi), a 25-to-1 lane read multiplexer | 24 for the rounds plus moving the state: 25 lane writes and 50 word reads through the register file, with the loads and stores, about 150 to 250 cycles in all (the estimate of step 6 in lattice_crypto.md) | Area, and one instruction holding MEM for 24 cycles (interrupt latency, the formal liveness horizon). A round is three or four LUT levels, so timing at 50 MHz is not the worry |
+| B. Lane helpers on the register file (a rotate of a lane pair, a fused chi `a ^ (~b & c)`) | A few hundred LUTs | A fused chi needs three source registers and the register file has two read ports; without it the round stays about 530 instructions (`rori` and `andn` already do theta, rho and chi), so a gain of perhaps 1.1 to 1.2 times | Low area, low gain |
+| C. The state in the unit, one plane (five lanes) a cycle | The same 1,600 flip-flops, a fifth of chi, a second pass for theta's parities | About 120 for the rounds plus the same moves | More control than A for little saving: the flip-flops are most of A's area |
+| D. The unit reads and writes the state in memory itself | No register-file moves | About 24 plus a burst | A second master on the data-cache port or the bus: coherence with the write-through cache, the AXI proofs, interrupts during the burst. Too much risk for this core |
+
+A was chosen: the moves cost the same in A, B and C, so a whole round a cycle costs little more than a fraction of one,
+the fixed 24 cycles make the time independent of the data with no further work, and it follows the extension's existing
+rules (state committed as an instruction leaves EX, a unit holding MEM as `mqmul2` does). D would remove the moves but
+changes the memory system.
+
+### The Keccak instructions
+
+All are custom-0 (opcode 0001011), funct3 111, R-type. The state is 25 lanes of 64 bits, lane x + 5y holding the state's
+(x, y), as in FIPS 202 and `tests/bench/keccak.c`; it resets to zero.
+
+| Instruction | funct7 | Fields | Operation |
+|---|---|---|---|
+| `kc.wr lane, rs1, rs2` | 0000000 | lane (0 to 24) in the rd field | lane = {rs2, rs1} |
+| `kc.rdl rd, lane` | 0000001 | rs1 = 0; lane (0 to 24) in the rs2 field | rd = lane[31:0] |
+| `kc.rdh rd, lane` | 0000010 | rs1 = 0; lane (0 to 24) in the rs2 field | rd = lane[63:32] |
+| `kc.perm` | 0000011 | rd = rs1 = rs2 = 0 | state = Keccak-f[1600](state), 24 rounds |
+
+A lane number above 24, or any other encoding in funct3 111, is an illegal instruction. The lane number sits in a
+register field (as `ar.set` puts its address register in rd) because the write needs both source registers for the
+64-bit lane and the read needs no source at all. From C or assembly they are `.insn` lines, for example
+`.insn r 0x0b, 7, 0, x5, t0, t1` for `kc.wr 5, t0, t1`.
+
+### Micro-architecture
+
+`rtl/core/keccak_unit.v` holds the state.
+
+- **`kc.wr` writes its lane as it moves from EX to MEM**, under the condition that commits `acc` and the mod-q state:
+  not while the pipeline is held, and not if a trap flushes it.
+- **`kc.rdl` and `kc.rdh` read in EX**, through a 25-to-1 multiplexer selected by the instruction's own lane field (a
+  register-to-register path, not behind forwarding), so a read straight after a write sees it and the result forwards
+  like an ALU result: no new hazard.
+- **`kc.perm` runs in MEM, one round a cycle, holding the pipeline** for its 24 rounds (`kc_stall`, beside the D-cache
+  wait and `mqmul2`'s second cycle). Nothing younger can reach the state meanwhile: a `kc.wr` behind it cannot commit and a
+  read behind it waits in EX, so it sees the result. If something else (an instruction-cache fill) still holds MEM when
+  the rounds are done, the count stays at 24 until the instruction leaves.
+- **Constant time.** The count is always 24, whatever the state; the moves are fixed instruction sequences. An interrupt
+  waits for the permutation, as it waits for a division (REQ-INT-6's seventh situation).
+- **Formal stand-in.** Under `RISCV_FORMAL_ALTOPS`, as for the multiplier and divider, the state and the round are
+  replaced by one 64-bit register, a permutation of one cycle (one hold cycle, as `mqmul2`) and results that depend on
+  the lane number, the operands and every earlier write. riscv-formal's checks then cover the decode, the hold,
+  write-back and forwarding of these instructions; the function itself is checked by the tests below.
+
+### Software
+
+`keccak.c` with `-DKECCAK_KC` keeps the state as plain lanes in `keccak_t` and uses the word loops of the bit-interleaved
+builds for absorb and squeeze, with no conversion. The permutation is `keccak_f1600_kc`, written by
+`tests/bench/gen_keccak_kc_asm.py`: 50 loads and 25 `kc.wr` (each pair of loads two instructions ahead of its write, so
+no load-use stall), `kc.perm`, then 50 reads and 50 stores, a store every other instruction so a store seldom waits for
+the write-through cache's one-word buffer. `run_kem.sh`, `run_ct.sh` and `fpga/kem/build.sh` take `KECCAK=kc`. On the
+host the same build uses the C permutation, so the host test checks the sponge code.
+
+### Verification
+
+- **Spike model** (`tools/spike_xbrvdsp/xbrvdsp.cc`): the four instructions, the permutation written from FIPS 202
+  independently of the RTL (rho's offsets computed from the standard's rule, not copied). Every program that uses them
+  runs in lockstep.
+- **`tests/directed/kc.S`**, written by `tests/directed/gen_kc.py` from its own Python Keccak-f[1600] (which checks the
+  known first lane of the permutation of zero, F1258F7940E1DDE7); CI checks the file is what the generator writes. Cases:
+  the reset state; every lane written and read back straight after; the permutation of the zero state (all 25 lanes);
+  two `kc.perm` back to back; a read straight behind `kc.perm`, used and branched on at once; a `kc.wr` straight before
+  `kc.perm` with operands forwarded and loaded; `kc.wr` behind loads that trap; illegal lane numbers and encodings; a
+  store before and a missing load behind `kc.perm`, and a multiply and a division behind it.
+- **Mutants**, each run against `kc.S` (14 Dec 2026, Icarus, with the lockstep check): five of six fail. No hold
+  (the pipeline runs on during the rounds), 23 rounds, iota left out: all fail at case 4, the permutation of zero; a
+  `kc.wr` not gated by the trap flush, and a `kc.wr` that commits while the pipeline is held: both fail at case 8. The
+  sixth, a round count that restarts when the rounds end while MEM is still held for another reason, passes: the
+  rounds outlast any instruction-cache fill begun before them, so the test cannot reach that case (it is kept in the
+  RTL as the rule, and is not claimed as tested).
+- **FIPS 202 known answers through the instruction**: `kem_main.c` checks SHA3-256 (empty and 3-byte messages),
+  SHA3-512, SHAKE128 and SHAKE256 (300 bytes each) before the KEM, so every `KECCAK=kc` run checks them on the core, in
+  lockstep with Spike; then the whole of ML-KEM-512 byte for byte against the model.
+- **Constant time**: the D7 test (`run_ct.sh`, a cold core per case) with `KECCAK=kc` gives the same Decaps cycles for
+  every ciphertext (below).
+
+### Cost and results
+
+**On the board** (the Nexys A7 board build, `scripts/vivado_board.tcl` with the ML-KEM program `fpga/kem/build.sh` with
+`KECCAK=kc`, 50 MHz core clock; Vivado 2025.2, one run each, tool estimates, 14 Dec 2026), against the same build of main
+the same morning:
+
+| | main | With the Keccak unit |
+|---|---|---|
+| LUTs | 17,722 | 21,418 (+3,696) |
+| Registers | 13,800 | 15,419 (+1,619: the 1,600-bit state, the round count, and replication) |
+| DSP48, block RAM tiles | 17, 35 | 17, 35 |
+| Setup slack, core clock (50 MHz) | +3.090 ns | +1.917 ns |
+| Setup slack, whole design (the pixel clock's dashboard path) | +1.173 ns | +1.051 ns |
+| Power (Vivado's vectorless estimate, 40 °C ambient) | 0.434 W | 0.452 W |
+
+The core clock keeps more than REQ-FPGA-5's +0.5 ns. Its worst path is not in the unit: it runs from the instruction
+cache's tag RAM to its data RAM's address (16 logic levels); the larger design moved placement, and slack moved by
+1.2 ns, more than the usual run-to-run spread of about 0.5 ns, so the unit's area costs margin on paths elsewhere.
+
+**Results** (RTL simulation, the full tables in [lattice_crypto.md](lattice_crypto.md) step 9): one permutation 322
+cycles in the ML-KEM build, against 10,124 for the scheduled software Keccak; ML-KEM-512 Decaps with Xbrvdsp
+425,600 -> 164,293 cycles (2.59 times), the whole scheme 2.91 times; Decaps takes the same cycles for every ciphertext of
+the D7 test (167,798 from a cold core, spread 0). The software builds take exactly the cycles they took before on the
+RTL with the unit, and the benchmark kernels pass the REQ-PERF-4 gate unchanged.
+
+### Not used by the masked Decaps
+
+The masked Decaps (doc/masked_mlkem.md) keeps its software Keccak, both the masked permutation on shares and the
+scheduled one for its unmasked values. The unit is not safe on shares: chi is not linear, so running the permutation on
+one share does not give a share of the result, and loading both shares into one state would recombine the secret in the
+unit's flip-flops. Making it safe would need a masked round in hardware (two share states and fresh randomness for chi),
+and its own leakage assessment.

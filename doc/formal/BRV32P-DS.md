@@ -1,8 +1,8 @@
 ---
 title: BRV32P Design Specification
 docnum: BRV32P-DS
-revision: 1.4
-date: 2026-12-11
+revision: 1.5
+date: 2026-12-14
 status: Released
 abstract: The micro-architecture specification of the BRV32P core and SoC: a five-stage in-order RV32IMAC pipeline with the ratified scalar-cryptography extensions and the custom Xbrvdsp extension (multiply-accumulate, address generators, hardware loop, GF(2⁸) and ML-KEM mod-q arithmetic), two-way instruction and data caches, an AXI4-Lite fabric, SRAM, peripherals, a secure-boot fuse block, a Zkr entropy source and an in-FPGA test harness. It describes every block's function, interface, latency and the reasons for its design, with the hazard rules, memory map, register maps, encodings and CSR map, so that an engineer new to the design can understand and modify it.
 ---
@@ -16,6 +16,7 @@ abstract: The micro-architecture specification of the BRV32P core and SoC: a fiv
 | 1.2 | 2026-12-08 | Brendan Lynskey | The ASAP7 area is stated in kGE (about 127 kGE, tool estimate) and REQ-ASIC-2 is Met (RS 1.8). |
 | 1.3 | 2026-12-10 | Brendan Lynskey | REQ-PERF-3 limitation row: Decaps 597,809 cycles with the Keccak permutation in scheduled assembly (RS 1.13); the Keccak-unit estimate rescaled to 1.9×. |
 | 1.4 | 2026-12-11 | Brendan Lynskey | REQ-PERF-3 is Met (RS 1.16), so its limitation row is removed: Decaps 425,600 cycles; the Keccak-unit estimate is about 2.5× on the word-wise build. |
+| 1.5 | 2026-12-14 | Brendan Lynskey | `keccak_unit` (RS 1.20): hierarchy, reset state, the `kc_stall` hold and its counter event, latencies, the unit's section and cost, the Keccak encodings; the improvement list now names a resident Keccak state |
 
 This document is built from `doc/formal/BRV32P-DS.md` by `tools/docs/build_docs.py`. Tables marked as copied are
 inserted at build time from the extension documents named beside them, so the encodings here cannot drift from
@@ -147,6 +148,7 @@ nexys_a7_top                rtl/board/nexys_a7_top.v (board top level)
 │   │   ├── loop_unit [u_loop]            hardware loop
 │   │   ├── mq_unit [u_mq]                mod-q arithmetic
 │   │   │   └── mq_finish x 2 [u_fin_lo, u_fin_hi]
+│   │   ├── keccak_unit [u_kc]            Keccak-f[1600] state and round
 │   │   ├── perf_events [u_perf]          cause of each lost cycle
 │   │   ├── zkr_entropy [u_entropy]       Zkr seed source
 │   │   │   ├── zkr_ro_source or zkr_noise_model [u_src]
@@ -274,6 +276,7 @@ Pipeline flushes are synchronous and load the same values as reset: a flushed pi
 | `acc`; `ar0`–`ar3` (address and stride); `lc`, `lp_start` | 0 | |
 | `poly` (GF unit) | `0x1D` | The Reed–Solomon field x⁸ + x⁴ + x³ + x² + 1 |
 | `q`, `q′`, `ζ`, `ζq′` (mod-q unit) | 3329, 3327, 0, 0 | ML-KEM's modulus, ready to use |
+| Keccak state (25 lanes of 64 bits) and round count | 0 | |
 | Reservation (LR/SC) | invalid | |
 | Zkr state | BIST | The first 1024 raw samples are health-tested before any ES16 value |
 | UART bit period | `UART_CLK_DIV` | |
@@ -338,6 +341,7 @@ formed in the core and freeze every stage. A held register keeps its value; a fl
 | I-cache wait<br>`imem_stall` | The I-cache is filling a line | Hold every stage | Clean miss: 13 cycles, measured [CPI] | 7 |
 | Mod-q second cycle<br>`mq_stall` | `mqmul2` or `gsmul2` in its first MEM cycle | Hold every stage for one cycle | 1 cycle | 4 |
 | AMO read phase<br>`amo_stall` | An AMO read-modify-write in its read phase | Hold every stage until the read completes | 1 cycle or more | 4 (shared with the mod-q cycle) |
+| Keccak rounds<br>`kc_stall` | `kc.perm` in MEM, until its 24 rounds are done | Hold every stage | 24 cycles | 4 (shared with the mod-q cycle) |
 | Straddle<br>`fetch_valid` low | A 32-bit instruction starts in the upper half of a word that the fetch did not already hold | A bubble into ID while the second word is fetched | 1 bubble | 9 |
 
 Rules that make the table hold under every combination, all from `hazard_unit.v` and `brv32p_core.v`:
@@ -458,6 +462,8 @@ one-per-cycle flow, with forwarding.
 | MAC update then `acc.rd*` | EX + MEM + 1 | 2 bubbles | none |
 | CSR read | MEM | 1 bubble | none |
 | AMO (read-modify-write) | MEM | 1 bubble | 1 cycle or more (read phase) |
+| Keccak (`kc.rdl`, `kc.rdh`; `kc.wr`) | EX | 0 | none |
+| Keccak (`kc.perm`) | MEM | (writes no register) | 24 cycles |
 
 ### ALU
 
@@ -636,6 +642,25 @@ butterflies. Encodings in section 9.3.
 
 **Cost.** On the FPGA: 1,291 LUTs, 97 registers and 9 DSP48 slices (tool estimate, [LC], before the 2 Dec 2026
 change). As a chip, the MEM stage of this unit is still the worst routed path on both kits ([FM]; section 11.3).
+
+### keccak_unit: Keccak-f[1600]
+
+**Function.** Holds the 1,600-bit state of Keccak-f[1600] (25 lanes of 64 bits, lane x + 5y) and its round function,
+for `kc.wr`, `kc.rdl`, `kc.rdh` and `kc.perm` ([DSP], section "Keccak: the permutation in one instruction").
+
+**Interface.** `update` (a `kc.wr` moving from EX to MEM, the gating of `acc`), `wr_lane` (its rd field), `wr_lo` and
+`wr_hi` (the forwarded rs1 and rs2), `rd_lane` and `rd_hi` (the rs2 field and funct7 bit 1 of a read in EX), `result`
+(to the EX result select), `perm_mem` (MEM holds a `kc.perm`), `hold` (`mem_stall`), `stall` (`kc_stall`).
+
+**Timing.** Reads are combinational in EX from the state through a 25-to-1 lane multiplexer selected by instruction
+bits. `kc.perm` applies one round per cycle in MEM for 24 cycles, the round constant indexed by the round count, and
+holds the pipeline; the count stays at 24 while MEM is held for another reason and restarts for the next `kc.perm`.
+A round is theta's column parities, two XOR levels into every bit, then chi and iota: a few LUT levels, register to
+register. Formal builds (`RISCV_FORMAL_ALTOPS`) replace the state and round by a one-register stand-in with a one-cycle
+permutation.
+
+**Cost.** On the board build: +3,696 LUTs and +1,619 registers over main (21,418 and 15,419 in all), no DSP48 or
+block RAM; the core clock's slack +1.917 ns at 50 MHz, its worst path outside the unit (tool estimates, one run, [DSP]).
 
 ### Zkr entropy source and health tests
 
@@ -818,7 +843,7 @@ Packed halves, copied from [DSP], step 5c:
 
 @@table doc/dsp_extension.md "Step 5c: packed halves" 1@@
 
-### GF(2⁸) and mod-q instructions (custom-0)
+### GF(2⁸), mod-q and Keccak instructions (custom-0)
 
 GF(2⁸), copied from [FF]:
 
@@ -827,6 +852,10 @@ GF(2⁸), copied from [FF]:
 Mod q (all custom-0, funct3 110), copied from [LC]:
 
 @@table doc/lattice_crypto.md "The instructions" 1@@
+
+Keccak (all custom-0, funct3 111), copied from [DSP]:
+
+@@table doc/dsp_extension.md "The Keccak instructions" 1@@
 
 ### Address generators and hardware loop (custom-1)
 
@@ -1022,7 +1051,7 @@ Each open limitation, with its effect and what comes next. Requirement statuses 
 | Machine mode only; no MMU (REQ-SW-4, nommu Linux on the RTL, **Pending**: no nommu kernel has been built for the core) | Programs that need virtual memory cannot run | Next: the stages planned in [RS] (Linux already boots on a Linux-capable variant of the QEMU model) |
 | Interrupts: one external line (GPIO or UART) and the timer; no MSIP, no interrupt controller, `mtvec` direct mode only; the GPIO interrupt and nesting are tested (REQ-INT-4, `directed/gpio_irq`) | Software demultiplexes the external line | Next: a PLIC-style controller with the MMU work |
 | Closed 3 Dec 2026: WFI retires as a no-op, and an unimplemented CSR address or a write to a read-only CSR raises illegal instruction (REQ-ISA-3) | — | — |
-| AMO read cycles are counted under event 4, with the mod-q second cycle | The cause split mixes the two for code with AMOs | Next: a separate event |
+| AMO read cycles and `kc.perm`'s rounds are counted under event 4, with the mod-q second cycle | The cause split mixes them for code with AMOs or Keccak | Next: a separate event |
 | Atomics are correct for one hart and no other bus master only | A second hart or DMA would break them | Next (only with such a system): an exclusive-access bus |
 | Cache ways and line size are fixed (2 ways, 16 bytes); only the set count is a parameter | Other shapes are explored in the model only [CS] | |
 | AXI4-Lite with one transaction at a time and no bursts | Each miss is about 13 cycles of single-word reads; instruction and data traffic do not overlap | |
@@ -1039,7 +1068,7 @@ measured; none is claimed as done.
 | Order | Improvement | Why |
 |---|---|---|
 | 1 | The RISC-V architectural tests (RISCOF) as a pass table (WFI and CSR trapping were done on 3 Dec 2026) | What the privileged specification requires; compliance evidence beside the riscv-formal proofs and the Spike lockstep |
-| 2 | Keccak acceleration | Keccak is 62% of ML-KEM Decaps on this core after the scheduled software Keccak and the word-wise loops (Decaps 425,600 cycles, under the Cortex-M4 target, REQ-PERF-3 Met); a Keccak unit is estimated at about 2.5× on the whole ML-KEM build (an estimate in [LC]; no RTL written; a custom instruction is not approved) |
+| 2 | Keccak state kept in the unit across a hash | With the Keccak instruction (14 Dec 2026) Keccak is 5% of Decaps (164,293 cycles), most of a permutation's 322 cycles being the moves of the state through the register file; absorbing straight into the unit would remove most of them, at the cost of tracking which sponge's state the unit holds ([LC] step 9) |
 | 3 | Memory protection and User mode (PMP or ePMP, `mseccfg`), the standard `mtime` timer and a standard interrupt controller | Isolation of untrusted code; the platform pieces operating systems expect |
 | 4 | A RISC-V Debug Module with GDB and OpenOCD, verified with the RISC-V debug tests, and RISC-V Efficient Trace over the board's Ethernet | Breakpoints and register inspection on the board; the Ethernet PHY's 50 MHz reference is the core clock, so trace needs no clock crossing |
 | 5 | Security evidence to standard methods: the leakage test scaled to 100,000 traces, the SP 800-90B assessment of the entropy source inside a core build (the board bench gave 0.566 to 0.774 bit per sample), a simulated fault-injection campaign on the secure-boot and Decaps compares | Moves the security results from self-assessment towards standard evidence |

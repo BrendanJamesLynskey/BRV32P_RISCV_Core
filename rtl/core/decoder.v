@@ -292,6 +292,14 @@ module decoder (
                                        rs1_addr == 5'd0 && rs2_addr == 5'd0))) begin
           ctrl[`CTRL_REG_WR] = 1'b1;                  // mqmul2 .. ctsub2, gsmul2, mq.rd, mq.rdz
           ctrl[`CTRL_WB_SEL] = WB_DSP;
+        end else if (funct3 == 3'b111 && ((funct7 == 7'b0000000 && rd_addr <= 5'd24) ||
+                                          (funct7 == 7'b0000011 && rd_addr == 5'd0 &&
+                                           rs1_addr == 5'd0 && rs2_addr == 5'd0)))
+          ;                                           // kc.wr (lane in rd), kc.perm (keccak_unit.v)
+        else if (funct3 == 3'b111 && (funct7 == 7'b0000001 || funct7 == 7'b0000010) &&
+                 rs1_addr == 5'd0 && rs2_addr <= 5'd24) begin
+          ctrl[`CTRL_REG_WR] = 1'b1;                  // kc.rdl, kc.rdh (lane in rs2)
+          ctrl[`CTRL_WB_SEL] = WB_DSP;
         end else
           ctrl[`CTRL_ILLEGAL] = 1'b1;
       end

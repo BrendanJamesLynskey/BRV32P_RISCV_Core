@@ -1,10 +1,10 @@
 ---
 title: BRV32P Requirements Specification
 docnum: BRV32P-RS
-revision: 1.20
+revision: 1.21
 date: 2026-12-14
 status: Released
-abstract: The requirements of the BRV32P RISC-V core and its SoC, in the layout of ISO/IEC/IEEE 29148. Each of the 87 requirements has an identifier, an acceptance criterion, a verification method and a status, and the traceability table links each one to its evidence in the repository, including what ran on the FPGA board. The requirement, traceability and rationale tables are copied at build time from doc/specification.md, the maintained specification, so this document cannot disagree with it. Performance is specified by industry-standard benchmarks at the fixed 50 MHz board clock. 77 requirements are met, 3 partly met and 7 pending, and none is not met; each open one is listed with what comes next.
+abstract: The requirements of the BRV32P RISC-V core and its SoC, in the layout of ISO/IEC/IEEE 29148. Each of the 88 requirements has an identifier, an acceptance criterion, a verification method and a status, and the traceability table links each one to its evidence in the repository, including what ran on the FPGA board. The requirement, traceability and rationale tables are copied at build time from doc/specification.md, the maintained specification, so this document cannot disagree with it. Performance is specified by industry-standard benchmarks at the fixed 50 MHz board clock. 78 requirements are met, 3 partly met and 7 pending, and none is not met; each open one is listed with what comes next.
 ---
 
 ## Document control
@@ -40,7 +40,8 @@ abstract: The requirements of the BRV32P RISC-V core and its SoC, in the layout 
 | 1.17 | 2026-12-11 | REQ-SEC-6 evidence, the criterion and status unchanged: the parts it listed as not masked are now masked where software can. `J(z || c)` runs on the masked Keccak with `z` held in boolean shares refreshed on every Decaps, and the choice between `K'` and the rejection key is made on shares; the masked sponges' byte conversions and random-word feed are assembly with the share rules; a key stored as shares loads without being formed. Still unmasked, and stated: the load of a plain `dk` when it is split (once per key). Spike lockstep (8,826,080 and 7,575,244 instructions), the host and ACVP tests and the D7 test (zero spread; 4,841,373 and 4,257,950 cycles, RTL simulation) pass. REQ-SEC-7 gains four simulated windows (the absorb, the squeeze, the key choice and the refresh of `z`: pass; their broken builds fail; one read-port leak found and fixed) and stays Partly met (no board capture). Compliance summary unchanged: 75 met, 5 partly met, 0 not met, 7 pending. |
 | 1.18 | 2026-12-11 | REQ-ISA-4 and REQ-VER-2 now met, the criteria and the depths unchanged: `pc_fwd`, which did not finish at depth 30 with three solvers, is proved unbounded on riscv-formal's own `pc_fwd` harness (the owner's decision of 11 Dec 2026: an unbounded method counts only if what it proves implies the check at its `checks.cfg` depth of 30; it does, `doc/verification/01-formal.md` section 5b): k-induction (Yices, induction length 4, 19 s; boolector agrees) with helper invariants on the pipeline's pcs that are themselves proved, the checker's text and the harness's five assumptions unchanged; five seeded next-pc faults each fail it and riscv-formal's bounded check; `abc pdr` and plain k-induction on the unchanged harness did not finish in 3 hours each (RTL formal proof attempts, GitHub). The committed full-depth run (`formal-full.yml` run 48812704778, main 882f17a): 115 of 115 riscv-formal checks pass, 114 at their `checks.cfg` depths and `pc_fwd` unbounded. Compliance summary: 77 met, 3 partly met, 0 not met, 7 pending. |
 | 1.19 | 2026-12-14 | REQ-SEC-6 and REQ-SEC-7 evidence, the criteria and statuses unchanged (REQ-SEC-6 Met, REQ-SEC-7 Partly met): the key load from share records (`kem_dk_load_shares`) has a leakage window of its own, which first failed (largest absolute t 7.0, confirmed in both halves: the compiled refresh of `s` had both shares in consecutive instructions) and passes (4.0) with the refresh one share per call in assembly (`km_refq`); the masked sampling is one generated assembly routine per polynomial (`cbd_poly`), window 3.1; the broken builds fail (55.6, 10.4); the leakage harness warms the cache before each window, so no trace is dropped (the absorb kept 2,194 of 4,000, now all 1,992); the other masked windows re-run and pass. Masked Decaps 4,414,267 cycles (reference C) and 3,831,869 (Xbrvdsp), spread 0 in the seven D7 cases, Spike lockstep for both builds (RTL simulation; were 4,841,373 and 4,257,950). Leakage figures are simulated (Hamming-distance and weight model, placeholder noise). Compliance summary unchanged: 77 met, 3 partly met, 0 not met, 7 pending. |
-| 1.20 | 2026-12-14 | Board evidence, no criterion or status changed: the fastest ML-KEM build ran on the board (KeyGen 374,646, Encaps 381,734, Decaps 426,789 core cycles, board measurement, equal to the cycle to an Icarus simulation of the same program; REQ-PERF-3's Board column), valid and tampered Decaps equal for six keys (REQ-SEC-4), the reference C on the board for one key (748,231), and the masked Decaps on the board in a build with the ring-oscillator entropy source (right keys; 3,903,801 to 3,906,003 cycles, varying run to run with the same input; in the default build the masked program is refused, entropy source DEAD). The FIR audio path is hooked into the board build (`AUDIO=1`) and ran on the board without a listener (REQ-SEC-2 stays Partly met; next, listening). The sensor bench ran phase 2 again at 32 load groups (REQ-VS-1 still not reached). REQ-FPGA-3's power-meter step and REQ-SEC-7's path to a board capture are written down. Compliance summary unchanged: 77 met, 3 partly met, 0 not met, 7 pending. |
+| 1.20 | 2026-12-14 | The Keccak instruction (the owner's decision of 14 Dec 2026): new REQ-EXT-6, Met (Keccak-f[1600] on a state held in the core, `kc.wr`, `kc.rdl`, `kc.rdh`, `kc.perm`, 24 rounds in constant time; directed test in Spike lockstep with mutants, the FIPS 202 known answers and whole ML-KEM-512 in lockstep, D7 spread 0). REQ-PERF-3 evidence, the criterion and status unchanged (Met): Decaps 164,293 cycles with the instruction (163,523 with B; 425,600 with the software Keccak; RTL simulation, lockstep). REQ-INT-6 gains a seventh situation, `kc.perm` holding MEM (worst 26 cycles, its bound; overall 48, bound 60). REQ-FPGA-5 evidence re-run on every board build with the unit, all above +0.5 ns (lowest secure boot +0.884 ns; tool estimates). The masked Decaps keeps its software Keccak. Compliance summary recounted: 78 met, 3 partly met, 0 not met, 7 pending (88 requirements). |
+| 1.21 | 2026-12-14 | Board evidence, no criterion or status changed: the fastest ML-KEM build ran on the board (KeyGen 374,646, Encaps 381,734, Decaps 426,789 core cycles, board measurement, equal to the cycle to an Icarus simulation of the same program; REQ-PERF-3's Board column), valid and tampered Decaps equal for six keys (REQ-SEC-4), the reference C on the board for one key (748,231), and the masked Decaps on the board in a build with the ring-oscillator entropy source (right keys; 3,903,801 to 3,906,003 cycles, varying run to run with the same input; in the default build the masked program is refused, entropy source DEAD). The FIR audio path is hooked into the board build (`AUDIO=1`) and ran on the board without a listener (REQ-SEC-2 stays Partly met; next, listening). The sensor bench ran phase 2 again at 32 load groups (REQ-VS-1 still not reached). REQ-FPGA-3's power-meter step and REQ-SEC-7's path to a board capture are written down. Compliance summary unchanged: 78 met, 3 partly met, 0 not met, 7 pending. |
 
 **Change control.** The specification in `doc/specification.md` is the controlled source of every requirement, acceptance
 criterion and status. A change to it is a reviewed commit, and the git history records each one. This document adds the
@@ -87,7 +88,7 @@ BRV32P is a 32-bit RISC-V core built from an original design, in Verilog-2001, w
 | Feature | Value |
 |---|---|
 | Instruction set | RV32IMAC (Machine mode only), the ratified B extension (Zba, Zbb, Zbs), Zcb, Zicond, and the ratified scalar-crypto extensions Zbkb, Zbkc, Zbkx, Zknd, Zkne, Zknh, the data-independent-timing set Zkt and the entropy source Zkr |
-| Custom extensions | Xbrvdsp (40-bit multiply-accumulate, address generators, hardware loops, saturating and packed operations); finite-field operations for GF(2^8) and GF(2); packed arithmetic mod q for ML-KEM |
+| Custom extensions | Xbrvdsp (40-bit multiply-accumulate, address generators, hardware loops, saturating and packed operations); finite-field operations for GF(2^8) and GF(2); packed arithmetic mod q for ML-KEM; Keccak-f[1600] in one instruction |
 | Pipeline | Five stages, in order, full forwarding, stalls for load-use, mul-use and csr-use; selectable branch predictor (five kinds) |
 | Caches | 8 KB two-way instruction cache; 2 KB two-way write-through data cache; peripheral window uncached |
 | SoC | AXI4-Lite fabric with two masters and two slaves, 32 KB SRAM, GPIO, UART, timer, secure-boot ROM and fuse block |
@@ -259,7 +260,7 @@ traceability table has one row for each part (REQ-ISA-3.1 and so on) under the r
 | ISA and compliance | ISA | 8 | The instruction set, traps, formal checking of the retire stream, the A extension |
 | Micro-architecture and performance | UA | 5 | Pipeline, cycle accounting, branch prediction, caches, FENCE.I |
 | Performance on standard benchmarks | PERF | 5 | CoreMark/MHz (the limit and the goal), Embench-IoT, ML-KEM against published figures, no unrecorded slowdown |
-| Extensions | EXT | 6 | Xbrvdsp and its interrupted-MAC rule, scalar crypto, Zkt, finite fields, mod-q for ML-KEM |
+| Extensions | EXT | 7 | Xbrvdsp and its interrupted-MAC rule, scalar crypto, Zkt, finite fields, mod-q for ML-KEM, Keccak |
 | Memory system and bus | MEM | 4 | AXI4-Lite fabric, memory map, data cache under load, peripheral registers |
 | Interrupts, traps, CSRs and counters | INT | 6 | Interrupts, the CSR subset, the performance counters, reset state, interrupt latency |
 | FPGA implementation | FPGA | 6 | Fit, the 50 MHz board clock, power, board cycle counts, timing margin, verifiable on the board |
@@ -290,7 +291,7 @@ under each):
 | ISA | 1, 2, 3, 5, 6 | 4, 6 | — | — |
 | UA | 1, 2, 3, 4, 5 | 3, 4 | — | — |
 | PERF | 1, 1g, 2, 3, 4 | 1, 1g, 2, 3 | — | — |
-| EXT | 1, 1b, 2, 3, 4, 5 | — | — | — |
+| EXT | 1, 1b, 2, 3, 4, 5, 6 | — | — | — |
 | MEM | 2, 3, 4 | 1 | — | — |
 | INT | 1, 2, 3, 4, 5, 6 | — | — | — |
 | FPGA | 4, 6 | 1, 2, 3, 5, 6 | — | 1, 6 |
@@ -340,8 +341,8 @@ Cycles, not clock rate, are the measure, because the clock is fixed (REQ-FPGA-2)
 run, in RTL simulation (`doc/industry_benchmarks.md`): CoreMark 2.66 CoreMark/MHz at `-O2` and 3.01 at
 `-O3 -funroll-loops` (REQ-PERF-1, Met: on the board, 2.73 at `-O2` and 3.12 at `-O3 -funroll-loops` with the B extension, 2,000
 iterations over 10 s, validated, cycles equal to the simulation's), and Embench IoT 1.0 at 0.78 per MHz for speed
-and 1.20 for size, all 19 programs passing their checks (REQ-PERF-2, Met; on the board 0.807 per MHz with the B build, 19 of 19 pass, cycles equal to the simulation of the same programs). ML-KEM Decaps takes 425,600 cycles
-(RTL simulation in lockstep with Spike, 8 KB I-cache and call and return prediction, 10 Dec 2026), under both the portable-C and the hand-optimised Cortex-M4 figures (REQ-PERF-3, Met).
+and 1.20 for size, all 19 programs passing their checks (REQ-PERF-2, Met; on the board 0.807 per MHz with the B build, 19 of 19 pass, cycles equal to the simulation of the same programs). ML-KEM Decaps takes 164,293 cycles
+with the Keccak instruction (163,523 with B as well; 425,600 with the software Keccak; RTL simulation in lockstep with Spike, 8 KB I-cache and call and return prediction, 14 Dec 2026), under both the portable-C and the hand-optimised Cortex-M4 figures (REQ-PERF-3, Met).
 
 @@table doc/specification.md "Performance on standard benchmarks" 1@@
 
@@ -442,7 +443,7 @@ Counted from the status column of the requirement tables in `doc/specification.m
 | ISA | 8 | 0 | 0 | 0 | 8 |
 | UA | 5 | 0 | 0 | 0 | 5 |
 | PERF | 5 | 0 | 0 | 0 | 5 |
-| EXT | 6 | 0 | 0 | 0 | 6 |
+| EXT | 7 | 0 | 0 | 0 | 7 |
 | MEM | 4 | 0 | 0 | 0 | 4 |
 | INT | 6 | 0 | 0 | 0 | 6 |
 | FPGA | 5 | 1 | 0 | 0 | 6 |
@@ -452,9 +453,9 @@ Counted from the status column of the requirement tables in `doc/specification.m
 | VS | 0 | 0 | 0 | 6 | 6 |
 | TH | 19 | 0 | 0 | 0 | 19 |
 | VER | 8 | 0 | 0 | 0 | 8 |
-| **All** | **77** | **3** | **0** | **7** | **87** |
+| **All** | **78** | **3** | **0** | **7** | **88** |
 
-![Requirement status by area, counted from the status column of doc/specification.md (11 December 2026). A count of statuses, not a measurement.](fig/rs_compliance.svg)
+![Requirement status by area, counted from the status column of doc/specification.md (14 December 2026). A count of statuses, not a measurement.](fig/rs_compliance.svg)
 
 The core, its extensions, the bus, the test harness, the board clock and the board results are met, including the
 benchmarks on the board (REQ-PERF-1, REQ-PERF-2), the CI gate on benchmark cycles (REQ-PERF-4), the +0.5 ns timing
@@ -587,6 +588,10 @@ when the document is built.
 #### REQ-EXT-5: packed arithmetic mod q for ML-KEM
 
 @@include doc/specification.md "REQ-EXT-5: packed arithmetic mod q for ML-KEM"@@
+
+#### REQ-EXT-6: Keccak-f[1600] in one instruction
+
+@@include doc/specification.md "REQ-EXT-6: Keccak-f[1600] in one instruction"@@
 
 #### REQ-MEM-1: AXI4-Lite fabric with a priority arbiter
 

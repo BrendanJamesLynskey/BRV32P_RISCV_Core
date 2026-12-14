@@ -7,6 +7,8 @@
 # the older 64-bit-lane Keccak (the build of the 30 Nov and 1 Dec 2026 board runs).
 # *_masked: Decaps through the first-order masked path (tests/bench/mlkem_masked.inc, -DKEM_MASKED), the masks seeded
 # from the core's Zkr entropy source (not the lockstep build's constant), the key split into shares after KeyGen.
+# KECCAK=kc: the permutation through the Keccak instruction (keccak.c -DKECCAK_KC, gen_keccak_kc_asm.py)
+#   -> kem_<be>_kc.*; the default (KECCAK=bi_zbkb) is the build described above. Board figures are for that default.
 # Same sources, flags and link script as tests/bench/run_kem.sh and board/sw/build.sh (128 KB SRAM).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -25,9 +27,18 @@ CFLAGS=(-O2 -falign-loops=4 -mabi=ilp32 -mcmodel=medany -ffreestanding -I "$B" -
 "${CROSS}gcc" "${CFLAGS[@]}" -DKECCAK_BI_ZBKB -DKECCAK_ASM -march="$MARCH_ZK" -c "$BENCH/keccak.c" -o "$B/keccak_bi_zbkb.o"
 python3 "$BENCH/gen_keccak_asm.py" > "$B/keccak_bi_asm.S"
 "${CROSS}gcc" -march="$MARCH_ZK" -mabi=ilp32 -c "$B/keccak_bi_asm.S" -o "$B/keccak_bi_asm.o"
+KECCAK="${KECCAK:-bi_zbkb}"; ktag=""; kdef=("$B/keccak_bi_zbkb.o" "$B/keccak_bi_asm.o")
+case "$KECCAK" in
+  bi_zbkb) ;;
+  kc) ktag="_kc"; kdef=("$B/keccak_kc.o" "$B/keccak_kc_asm.o")
+      "${CROSS}gcc" "${CFLAGS[@]}" -DKECCAK_KC -march="$MARCH" -c "$BENCH/keccak.c" -o "$B/keccak_kc.o"
+      python3 "$BENCH/gen_keccak_kc_asm.py" > "$B/keccak_kc_asm.S"
+      "${CROSS}gcc" -march="$MARCH" -mabi=ilp32 -c "$B/keccak_kc_asm.S" -o "$B/keccak_kc_asm.o" ;;
+  *) echo "unknown KECCAK: $KECCAK (bi_zbkb or kc)"; exit 2 ;;
+esac
 backends=("$@"); [ ${#backends[@]} -eq 0 ] && backends=(ref ext)
 for be in "${backends[@]}"; do
-  kobjs=("$B/keccak_bi_zbkb.o" "$B/keccak_bi_asm.o"); mdefs=()
+  kobjs=("${kdef[@]}"); mdefs=()
   case "$be" in
     ref|ref_masked) srcs=("$BENCH/mlkem.c"); defs=() ;;
     ext|ext_masked) srcs=("$B/mlkem_x.o" "$B/mlkem_x_acc.o"); defs=(-DMLKEM_EXT) ;;
@@ -35,7 +46,7 @@ for be in "${backends[@]}"; do
     *) echo "unknown back end: $be (ref, ext, ext64, ref_masked or ext_masked)"; exit 2 ;;
   esac
   case "$be" in *_masked) mdefs=(-DKEM_MASKED) ;; esac
-  elf="$B/kem_$be.elf"
+  elf="$B/kem_$be$ktag.elf"
   "${CROSS}gcc" "${CFLAGS[@]}" "${defs[@]}" "${mdefs[@]}" -march="$MARCH" -static -nostdlib -nostartfiles -T "$ROOT/board/sw/link_board.ld" \
     "$BENCH/crt.S" "$HERE/kem_board.c" "${kobjs[@]}" "$BENCH/mlkem_kem.c" "${srcs[@]}" -o "$elf"
   if [ ${#mdefs[@]} -gt 0 ]; then   # the separated build, as run_kem.sh checks it
@@ -43,8 +54,8 @@ for be in "${backends[@]}"; do
       "${CROSS}nm" "$elf" | grep -q " T $f\$" || { echo "kem_$be: $f missing: not the separated build"; exit 1; }
     done
   fi
-  "${CROSS}objcopy" -O binary "$elf" "$B/kem_$be.bin"
-  python3 "$ROOT/tests/isa/elf2hex.py" "$B/kem_$be.bin" "$B/kem_$be.hex"
-  "${CROSS}objdump" -d "$elf" > "$B/kem_$be.dis"
+  "${CROSS}objcopy" -O binary "$elf" "$B/kem_$be$ktag.bin"
+  python3 "$ROOT/tests/isa/elf2hex.py" "$B/kem_$be$ktag.bin" "$B/kem_$be$ktag.hex"
+  "${CROSS}objdump" -d "$elf" > "$B/kem_$be$ktag.dis"
   "${CROSS}size" "$elf"
 done

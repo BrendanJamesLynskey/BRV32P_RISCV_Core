@@ -1,7 +1,7 @@
 ---
 title: BRV32P Verification Plan
 docnum: BRV32P-VP
-revision: 1.16
+revision: 1.17
 date: 2026-12-14
 status: Released
 abstract: How the BRV32P RV32IMAC core and SoC are verified, and what the evidence shows. It sets out the verification strategy and its layers (Spike lockstep, riscv-formal and SVA proofs, constrained-random programs with functional coverage, cocotb and pyuvm unit benches, a UVM 1.2 environment, mutation testing, a board soak and side-channel checks), the environments, the testpoints and coverage model, the staged sign-off criteria V1 to V4 with their status, the results, the regression, and the gaps that remain with the plan for each.
@@ -27,7 +27,8 @@ abstract: How the BRV32P RV32IMAC core and SoC are verified, and what the eviden
 | 1.13 | 2026-12-11 | Brendan Lynskey | Gap G2 closed for `pc_fwd`: proved unbounded on riscv-formal's own harness (k-induction with proved helper invariants); full-depth run 48812704778 passes all 115 checks; REQ-ISA-4 and REQ-VER-2 met (RS 1.18) |
 | 1.14 | 2026-12-14 | Brendan Lynskey | K15: the TVLA results of brief 16 (RS 1.19): the key-load window (4.0 after the refresh fix, 7.0 before; broken 55.6), the sampling as `cbd_poly` (3.1; broken 10.4), the harness's cache warm-up (no trace dropped; absorb 3.6), the other masked windows re-run (all simulated) |
 | 1.15 | 2026-12-14 | Brendan Lynskey | CI only, no status changed (brief 15): the unmasked `ref, Keccak 64` and `ext, Keccak 64` lockstep jobs run on Verilator on every push (Icarus nightly), a new job runs the masked Decaps on the core over the test vectors, the apt source that gave HTTP 403 is removed, and the I-cache task at 256 sets in `cache_flat_built.sby` uses bitwuzla |
-| 1.16 | 2026-12-14 | Brendan Lynskey | REQ-PERF-3 row: the fastest build on the board (RS 1.20, brief 17), Decaps 426,789 cycles, equal to RTL simulation of the same program; no status changed |
+| 1.16 | 2026-12-14 | Brendan Lynskey | The Keccak instruction (RS 1.20): REQ-PERF-3 result 164,293 cycles (163,523 with B); how riscv-formal covers the unit (an ALTOPS stand-in) and what checks the permutation; unit-bench bins 454 (three decoder rules) |
+| 1.17 | 2026-12-14 | Brendan Lynskey | REQ-PERF-3 row: the fastest build on the board (RS 1.21, brief 17), Decaps 426,789 cycles, equal to RTL simulation of the same program; no status changed |
 
 This plan is built from the repository by `tools/docs/build_docs.py`. The requirement tables, the test-plan tables
 and the sign-off table are copied in at build time from `doc/specification.md` and `doc/verification/testplan.md`,
@@ -181,6 +182,13 @@ D-cache delivers it; instruction memory consistent for the multi-instruction che
 
 `tests/formal/run_subset.sh` is the one command; every `fmax-*` pull request must pass it before merge.
 
+The Keccak unit (`kc.*`, REQ-EXT-6) is in these checks as a stand-in, as the multiplier and divider are: under
+`RISCV_FORMAL_ALTOPS` its state is one register and `kc.perm` holds MEM for one cycle, so the checks cover the
+decode, the hold, write-back and forwarding of the four instructions, and riscv-formal has no specification of their
+results (they are custom). The permutation itself is checked by `tests/directed/kc.S` against an independent model,
+the FIPS 202 known answers and Spike lockstep. The liveness horizon (31 cycles) holds for the stand-in; in the real
+core `kc.perm` holds MEM for 24 cycles, which REQ-INT-6's seventh situation measures.
+
 ### SVA proofs with SymbiYosys
 
 The properties are immediate asserts in `tests/formal/sva/`, assume-guarantee style: the neighbours are assumed to
@@ -222,7 +230,7 @@ edge values and uniform draws, and declared coverage bins that fail the bench if
 |---|---|---|---|
 | `test_alu.py` | `alu.v` | 3,100 vectors, all 11 operations, unused op codes | 23 |
 | `test_muldiv.py` | `muldiv.v` (divider) | 300 divisions, by zero, overflow, `hold`, `kill` at four points | 13 |
-| `test_decoder.py` | `decoder.v` | 4,400 words; every documented extension encoding legal and its near misses illegal | 87 |
+| `test_decoder.py` | `decoder.v` | 4,400 words; every documented extension encoding legal and its near misses illegal | 90 |
 | `test_rvc.py` | `compressed_decoder.v` | all 49,152 compressed encodings | 39 |
 | `test_hazard.py` | `hazard_unit.v` | 7,500 vectors: forwarding, load-, mul- and CSR-use, flushes | 22 |
 | `test_csr.py` | `csr.v` | 30,000 cycles against a cycle-accurate model | 64 |
@@ -293,7 +301,7 @@ build's Vivado report.
 |---|---|---|
 | REQ-PERF-1, CoreMark/MHz | CoreMark under EEMBC's rules in RTL simulation, its CRC validation passing, then on the board with the same cycle counts | 2.66 CoreMark/MHz at `-O2` and 3.01 at `-O3 -funroll-loops` (8 KB I-cache and call and return prediction, 3 Dec 2026; 2.56 and 2.91 before call and return prediction, 2.53 and 2.73 with the 2 KB I-cache), validation passing, Spike lockstep, in simulation. Met: On the board (Nexys A7, 50 MHz, B build, 2,000 iterations): 2.73 at `-O2` and 3.12 at `-O3 -funroll-loops`, validated, with the board's cycle count equal to the simulation's (5 Dec 2026); Embench 0.807 per MHz on the board, 19 of 19 pass, every benchmark's cycles equal to the simulation of the same program (6 Dec 2026) (`doc/industry_benchmarks.md`) |
 | REQ-PERF-2, Embench-IoT | The Embench scorer's speed and size scores for the default build | Met: speed 0.78 per MHz (8 KB I-cache and call and return prediction; 0.75 before call and return prediction, 0.59 with the 2 KB I-cache), size 1.20, 19 of 19 programs pass their own checks (simulation; `doc/industry_benchmarks.md`) |
-| REQ-PERF-3, ML-KEM-512 Decaps | `tests/bench/run_kem.sh` in lockstep with Spike, run in CI (`ci-mlkem.yml`) | Met: 425,600 cycles (RTL simulation, 8 KB I-cache and call and return prediction, lockstep with Spike; 597,809 before the word-wise sampling and encoding loops, 761,315 with the Keccak in C, 461,840 with the 2 KB I-cache), under the 888,653 minimum and under the 428,167 target by 2,567 cycles. On the board (14 Dec 2026, board measurement) the same code in the board's KEM program: Decaps 426,789, equal to the cycle to RTL simulation of that program (`doc/kem_demo.md`) |
+| REQ-PERF-3, ML-KEM-512 Decaps | `tests/bench/run_kem.sh` in lockstep with Spike, run in CI (`ci-mlkem.yml`) | Met: 163,523 cycles in the fastest build (Xbrvdsp with B and the Keccak instruction; 164,293 without B; RTL simulation, 8 KB I-cache and call and return prediction, lockstep with Spike, 14 Dec 2026); 425,600 with the scheduled software Keccak (597,809 before the word-wise sampling and encoding loops, 761,315 with the Keccak in C), 179,576 with the 2 KB I-cache and the instruction; under the 888,653 minimum and the 428,167 target. On the board (14 Dec 2026, board measurement) the software-Keccak build, the code of the 425,600 figure and not the build with the instruction: Decaps 426,789, equal to the cycle to RTL simulation of that program (`doc/kem_demo.md`) |
 | REQ-PERF-4, no unrecorded slowdown | A CI job that compares every kernel's cycles with a committed baseline | Met: `tests/bench/check_cycles.py` against `tests/bench/cycle_baseline.json`, 70 kernels, in `ci.yml` (6 Dec 2026) |
 
 ## Features and testpoints
@@ -316,7 +324,7 @@ Functional coverage is collected at three levels, each with its empty cells list
 | Source | Model | Size | Result |
 |---|---|---|---|
 | covtrace (all Icarus runs) | six bin sets crossed from the pipeline trace | 167 cells across branch, cache, fwd, stall, trap, value | see Figure 4; every set at or above 80% |
-| Unit benches | declared bins per bench (`Cover`), D-cache `DcacheCoverage` | 451 bins (395 unit, 56 cache) | 451 of 451 |
+| Unit benches | declared bins per bench (`Cover`), D-cache `DcacheCoverage` | 454 bins (398 unit, 56 cache) | 454 of 454 |
 | UVM `brv32p_cov` | `cg_instr` (class x hazard), `cg_irq`/`cg_irq_res` (cause x instruction before and after, five situations), `cg_mem` | 126 bins | 104 of 126: a stated gap |
 
 ![Functional coverage from the pipeline traces (covtrace): share of cells hit per bin set by the directed tests, the ISA tests, 40 random seeds and all together; labels give the cells hit by all sources. Simulation (Icarus). Source: doc/verification/02-random-and-coverage.md, section 3 (tests/random/logs/coverage_tables.txt).](fig/vp_coverage.svg)
@@ -390,7 +398,7 @@ the directed tests kill 11 of 11 seeded RTL faults (`tests/mutants/`, run nightl
 | K3 | AXI fabric properties | pass, unbounded (`abc pdr`, 15 s) | proof | `01-formal.md` |
 | K4 | D-cache against flat memory | pass, BMC depth 11 | proof, bounded | `01-formal.md` |
 | K5 | Random programs in lockstep | 40 of 40 seeds per pull request, 300 nightly; with the A extension 300 of 300 seeds | simulation | `02-random-and-coverage.md`, `doc/a_extension.md` |
-| K6 | Unit benches and D-cache environment | 43 of 43 tests; 451 of 451 bins | simulation | `03-cocotb-pyuvm.md` |
+| K6 | Unit benches and D-cache environment | 43 of 43 tests; 454 of 454 bins | simulation | `03-cocotb-pyuvm.md` |
 | K7 | Eviction under load (REQ-MEM-3) | 483 evictions in 622 accesses, 581 held, all checked | simulation | `03-cocotb-pyuvm.md` |
 | K8 | Mutation check | 255 of 262 killed (97%); the 7 survivors are equivalent | simulation | `03-cocotb-pyuvm.md` |
 | K9 | UVM regression | 56 of 56 runs; 72,086 instructions compared with Spike; 1,164 interrupts checked (677 timer, 487 external, 59 nested) | simulation, local | `04-uvm.md` |

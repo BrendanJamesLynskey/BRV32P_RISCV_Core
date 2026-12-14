@@ -95,11 +95,12 @@ module brv32p_core #(
   assign dmem_stall = (dmem_rd | dmem_wr) & ~dmem_ready;
   assign imem_stall = imem_rd & ~imem_ready;
   wire mq_stall;      // mqmul2's first cycle in MEM (mq_unit.v)
+  wire kc_stall;      // kc.perm's 24 rounds in MEM (keccak_unit.v)
   wire amo_stall;     // an AMO's read phase in MEM (A extension, below)
-  assign mem_stall  = dmem_stall | imem_stall | mq_stall | amo_stall;
+  assign mem_stall  = dmem_stall | imem_stall | mq_stall | kc_stall | amo_stall;
   // The D-cache needs this for uncached (peripheral) accesses: a finished
   // access must not be repeated while the instruction is still held in MEM
-  assign dmem_hold  = imem_stall | mq_stall;
+  assign dmem_hold  = imem_stall | mq_stall | kc_stall;
 
   // ════════════════════════════════════════════════════════════════════
   // IF — Instruction Fetch
@@ -560,6 +561,29 @@ module brv32p_core #(
   wire mq_ex  = dsp_ex && raw_ex[14:12] == 3'b110;
   wire mq_wr_ex = mq_ex && ctrl_ex[`CTRL_REG_WR];
 
+  // Xbrvdsp: Keccak-f[1600] (funct3 111): keccak_unit holds the state; kc.wr
+  // writes a lane as it leaves EX (the gating of acc), kc.rdl and kc.rdh read
+  // in EX, kc.perm runs its 24 rounds in MEM, holding the pipeline (kc_stall)
+  wire        kc_ex = dsp_ex && raw_ex[14:12] == 3'b111;
+  wire [31:0] kc_result;
+  wire        kc_perm_mem = valid_mem && raw_mem[6:0] == OP_CUSTOM0 && raw_mem[14:12] == 3'b111 &&
+                            raw_mem[31:25] == 7'b0000011 && !ctrl_mem[`CTRL_ILLEGAL];
+
+  keccak_unit u_kc (
+    .clk      (clk),
+    .rst_n    (rst_n),
+    .update   (kc_ex && raw_ex[31:25] == 7'b0000000 && !mem_stall && !stall_ex && !flush_mem),
+    .wr_lane  (raw_ex[11:7]),
+    .wr_lo    (rs1_fwd),
+    .wr_hi    (rs2_fwd),
+    .rd_lane  (raw_ex[24:20]),
+    .rd_hi    (raw_ex[26]),
+    .result   (kc_result),
+    .perm_mem (kc_perm_mem),
+    .hold     (mem_stall),
+    .stall    (kc_stall)
+  );
+
   // Zbkb and Zknh: scalar cryptography, one cycle in EX
   wire [31:0] zk_result;
 
@@ -718,7 +742,8 @@ module brv32p_core #(
       WB_MULDIV: ex_result = muldiv_result;
       WB_AUIPC:  ex_result = auipc_result;
       WB_DSP:    ex_result = (raw_ex[6:0] != OP_CUSTOM0)  ? zk_result :
-                             (raw_ex[14:12] == 3'b101) ? gf_result : dsp_result;
+                             (raw_ex[14:12] == 3'b101) ? gf_result :
+                             (raw_ex[14:12] == 3'b111) ? kc_result : dsp_result;
       WB_AGU:    ex_result = (raw_ex[23:22] == 2'b10) ? loop_result : agu_result;   // lp.rd : ar.rd*
       WB_MEM:    ex_result = mem_addr_ex;
       default:   ex_result = alu_result_ex;

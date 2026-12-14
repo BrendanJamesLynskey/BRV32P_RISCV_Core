@@ -1,7 +1,7 @@
 /*
  * irq_latency.S — timer interrupt latency in cycles (REQ-INT-6). Core only (no lockstep): Spike has no timer.
  *
- * The program takes many timer interrupts in each of six situations. It does not measure anything itself:
+ * The program takes many timer interrupts in each of seven situations. It does not measure anything itself:
  * the testbench (tests/isa/tb_isa.v, +irqlat) logs, for every interrupt, the cycles from the cycle the match
  * flag first drives mip.MTIP to the cycle the core first chooses the interrupt in EX, to the cycle the first
  * instruction of the handler is delivered by the instruction cache, and to the cycle it retires.
@@ -15,6 +15,8 @@
  *      the handler's line (two ways), so the handler's first fetch misses
  *   5  all three together: the cold handler, a load that misses and a divide right behind it, in the same loop
  *   6  the cold handler with a burst of stores (a store miss and three hits, written through one at a time)
+ *   7  a Keccak permutation in MEM: a loop of kc.perm (Xbrvdsp), which holds the pipeline for its 24 rounds,
+ *      so most interrupts arrive while one is running; the handler's line is in the instruction cache
  *
  * The timer's compare value changes by 37 mod 64 in every interrupt (100 to 163 cycles), so the interrupts arrive
  * at different points of each loop. The handler's first instruction is the one the latency is timed to.
@@ -134,11 +136,19 @@ RVTEST_CODE_BEGIN
   and     s6, s6, s8
   blt     s2, s3, 6b
 
+  # Case 7: a Keccak permutation in MEM (24 cycles holding the pipeline)
+  slti    zero, zero, 7
+  li      s3, 3 + 7 * PER_CASE
+7:
+  .insn r 0x0b, 7, 3, x0, x0, x0  # kc.perm
+  addi    a0, a0, 1
+  blt     s2, s3, 7b
+
   csrci   mstatus, MSTATUS_MIE    # interrupts off before checking
   li      TESTNUM, 3              # every interrupt reported mcause = 0x80000007 (timer)
   bnez    s9, fail
   li      TESTNUM, 4              # and the interrupts were all taken
-  li      t1, 3 + 6 * PER_CASE
+  li      t1, 3 + 7 * PER_CASE
   blt     s2, t1, fail
 
   TEST_PASSFAIL

@@ -57,6 +57,9 @@ jobs:
       - name: Build the Spike model of the DSP extension
         run: tools/spike_xbrvdsp/build.sh "$HOME/spike/src" "$HOME/spike/src/build"
 
+      - name: The Keccak directed test is what its generator writes (tests/directed/gen_kc.py)
+        run: python3 tests/directed/gen_kc.py --check
+
       - name: Run ISA tests (rv32ui, um, uc and ua, plain and with C; rv32uzba, uzbb and uzbs, the B extension, and rv32uzicond; the directed tests, including the A extension's amo_*, zb, zcb and zicond)
         run: SPIKE="$HOME/spike/bin/spike" tests/isa/run_isa.sh
 
