@@ -97,7 +97,7 @@ class Stream:
             else:
                 t_mem = self.t_mem
             if p["mem_stall"]:
-                t_wb = "dcache" if p["dmem_stall"] else "icache" if p["imem_stall"] else "mqmul2"
+                t_wb = "dcache" if p["dmem_stall"] else "icache" if p["imem_stall"] else "mqmul2"   # also kc.perm's 24 rounds: a unit holding MEM, counted with mul/div busy
             elif p["exc_mem"] and p["valid_mem"]:
                 t_wb = "trap"
             else:

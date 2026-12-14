@@ -39,6 +39,12 @@
 //   mq.rd   rd           funct7 0000111, funct3 110, rs1 0, rs2 0  rd = {qp, q}
 //   mq.rdz  rd           funct7 0001000, funct3 110, rs1 0, rs2 0  rd = zeta
 // q, qp reset to 3329, 3327; zeta to 0. mont, addq, subq: rtl/core/mq_unit.v.
+//   kc.wr  lane, rs1, rs2  funct7 0000000, funct3 111, rd = lane (0..24)   lane = {rs2, rs1}
+//   kc.rdl rd, lane        funct7 0000001, funct3 111, rs1 0, rs2 = lane  rd = lane[31:0]
+//   kc.rdh rd, lane        funct7 0000010, funct3 111, rs1 0, rs2 = lane  rd = lane[63:32]
+//   kc.perm                funct7 0000011, funct3 111, rd 0, rs1 0, rs2 0 Keccak-f[1600] on the state
+// The state (25 lanes, lane x + 5y) resets to zero; a lane above 24 is illegal.
+// rtl/core/keccak_unit.v.
 // lo/hi are the signed 16-bit halves; sh is the rs2 field (0-31); rnd is
 // 2^(sh-1), or 0 when sh is 0.
 //
@@ -84,6 +90,7 @@ static bool     ar_br[4];
 static uint32_t lc, lp_start;
 static uint8_t  gf_poly = 0x1D;
 static uint16_t mq_q = 3329, mq_qp = 3327, mq_zeta = 0;
+static uint64_t kc_st[25];
 
 static reg_t loop_next(reg_t pc)          // after a loop-end instruction
 {
@@ -316,6 +323,72 @@ static reg_t x_mq_rdz(processor_t* p, insn_t insn, reg_t pc)
   return pc + 4;
 }
 
+// Keccak-f[1600] as FIPS 202 defines it, written independently of the RTL
+static uint64_t rol64(uint64_t v, unsigned n) { return n ? (v << n) | (v >> (64 - n)) : v; }
+
+static void keccak_f1600(uint64_t a[25])
+{
+  static const uint64_t RC[24] = {
+    0x0000000000000001ull, 0x0000000000008082ull, 0x800000000000808aull, 0x8000000080008000ull,
+    0x000000000000808bull, 0x0000000080000001ull, 0x8000000080008081ull, 0x8000000000008009ull,
+    0x000000000000008aull, 0x0000000000000088ull, 0x0000000080008009ull, 0x000000008000000aull,
+    0x000000008000808bull, 0x800000000000008bull, 0x8000000000008089ull, 0x8000000000008003ull,
+    0x8000000000008002ull, 0x8000000000000080ull, 0x000000000000800aull, 0x800000008000000aull,
+    0x8000000080008081ull, 0x8000000000008080ull, 0x0000000080000001ull, 0x8000000080008008ull };
+  for (int r = 0; r < 24; r++) {
+    uint64_t c[5], b[25];
+    for (int x = 0; x < 5; x++)
+      c[x] = a[x] ^ a[x + 5] ^ a[x + 10] ^ a[x + 15] ^ a[x + 20];
+    for (int x = 0; x < 5; x++)
+      for (int y = 0; y < 5; y++)
+        a[x + 5 * y] ^= c[(x + 4) % 5] ^ rol64(c[(x + 1) % 5], 1);
+    // rho offsets from the standard's rule: (x, y) = (1, 0), then (y, 2x + 3y), offset (t + 1)(t + 2)/2
+    unsigned rot[25] = {0};
+    for (int t = 0, x = 1, y = 0; t < 24; t++) {
+      rot[x + 5 * y] = ((t + 1) * (t + 2) / 2) % 64;
+      int nx = y, ny = (2 * x + 3 * y) % 5;
+      x = nx; y = ny;
+    }
+    for (int x = 0; x < 5; x++)
+      for (int y = 0; y < 5; y++)
+        b[y + 5 * ((2 * x + 3 * y) % 5)] = rol64(a[x + 5 * y], rot[x + 5 * y]);
+    for (int y = 0; y < 5; y++)
+      for (int x = 0; x < 5; x++)
+        a[x + 5 * y] = b[x + 5 * y] ^ (~b[(x + 1) % 5 + 5 * y] & b[(x + 2) % 5 + 5 * y]);
+    a[0] ^= RC[r];
+  }
+}
+
+static reg_t x_kc_wr(processor_t* p, insn_t insn, reg_t pc)
+{
+  unsigned lane = insn.rd();
+  if (lane > 24) throw trap_illegal_instruction(insn.bits());
+  kc_st[lane] = (uint64_t)(uint32_t)RS2 << 32 | (uint32_t)RS1;
+  return pc + 4;
+}
+
+static reg_t x_kc_rdl(processor_t* p, insn_t insn, reg_t pc)
+{
+  unsigned lane = insn.rs2();
+  if (lane > 24) throw trap_illegal_instruction(insn.bits());
+  WRITE_RD(sext32((uint32_t)kc_st[lane]));
+  return pc + 4;
+}
+
+static reg_t x_kc_rdh(processor_t* p, insn_t insn, reg_t pc)
+{
+  unsigned lane = insn.rs2();
+  if (lane > 24) throw trap_illegal_instruction(insn.bits());
+  WRITE_RD(sext32((uint32_t)(kc_st[lane] >> 32)));
+  return pc + 4;
+}
+
+static reg_t x_kc_perm(processor_t* p, insn_t insn, reg_t pc)
+{
+  keccak_f1600(kc_st);
+  return pc + 4;
+}
+
 static reg_t x_acc_set(processor_t* p, insn_t insn, reg_t pc)
 {
   acc = (int32_t)RS1;
@@ -503,6 +576,10 @@ class xbrvdsp_t : public extension_t
       {0x0C00600B, 0xFFF07FFF, ALL(x_mq_zeta)},
       {0x0E00600B, 0xFFFFF07F, ALL(x_mq_rd)},
       {0x1000600B, 0xFFFFF07F, ALL(x_mq_rdz)},
+      {0x0000700B, 0xFE00707F, ALL(x_kc_wr)},
+      {0x0200700B, 0xFE0FF07F, ALL(x_kc_rdl)},
+      {0x0400700B, 0xFE0FF07F, ALL(x_kc_rdh)},
+      {0x0600700B, 0xFFFFFFFF, ALL(x_kc_perm)},
       {0x8000000B, 0xFE007FFF, ALL(x_mac_lp)},
       {0x8200000B, 0xFE007FFF, ALL(x_dmac_lp)},
       {0x8400000B, 0xFE007FFF, ALL(x_msu_lp)},
@@ -551,6 +628,10 @@ class xbrvdsp_t : public extension_t
       new disasm_insn_t("mq.zeta", 0x0C00600B, 0xFFF07FFF, {&xrs1}),
       new disasm_insn_t("mq.rd",   0x0E00600B, 0xFFFFF07F, {&xrd}),
       new disasm_insn_t("mq.rdz",  0x1000600B, 0xFFFFF07F, {&xrd}),
+      new disasm_insn_t("kc.wr",   0x0000700B, 0xFE00707F, {&xrd, &xrs1, &xrs2}),
+      new disasm_insn_t("kc.rdl",  0x0200700B, 0xFE0FF07F, {&xrd, &xrs2}),
+      new disasm_insn_t("kc.rdh",  0x0400700B, 0xFE0FF07F, {&xrd, &xrs2}),
+      new disasm_insn_t("kc.perm", 0x0600700B, 0xFFFFFFFF, {}),
       new disasm_insn_t("mac.lp",  0x8000000B, 0xFE007FFF, {&xrs1, &xrs2}),
       new disasm_insn_t("dmac.lp", 0x8200000B, 0xFE007FFF, {&xrs1, &xrs2}),
       new disasm_insn_t("msu.lp",  0x8400000B, 0xFE007FFF, {&xrs1, &xrs2}),
@@ -573,6 +654,7 @@ class xbrvdsp_t : public extension_t
     mq_q = 3329;
     mq_qp = 3327;
     mq_zeta = 0;
+    for (int i = 0; i < 25; i++) kc_st[i] = 0;
   }
 };
 

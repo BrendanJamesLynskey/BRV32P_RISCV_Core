@@ -14,6 +14,7 @@
 #                                            BROKEN=1: the deliberately broken mask, labelled
 #        SEP=<n> (with MASKED=1): build with -DMASK_SEP=<n>, the constant writes between shares (0 = none: the plain C of
 #                                            the first masked version; unset = the default in mlkem_masked.inc)
+#        KECCAK=64|bi_zbkb|kc  the Keccak-f[1600] build, as run_kem.sh (kc: the Keccak instruction; not with MASKED=1)
 #        SIM=verilator  (a model built by tests/leakage/run_leak.sh can serve: tests/bench/build/simct/obj -> its obj directory)
 #        LOCKSTEP=1 tests/bench/run_ct.sh .. check each run against Spike
 #                                            (default: off; the KEM runs of
@@ -71,7 +72,13 @@ case "$KECCAK" in
            python3 "$HERE/gen_keccak_asm.py" > "$B/ct_keccak_asm.S"
            "${CROSS}gcc" -march="$MARCH_ZK" -mabi=ilp32 -c "$B/ct_keccak_asm.S" -o "$B/ct_keccak_asm.o"
            kobjs=("$B/ct_keccak.o" "$B/ct_keccak_asm.o") ;;
-  *) echo "unknown KECCAK: $KECCAK (64 or bi_zbkb)"; exit 2 ;;
+  kc)      [ "${MASKED:-0}" = 1 ] && { echo "KECCAK=kc: the masked build keeps its software Keccak (doc/masked_mlkem.md)"; exit 2; }
+           tag="${tag}_kc"
+           "${CROSS}gcc" "${CFLAGS[@]}" -DKECCAK_KC -march="$MARCH" -c "$HERE/keccak.c" -o "$B/ct_keccak.o"
+           python3 "$HERE/gen_keccak_kc_asm.py" > "$B/ct_keccak_kc.S"
+           "${CROSS}gcc" -march="$MARCH" -mabi=ilp32 -c "$B/ct_keccak_kc.S" -o "$B/ct_keccak_kc.o"
+           kobjs=("$B/ct_keccak.o" "$B/ct_keccak_kc.o") ;;
+  *) echo "unknown KECCAK: $KECCAK (64, bi_zbkb or kc)"; exit 2 ;;
 esac
 
 . "$HERE/sim.sh"

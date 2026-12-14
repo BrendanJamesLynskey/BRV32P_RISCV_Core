@@ -1,5 +1,5 @@
 """The Xbrvdsp / address-generator / loop / GF / mod-q encodings, as the documentation tables list them
-(doc/dsp_extension.md, doc/finite_fields.md, doc/lattice_crypto.md). One rule per instruction:
+(doc/dsp_extension.md, doc/finite_fields.md, doc/lattice_crypto.md; the Keccak instructions in doc/dsp_extension.md). One rule per instruction:
 (name, major opcode, constraints on the fields, writes rd?). A field not named is free (random in the bench)."""
 C0, C1 = 0x0B, 0x2B
 
@@ -25,6 +25,10 @@ RULES = [
     ("mqmul2..ctsub2", C0, dict(f3=6, f7={0, 1, 2, 3, 4}), True),
     ("gsmul2", C0, dict(f3=6, f7=9), True),
     ("mq.rd/mq.rdz", C0, dict(f3=6, f7={7, 8}, rs1=0, rs2=0), True),
+    # Keccak (funct3 111): the lane number, 0..24, in rd (kc.wr) or rs2 (kc.rdl, kc.rdh)
+    ("kc.wr", C0, dict(f3=7, f7=0, rd_hi0=25), False),
+    ("kc.rdl/kc.rdh", C0, dict(f3=7, f7={1, 2}, rs1=0, rs2_hi0=25), True),
+    ("kc.perm", C0, dict(f3=7, f7=3, rd=0, rs1=0, rs2=0), False),
     # custom-1: address generators and the hardware loop
     ("ar.set/ar.cfg/ar.mode", C1, dict(f3=0, f7={0, 1, 3}, rs2=0, rd_hi0=4), False),   # rd = N (0..3)
     ("lp.set/lp.sets", C1, dict(f3=0, f7=2, rs2=0, rd_hi0=2), False),                  # rd = 0 or 1
@@ -51,6 +55,7 @@ def matches(x, rule):
     if "rs2" in c and rs2 != c["rs2"]: return False
     if "imm" in c and imm not in c["imm"]: return False
     if "rd_hi0" in c and rd >= c["rd_hi0"]: return False     # rd must be below this
+    if "rs2_hi0" in c and rs2 >= c["rs2_hi0"]: return False   # rs2 must be below this
     return True
 
 
@@ -69,7 +74,7 @@ def sample(rule, rnd):
         f7 = rnd.choice(sorted(_as_set(c["f7"]))) if "f7" in c else (rnd.choice(sorted(c["f7lo6"])) | (rnd.randrange(2) << 6)) if "f7lo6" in c else rnd.randrange(128)
         rd = c.get("rd", rnd.randrange(c["rd_hi0"]) if "rd_hi0" in c else rnd.randrange(32))
         rs1 = c.get("rs1", rnd.randrange(32))
-        rs2 = c.get("rs2", rnd.randrange(32))
+        rs2 = c.get("rs2", rnd.randrange(c["rs2_hi0"]) if "rs2_hi0" in c else rnd.randrange(32))
         x = (f7 << 25) | (rs2 << 20) | (rs1 << 15) | (f3 << 12) | (rd << 7) | op
         if "imm" in c:
             x = (rnd.choice(sorted(c["imm"])) << 20) | (rs1 << 15) | (f3 << 12) | (rd << 7) | op

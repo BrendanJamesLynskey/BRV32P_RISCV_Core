@@ -4,14 +4,16 @@
 # check each in lockstep with Spike, and report cycles per operation.
 #
 # Usage: tests/bench/run_kem.sh [ref|ext ...]      (default: both, in turn)
-#        KECCAK=64|bi|bi_zbkb tests/bench/run_kem.sh ...
+#        KECCAK=64|bi|bi_zbkb|kc tests/bench/run_kem.sh ...
 #                                                 which Keccak-f[1600]: 64-bit
 #                                                 lanes (default), bit-
 #                                                 interleaved 32-bit lanes, or
 #                                                 those with Zbkb (keccak.c; on
 #                                                 the core the permutation is the
 #                                                 scheduled assembly that
-#                                                 gen_keccak_asm.py writes)
+#                                                 gen_keccak_asm.py writes), or
+#                                                 the Keccak instruction (kc:
+#                                                 gen_keccak_kc_asm.py)
 #        PIPE=<file or fifo> tests/bench/run_kem.sh ...
 #                                                 also write the pipeline trace
 #                                                 there (gigabytes: use a fifo
@@ -57,8 +59,8 @@ python3 "$HERE/gen_kem.py" > "$B/kem_data.h"
 
 if [ "${HOST:-0}" = 1 ]; then
   # (the Zbkb variant has no zip/unzip on the host: keccak.c falls back to plain C)
-  for kx in 64 bi bi_zbkb; do
-    case "$kx" in 64) kdef=() ;; bi) kdef=(-DKECCAK_BI) ;; bi_zbkb) kdef=(-DKECCAK_BI_ZBKB) ;; esac
+  for kx in 64 bi bi_zbkb kc; do
+    case "$kx" in 64) kdef=() ;; bi) kdef=(-DKECCAK_BI) ;; bi_zbkb) kdef=(-DKECCAK_BI_ZBKB) ;; kc) kdef=(-DKECCAK_KC) ;; esac
     gcc -O2 -Wall -Wextra "${kdef[@]}" -I "$B" -I "$HERE" "$HERE/keccak.c" "$HERE/mlkem_kem.c" "$HERE/mlkem.c" \
       "$HERE/kem_main.c" -o "$B/kem_host_ref"
     gcc -O2 -Wall -Wextra "${kdef[@]}" -DMLKEM_EXT -I "$B" -I "$HERE" "$HERE/keccak.c" "$HERE/mlkem_kem.c" \
@@ -89,7 +91,8 @@ case "$KECCAK" in
   64)      kdefs=();                 kmarch="$MARCH"; suffix="" ;;
   bi)      kdefs=(-DKECCAK_BI);      kmarch="$MARCH"; suffix="_bi" ;;
   bi_zbkb) kdefs=(-DKECCAK_BI_ZBKB -DKECCAK_ASM); kmarch="$MARCH_ZK"; suffix="_bi_zbkb" ;;
-  *) echo "unknown KECCAK: $KECCAK (64, bi or bi_zbkb)"; exit 2 ;;
+  kc)      kdefs=(-DKECCAK_KC);      kmarch="$MARCH"; suffix="_kc" ;;
+  *) echo "unknown KECCAK: $KECCAK (64, bi, bi_zbkb or kc)"; exit 2 ;;
 esac
 
 MDEF=(); MTAG=""; MSPIKE=""
@@ -107,6 +110,11 @@ if [ "$KECCAK" = bi_zbkb ]; then       # the permutation in scheduled assembly (
   python3 "$HERE/gen_keccak_asm.py" > "$B/keccak_bi_asm.S"
   "${CROSS}gcc" -march="$kmarch" -mabi=ilp32 -c "$B/keccak_bi_asm.S" -o "$B/keccak_bi_asm.o"
   kobjs+=("$B/keccak_bi_asm.o")
+fi
+if [ "$KECCAK" = kc ]; then            # the permutation through the Keccak instruction (gen_keccak_kc_asm.py)
+  python3 "$HERE/gen_keccak_kc_asm.py" > "$B/keccak_kc_asm.S"
+  "${CROSS}gcc" -march="$kmarch" -mabi=ilp32 -c "$B/keccak_kc_asm.S" -o "$B/keccak_kc_asm.o"
+  kobjs+=("$B/keccak_kc_asm.o")
 fi
 
 . "$HERE/sim.sh"                      # SIM=verilator for a fast simulator (sim.sh)

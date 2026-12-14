@@ -9,7 +9,9 @@
 /* A sponge: the state as 25 lanes (or 200 bytes: the two views share
    storage, which assumes a little-endian machine, as RV32 and x86 are; the
    bit-interleaved builds, -DKECCAK_BI and -DKECCAK_BI_ZBKB, keep it as 50
-   words instead and convert at absorb and squeeze, see keccak.c),
+   words instead and convert at absorb and squeeze, see keccak.c; the
+   Keccak-instruction build, -DKECCAK_KC, uses the same word view of plain
+   lanes),
    the rate in bytes, and the position of the next byte to absorb or
    squeeze. */
 typedef struct {
