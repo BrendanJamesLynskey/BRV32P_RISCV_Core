@@ -486,9 +486,38 @@ Files: `tests/leakage/leak_probe.vh` (the model), `leak_windows.inc` and `leak_m
 `decode_bit_acc`, `compare_step`, `compare_tree` from `tests/bench/mlkem_masked.inc`), `leak_aes.c`, `gen_leak_inputs.py`,
 `run_leak.sh`, `tvla.py`, `make_report.py`.
 
+## What a board capture still needs (14 Dec 2026)
+
+REQ-SEC-7's criterion ends with the same test measured on the board with a named instrument. Everything above is
+simulated. Before a board capture can say anything, in this order:
+
+1. **A sensor with a known sensitivity** (REQ-VS-1). The on-chip delay-line sensor (`doc/vsensor.md`) has a measured tap
+   spacing (about 18 ps, board, 7 Dec 2026), but its count has not been fitted against VCCINT: the load bench at 16
+   groups moved VCCINT by about 0.6 mV, under one tap. The next step is a larger load and the static run again
+   (see `doc/vsensor.md`, "Phase 2 on the board"; the 32-group run of 14 Dec 2026 is reported there). Without a
+   sensitivity, a t-value from the sensor cannot be compared with the noise of the simulated model.
+2. **The sensor beside the BRV32P core** (`doc/vsensor.md` phase 4, not built). Today the sensor is a separate bench
+   top level with its own load, not in a core build. A capture of the core's Decaps needs the delay lines, the MMCM with
+   its fine phase shift and the capture buffer in the core's board build, and a trigger from the core (a store at the
+   window's start, as the simulated windows' markers). The capture buffer holds 4,096 samples at 100 MS/s (41 us,
+   2,048 core cycles at 50 MHz): enough for the decode (93 to 3,799 cycles: the short ones), one masked Keccak round or
+   the key choice, not for the 22,848-cycle compare without a longer buffer or several triggers per window.
+3. **A known leak found first.** The broken-mask build (`-DKEM_BROKEN_MASK` and the others of REQ-SEC-6.8) and the
+   unmasked build must fail on the board before a pass of the masked build means anything, as in the simulation; the
+   simulated t-values of those builds (8.0 to 80.9) give the traces needed only under the model's noise, so the first
+   board run is the broken build of one short window, with N raised until it fails or the time budget ends.
+4. **Trace volume.** At 921.6 kbaud a 4,096-word capture is 16 KB, about 0.18 s; 5,000 traces of one window take about
+   15 minutes plus the program's own time (a fresh key share per trace, as the harness does in simulation).
+5. **The external instrument** (an oscilloscope-class capture on the board's supply at J14) is the criterion's named
+   alternative and REQ-VS-5's cross-check; it needs the owner to connect it.
+
+The masked build now runs on the board (14 Dec 2026, `doc/kem_demo.md`), with masks seeded from the ring-oscillator
+source: a precondition for item 3, met. REQ-SEC-7 stays Partly met until a board capture meets the criterion.
+
 ## What this does not cover
 
-* A measurement. The board work (Red Pitaya on the board's supply, brief D9c part 2) is not done.
+* A measurement. The board work (an instrument on the board's supply, or the on-chip sensor beside the core) is not done; what it
+  still needs is listed above.
 * Glitches, and everything a gate-level or transistor-level power model would add.
 * The load of a plain key when it is split (`kem_dk_share`, once per key), whole Decaps, and anything between windows. (The
   sponges' byte conversions and `J(z || c)` are masked and assessed since 11 Dec 2026, above.)

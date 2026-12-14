@@ -1,7 +1,7 @@
 ---
 title: BRV32P Verification Plan
 docnum: BRV32P-VP
-revision: 1.16
+revision: 1.17
 date: 2026-12-14
 status: Released
 abstract: How the BRV32P RV32IMAC core and SoC are verified, and what the evidence shows. It sets out the verification strategy and its layers (Spike lockstep, riscv-formal and SVA proofs, constrained-random programs with functional coverage, cocotb and pyuvm unit benches, a UVM 1.2 environment, mutation testing, a board soak and side-channel checks), the environments, the testpoints and coverage model, the staged sign-off criteria V1 to V4 with their status, the results, the regression, and the gaps that remain with the plan for each.
@@ -28,6 +28,7 @@ abstract: How the BRV32P RV32IMAC core and SoC are verified, and what the eviden
 | 1.14 | 2026-12-14 | Brendan Lynskey | K15: the TVLA results of brief 16 (RS 1.19): the key-load window (4.0 after the refresh fix, 7.0 before; broken 55.6), the sampling as `cbd_poly` (3.1; broken 10.4), the harness's cache warm-up (no trace dropped; absorb 3.6), the other masked windows re-run (all simulated) |
 | 1.15 | 2026-12-14 | Brendan Lynskey | CI only, no status changed (brief 15): the unmasked `ref, Keccak 64` and `ext, Keccak 64` lockstep jobs run on Verilator on every push (Icarus nightly), a new job runs the masked Decaps on the core over the test vectors, the apt source that gave HTTP 403 is removed, and the I-cache task at 256 sets in `cache_flat_built.sby` uses bitwuzla |
 | 1.16 | 2026-12-14 | Brendan Lynskey | The Keccak instruction (RS 1.20): REQ-PERF-3 result 164,293 cycles (163,523 with B); how riscv-formal covers the unit (an ALTOPS stand-in) and what checks the permutation; unit-bench bins 454 (three decoder rules) |
+| 1.17 | 2026-12-14 | Brendan Lynskey | REQ-PERF-3 row: the fastest build on the board (RS 1.21, brief 17), Decaps 426,789 cycles, equal to RTL simulation of the same program; no status changed |
 
 This plan is built from the repository by `tools/docs/build_docs.py`. The requirement tables, the test-plan tables
 and the sign-off table are copied in at build time from `doc/specification.md` and `doc/verification/testplan.md`,
@@ -300,7 +301,7 @@ build's Vivado report.
 |---|---|---|
 | REQ-PERF-1, CoreMark/MHz | CoreMark under EEMBC's rules in RTL simulation, its CRC validation passing, then on the board with the same cycle counts | 2.66 CoreMark/MHz at `-O2` and 3.01 at `-O3 -funroll-loops` (8 KB I-cache and call and return prediction, 3 Dec 2026; 2.56 and 2.91 before call and return prediction, 2.53 and 2.73 with the 2 KB I-cache), validation passing, Spike lockstep, in simulation. Met: On the board (Nexys A7, 50 MHz, B build, 2,000 iterations): 2.73 at `-O2` and 3.12 at `-O3 -funroll-loops`, validated, with the board's cycle count equal to the simulation's (5 Dec 2026); Embench 0.807 per MHz on the board, 19 of 19 pass, every benchmark's cycles equal to the simulation of the same program (6 Dec 2026) (`doc/industry_benchmarks.md`) |
 | REQ-PERF-2, Embench-IoT | The Embench scorer's speed and size scores for the default build | Met: speed 0.78 per MHz (8 KB I-cache and call and return prediction; 0.75 before call and return prediction, 0.59 with the 2 KB I-cache), size 1.20, 19 of 19 programs pass their own checks (simulation; `doc/industry_benchmarks.md`) |
-| REQ-PERF-3, ML-KEM-512 Decaps | `tests/bench/run_kem.sh` in lockstep with Spike, run in CI (`ci-mlkem.yml`) | Met: 163,523 cycles in the fastest build (Xbrvdsp with B and the Keccak instruction; 164,293 without B; RTL simulation, 8 KB I-cache and call and return prediction, lockstep with Spike, 14 Dec 2026); 425,600 with the scheduled software Keccak (597,809 before the word-wise sampling and encoding loops, 761,315 with the Keccak in C), 179,576 with the 2 KB I-cache and the instruction; under the 888,653 minimum and the 428,167 target |
+| REQ-PERF-3, ML-KEM-512 Decaps | `tests/bench/run_kem.sh` in lockstep with Spike, run in CI (`ci-mlkem.yml`) | Met: 163,523 cycles in the fastest build (Xbrvdsp with B and the Keccak instruction; 164,293 without B; RTL simulation, 8 KB I-cache and call and return prediction, lockstep with Spike, 14 Dec 2026); 425,600 with the scheduled software Keccak (597,809 before the word-wise sampling and encoding loops, 761,315 with the Keccak in C), 179,576 with the 2 KB I-cache and the instruction; under the 888,653 minimum and the 428,167 target. On the board (14 Dec 2026, board measurement) the software-Keccak build, the code of the 425,600 figure and not the build with the instruction: Decaps 426,789, equal to the cycle to RTL simulation of that program (`doc/kem_demo.md`) |
 | REQ-PERF-4, no unrecorded slowdown | A CI job that compares every kernel's cycles with a committed baseline | Met: `tests/bench/check_cycles.py` against `tests/bench/cycle_baseline.json`, 70 kernels, in `ci.yml` (6 Dec 2026) |
 
 ## Features and testpoints

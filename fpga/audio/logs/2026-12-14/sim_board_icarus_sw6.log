@@ -1,0 +1,8 @@
+BRV32P audio: FIR 32 taps, both kernels per sample
+pwm selftest +16384: low/per=448.0 (expect 448.0) per=20 in 20515 clk; -16384: low/per=576.0 (expect 576.0) per=20 in 20501 clk (expect clk/1024)
+aud n=200 hw=200 cyc/smp=1292.2 ovf=0 plain=287.3 dsp=82.4 maxp=340 maxd=155 diff=0 x=-12301..12246 mean=-176 out=fir amp=0 per=252 low/per=511.4 fw=511.0 pins=0
+aud n=200 hw=194 cyc/smp=1243.3 ovf=0 plain=287.0 dsp=84.0 maxp=293 maxd=88 diff=0 x=-12276..12292 mean=93 out=byp amp=1 per=243 low/per=513.4 fw=512.1 pins=243
+aud n=200 hw=196 cyc/smp=1252.1 ovf=0 plain=287.0 dsp=84.0 maxp=296 maxd=88 diff=0 x=-12282..12303 mean=207 out=byp amp=1 per=244 low/per=513.6 fw=511.7 pins=244
+[tb] 41034 PDM bits driven; AUD_SD=1; display digits=0287
+/home/brendan/Claude_sandbox/wt_board17/tb/tb_nexys_a7_audio.v:69: $finish called at 18255845000 (1ps)
+fpga/audio/fw/sim_board.sh: line 18: unexpected EOF while looking for matching `"'

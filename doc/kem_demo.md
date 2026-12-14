@@ -27,7 +27,8 @@ ciphertext. Reference-C build: not run on the board. Logs: [board_evidence/2026-
 | Where | What |
 |---|---|
 | `fpga/kem/kem_board.c` | the board program: UART frame handling and the three operations, timed with `mcycle` |
-| `fpga/kem/build.sh` | builds `kem_ref` and `kem_ext` (same sources, flags and 128 KB link script as `tests/bench/run_kem.sh`) |
+| `fpga/kem/build.sh` | builds `kem_ref` and `kem_ext` (same sources, flags and 128 KB link script as `tests/bench/run_kem.sh`; since 14 Dec 2026 with the fastest build's Keccak, the bit-interleaved lanes and the scheduled assembly permutation), `ext64` (the older 64-bit Keccak of the 30 Nov and 1 Dec runs) and `ref_masked`, `ext_masked` (the masked Decaps, `-DKEM_MASKED`, masks seeded from the core's Zkr source) |
+| `fpga/kem/board_runs.sh` | the REQ-SEC-4 method on the board for one bitstream: per seed, a fresh JTAG load, a valid run, a fresh load, a tampered run |
 | `fpga/kem/host.py` | the laptop's side: protocol, the host's ML-KEM (the repo's `tests/bench/mlkem.py`), `--sim` and serial modes |
 | `fpga/kem/tb_kem_uart.v`, `fpga/kem/sim.sh` | the testbench that plays the host on the UART pins from files, and its build |
 
@@ -68,12 +69,12 @@ The host is the master: one request, one reply.
 
 | Request | Payload | Reply | Payload |
 |---|---|---|---|
-| `0x00` PING | none | `0x80` HELLO | build id (0 reference, 1 extension), protocol version (1) |
+| `0x00` PING | none | `0x80` HELLO | build id (bit 0 the Xbrvdsp kernels, bit 1 the masked Decaps, bit 2 the older 64-bit Keccak), protocol version (1) |
 | `0x01` KEYGEN | `d \|\| z`, 64 | `0x81` EK | `ek`, 800 |
 | `0x02` DECAPS | `ct`, 768 | `0x82` HASH | SHA3-256 of the secret, 32 |
 | `0x03` ENCAPS | `m \|\| ek`, 832 | `0x83` CTHASH | `ct \|\| ` SHA3-256 of the secret, 800 |
 | `0x04` TIMING | none | `0x84` CYCLES | build id, then KeyGen, Encaps, Decaps as u32 LE core cycles (`0xFFFFFFFF` if not run yet), 13 |
-| any | | `0xFF` NAK | reason: 1 bad CRC, 2 unknown type, 3 bad length, 4 no key yet |
+| any | | `0xFF` NAK | reason: 1 bad CRC, 2 unknown type, 3 bad length, 4 no key yet, 5 entropy source DEAD (masked build) |
 
 **Why it is framed, with a length and a checksum.** A UART detects only a bad stop bit. A flipped bit inside a
 ciphertext is not an error to ML-KEM: Decaps happily returns a different, random-looking secret (implicit rejection
@@ -143,6 +144,47 @@ The first version of the board program read uninitialised `.bss` (`crt.S` does n
 only text and data), which the simulation exposed as a DECAPS answered before any KeyGen: the program now sets its
 state explicitly.
 
+## On the board, 14 Dec 2026: the fastest build, the reference C and the masked Decaps
+
+Board measurements (Nexys A7-100T, 50 MHz, the board build of `scripts/vivado_board.tcl` at main 211079c, loaded into
+the FPGA's SRAM over JTAG afresh before every run; logs in [board_evidence/2026-12-14/](board_evidence/2026-12-14/)).
+
+**The fastest build** (Xbrvdsp kernels, the bit-interleaved Keccak with the scheduled assembly permutation: the code of
+REQ-PERF-3), `--direction both --seed 1 --selftest`: both directions agreed, the board's `ek` and `ct` equalled the
+model's, and the secret hashes are those of the simulation (`6337605a...`, `f979bf40...`). Core cycles (`mcycle`, board
+measurement): **KeyGen 374,646, Encaps 381,734, Decaps 426,789**. An Icarus simulation of the same RTL, the same board
+program and the same exchange (`host.py --sim --backend ext --direction both --seed 1 --selftest`, log
+`fpga/kem/logs/sim_ext_seed1_both_2026-12-14.log`) gives exactly the same three counts (RTL simulation): the board
+and the simulation agree to the cycle, as on 30 Nov. The REQ-PERF-3 figure, Decaps 425,600 (RTL simulation of
+`tests/bench/run_kem.sh`), is a different program: `kem_main.c` linked with `link_kem.ld` and run in the testbench, where this
+is `kem_board.c` (the UART protocol and a SHA3-256 of the key after Decaps, outside the timed region) linked with
+`board/sw/link_board.ld`, so the code and data sit at other addresses and the caches see other conflicts; the
+1,189-cycle (0.28 %) difference is of the size this page gives for a rebuilt image (about 1 to 2 % in simulation). On
+1 Dec the same program with the 64-bit Keccak in C took 1,397,493 for Decaps: the fastest build is 3.27 times faster on
+the board.
+
+**The reference C** (the same routed build with `kem_ref` swapped in): both directions agreed, `ek` and `ct` equalled
+the model's; KeyGen 519,936, Encaps 607,834, Decaps 748,231 (board measurement; `run_kem.sh` gives 748,328 for its program,
+RTL simulation). So on the board the Xbrvdsp kernels take Decaps from 748,231 to 426,789 cycles, 1.75 times faster.
+
+**The masked Decaps** (`kem_ext_masked`, REQ-SEC-6) fits the 128 KB SRAM (57.7 KB with its data). In the default board
+build it cannot run: KeyGen is answered NAK 5, entropy source DEAD. That build has no ring oscillators; its Zkr source
+is the simulation model, which synthesises to a stuck source that the health tests reject (fail-safe, as
+`doc/entropy_source.md` describes), and the masked program splits the key into shares with masks seeded from `seed`. A
+board build with the ring-oscillator source (`VERILOG_DEFINES="BRV32P_ENTROPY_RO"`, the first core build with the
+rings to run on the board; `scripts/vivado_board.tcl` then reads `fpga/entropy/constraints/entropy_rings.xdc`; WNS +1.127 ns, tool estimate) runs it:
+seeds 1 and 2, valid and tampered, every valid run `MATCH` and every tampered run `PASS` (the board's hash equals the
+model's `J(z || ct')`). Decaps took **3,903,801 to 3,906,003 cycles** (board measurement; 3,831,869 for `kem_main.c` in RTL
+simulation, REQ-SEC-6.7). Repeating seed 1 with three more fresh loads each way gave valid 3,905,979, 3,905,955, 3,905,985
+and tampered 3,903,843, 3,905,901, 3,905,973: **the count changes from run to run with the same key and ciphertext**, by
+up to 2,202 cycles, and valid and tampered fall in the same range. The candidate cause, not isolated: each masked Decaps
+reads `seed` until it has 16 ES16 values, and the ring-oscillator source makes one ES16 value per 4,096 clocks (64 raw
+samples, one every 64 clocks, folded 4 to 1), so how long Decaps waits depends on where the source's pool stands when
+Decaps starts, which depends on the time since reset, not on the input. In simulation the source's timing is fixed, which
+is why REQ-SEC-6.7 sees zero spread. A timing that varies with the entropy source's phase leaks nothing about the key
+or the ciphertext, but the board result is not "constant to the cycle" for this build; timing the seed collection
+separately would settle the cause.
+
 ## Limits
 
 - Seeds come from the host; no on-board entropy source. A real device would use a hardware random number generator.
@@ -150,5 +192,6 @@ state explicitly.
   KEM caveat); the CRC is for accidents, not adversaries.
 - The reference and extension builds are separate programs on the board (one backend per image), not one program
   with both; the side-by-side table merges two runs.
+- The masked build needs the ring-oscillator board build; in the default board build it answers NAK 5.
 - The D1 dashboard (the D-cache-bound profile while ML-KEM runs) is the performance-dashboard branch's work and is
   not wired here.

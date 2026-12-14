@@ -1,0 +1,20 @@
+# (the host path of the repository was removed from the traceback lines; nothing else changed)
+# 2026-12-14 09:19:30 fresh JTAG load of kem_ext_masked.bit (sha256 17e3b4651fe5fadc), then:
+# host.py --direction board-keygen --seed 1
+board: ext_masked build, protocol v1
+board KeyGen: send seed d||z ...
+Traceback (most recent call last):
+  File "fpga/kem/host.py", line 396, in <module>
+    main()
+  File "fpga/kem/host.py", line 383, in main
+    good, t = run_one(args, None, port)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "fpga/kem/host.py", line 335, in run_one
+    ok &= board_keygen(board, rng, args.tamper)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "fpga/kem/host.py", line 249, in board_keygen
+    ek = board.call(T_KEYGEN, d + z, want=R_EK)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "fpga/kem/host.py", line 224, in call
+    raise RuntimeError(f"board answered NAK: {why}")
+RuntimeError: board answered NAK: entropy source DEAD

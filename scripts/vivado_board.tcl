@@ -25,12 +25,18 @@ set_param general.maxThreads 1
 file mkdir $out
 set root [pwd]
 
-# The audio blocks of the STFT demo (STFT=1; harmless otherwise: they are not instantiated)
+# The audio blocks of the STFT demo (STFT=1) and the FIR audio demo (AUDIO=1); harmless otherwise: they are not instantiated
 set aud {}
-foreach f {pdm_mic cic_decim audio_regs audio_pwm tone_src tone_rom} { lappend aud $root/fpga/audio/rtl/$f.v }
+foreach f {pdm_mic cic_decim audio_regs audio_pwm tone_src tone_rom audio_subsystem audio_board} { lappend aud $root/fpga/audio/rtl/$f.v }
 read_verilog [glob $root/rtl/core/*.v $root/rtl/cache/*.v $root/rtl/bus/*.v $root/rtl/periph/*.v $root/rtl/board/*.v] $root/rtl/brv32p_soc.v $aud
 set_property include_dirs [list $root/rtl/pkg $root/rtl/core] [current_fileset]
 read_xdc $root/board/nexys_a7/nexys_a7.xdc
+# The ring-oscillator entropy source (VERILOG_DEFINES="BRV32P_ENTROPY_RO"): without it the core's Zkr source is the
+# simulation model, which synthesises to a stuck source that the health tests reject, so `seed` reads DEAD. The rings
+# are loops by design; their sampler's first flip-flop is asynchronous to them (as in the entropy capture bench).
+if {[info exists ::env(VERILOG_DEFINES)] && [string match *BRV32P_ENTROPY_RO* $::env(VERILOG_DEFINES)]} {
+  read_xdc $root/fpga/entropy/constraints/entropy_rings.xdc
+}
 
 # The SRAM's initial image is read by $readmemh relative to the run directory
 cd $out
@@ -39,10 +45,13 @@ synth_design -top nexys_a7_top -part xc7a100tcsg324-1 {*}$gargs {*}$vdef
 # The core clock (50 MHz) and the pixel clock (74.25 MHz) are unrelated: the dashboard's numbers cross
 # between them held still for 2^22 core cycles (dash_core.v), copied after a 2-flip-flop synchroniser
 # (the generated clocks are named after the nets at the MMCM outputs: g_mmcm.clk0 core, g_mmcm.c0 pixel)
-set_clock_groups -asynchronous \
-  -group [get_clocks g_mmcm.clk0] \
-  -group [get_clocks g_mmcm.c0] \
-  -group [get_clocks sys_clk_pin]
+# (the FIR audio build, AUDIO=1, has no picture and so no pixel clock: only the clocks that exist are grouped)
+set cgroups {}
+foreach c {g_mmcm.clk0 g_mmcm.c0 sys_clk_pin} {
+  set cl [get_clocks -quiet $c]
+  if {[llength $cl]} { lappend cgroups -group $cl }
+}
+set_clock_groups -asynchronous {*}$cgroups
 write_checkpoint -force synth.dcp
 report_utilization -file utilization_synth.rpt
 opt_design

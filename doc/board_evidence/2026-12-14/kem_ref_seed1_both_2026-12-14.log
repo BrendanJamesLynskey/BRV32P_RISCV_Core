@@ -1,0 +1,14 @@
+# 2026-12-14 09:20:32 fresh JTAG load of kem_ref.bit (the same routed build, the reference-C program swapped in; sha256 9042c5035c5c7e0b), then:
+# host.py --direction both --seed 1
+board: ref build, protocol v1
+board KeyGen: send seed d||z ...
+  ek received (800 bytes), equals the model's KeyGen(d, z): True
+host Encaps: ct 768 bytes, SHA3-256(K) 6337605ae8234648980545585d0467abc9271f11dbe221d36578c5c67688ec8a
+board Decaps: SHA3-256(K) 6337605ae8234648980545585d0467abc9271f11dbe221d36578c5c67688ec8a
+shared secrets MATCH
+host KeyGen: ek 800 bytes; send m||ek to the board ...
+board Encaps: ct 768 bytes, SHA3-256(K) f979bf40111a7d25f427902f6da1ab9451edc9539d11fb376d042530ddcd83ef
+  ct equals the model's Encaps(ek, m): True
+host Decaps: SHA3-256(K) f979bf40111a7d25f427902f6da1ab9451edc9539d11fb376d042530ddcd83ef
+shared secrets MATCH
+board timing (ref, core cycles): KeyGen 519936, Encaps 607834, Decaps 748231

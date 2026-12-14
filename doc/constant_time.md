@@ -14,7 +14,7 @@ leaky compare, a teaching aid and never the default, to show what a leak looks l
 | 3 | A branch on secret noise found in `sample_cbd` and removed | **done** |
 | 4 | The leaky compare (`-DKEM_LEAKY_COMPARE`): cycles depend on the mismatch position | **done** |
 | 5 | Warm-start pair, a Spike lockstep check, a plot, a CI job | **done** (one lockstep case) |
-| 6 | The same comparison on the board, reading `mcycle` (the KEM board program's own timing, not the `ct_main.c` hook) | **done** for the Xbrvdsp build, 6 keys, one tampered byte each; not done for the reference C ([below](#on-the-board-1-dec-2026)) |
+| 6 | The same comparison on the board, reading `mcycle` (the KEM board program's own timing, not the `ct_main.c` hook) | **done** for the Xbrvdsp build, 6 keys, one tampered byte each (1 Dec, and on 14 Dec for the fastest build); the reference C one key, 14 Dec ([below](#on-the-board-1-dec-2026), [14 Dec](#on-the-board-again-14-dec-2026-the-fastest-build)) |
 
 ## What makes Decaps constant-time
 
@@ -172,6 +172,39 @@ attacker-chosen input.
 **What this does not show.** One tampered byte per run, in the first part of the ciphertext (byte 100), not every position;
 6 keys; the Xbrvdsp build only (the reference-C build has not been run on the board); a cold core each run, so a warm start was not
 tried on the board (simulation: step 5); equal cycles are not equal power or EM (next section).
+
+## On the board again (14 Dec 2026): the fastest build
+
+Board measurement, the same method as on 1 Dec (`fpga/kem/board_runs.sh`: a fresh JTAG load before every run, then
+`host.py --direction board-keygen --seed N` with and without `--tamper`), on the build of REQ-PERF-3: the Xbrvdsp kernels
+with the bit-interleaved Keccak whose permutation is the scheduled assembly, the default 8 KB I-cache, in the board build
+of main 211079c (bitstream sha256 prefix 1abc6002504ba221). Every valid run printed `shared secrets MATCH` and every
+tampered run `implicit rejection: ... PASS`. Logs: [board_evidence/2026-12-14/](board_evidence/2026-12-14/).
+
+| Key (`--seed`) | Decaps, valid | Decaps, tampered | KeyGen | Decaps against seed 1 |
+|---|---:|---:|---:|---:|
+| 1 | 426,789 | 426,789 | 374,646 | |
+| 2 | 426,687 | 426,687 | 374,674 | -102 |
+| 3 | 427,020 | 427,020 | 374,916 | +231 |
+| 4 | 426,930 | 426,930 | 374,852 | +141 |
+| 5 | 426,930 | 426,930 | 374,836 | +141 |
+| 6 | 448,336 | 448,336 | 396,341 | +21,547 |
+
+Spread 0 between valid and tampered for every key, as on 1 Dec. Seed 6 is again the key whose public matrix needs two
+more SHAKE128 blocks: +21,547 cycles in Decaps and +21,695 in KeyGen, about 10,800 a permutation, close to the 10,102
+cycles of one scheduled permutation in RTL simulation (`doc/lattice_crypto.md`), where on 1 Dec, with the 64-bit Keccak
+in C, it was about 42,000.
+
+The **reference-C build** (the same routed build with `kem_ref` swapped in), seed 1, ran on the board for the first time:
+valid and tampered Decaps both 748,231 cycles, the valid run `MATCH`, the tampered run `PASS`. One key only.
+
+The **masked Decaps** (REQ-SEC-6) also ran on the board, in a build with the ring-oscillator entropy source (below the
+table in `doc/kem_demo.md`): its results are right for valid and tampered ciphertexts, but its cycle count is **not
+the same from run to run**, even with the same key and ciphertext (seed 1, four runs each way: valid 3,903,801,
+3,905,979, 3,905,955, 3,905,985; tampered 3,906,003, 3,903,843, 3,905,901, 3,905,973). The valid and tampered values
+fall in the same range, so the variation does not follow the ciphertext; its cause was not isolated (`doc/kem_demo.md`
+names the candidate). The simulation's zero spread for the masked build (REQ-SEC-6.7) used a source whose timing is
+fixed; on the board it is not.
 
 ## What this does not show
 

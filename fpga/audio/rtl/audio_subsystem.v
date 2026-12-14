@@ -16,12 +16,14 @@ module audio_subsystem #(
   input  wire [31:0] wdata,
   input  wire        rd,
   output wire [31:0] rdata,
+  output wire [31:0] rdata_c,       // the same word, combinational (audio_board.v: the SoC's bridge samples in the rd cycle)
   // pins
   output wire        m_clk,
   output wire        m_lrsel,
   input  wire        m_data,
   output wire        aud_pwm_low,   // 1: pull AUD_PWM to 0; 0: release (never drive 1)
   output wire        aud_sd,        // active-low shutdown: high enables the amp
+  output wire        mod_low,       // the PWM's low phase with the amp on or off (audio_board.v counts it)
   // for tests
   output wire        dbg_valid,
   output wire signed [15:0] dbg_sample
@@ -38,11 +40,11 @@ module audio_subsystem #(
     .out(sample), .out_valid(dbg_valid));
   assign dbg_sample = sample;
   audio_regs u_regs (
-    .clk(clk), .rst_n(rst_n), .addr(addr), .wr(wr), .wdata(wdata), .rd(rd), .rdata(rdata),
+    .clk(clk), .rst_n(rst_n), .addr(addr), .wr(wr), .wdata(wdata), .rd(rd), .rdata(rdata), .rdata_c(rdata_c),
     .in_sample(sample), .in_valid(dbg_valid), .mic_en(mic_en), .amp_en(amp_en),
     .gain(gain), .out_sample(out_sample));
   audio_pwm u_pwm (
     .clk(clk), .rst_n(rst_n), .enable(amp_en), .sample(out_sample), .gain(gain),
-    .drive_low(aud_pwm_low));
+    .drive_low(aud_pwm_low), .mod_low(mod_low));
   assign aud_sd = amp_en;
 endmodule

@@ -37,7 +37,12 @@ P = mlkem.PARAMS[512]
 SYNC = 0xC3
 T_PING, T_KEYGEN, T_DECAPS, T_ENCAPS, T_TIMING = 0x00, 0x01, 0x02, 0x03, 0x04
 R_HELLO, R_EK, R_HASH, R_CTHASH, R_CYCLES, R_NAK = 0x80, 0x81, 0x82, 0x83, 0x84, 0xFF
-NAK_WHY = {1: "bad CRC", 2: "unknown type", 3: "bad length", 4: "no key yet"}
+NAK_WHY = {1: "bad CRC", 2: "unknown type", 3: "bad length", 4: "no key yet", 5: "entropy source DEAD"}
+
+
+def build_name(bid):
+    """The build id's bits (kem_board.c): 0 Xbrvdsp, 1 masked Decaps, 2 the older 64-bit Keccak."""
+    return ("ext" if bid & 1 else "ref") + ("64" if bid & 4 else "") + ("_masked" if bid & 2 else "")
 EK_BYTES, CT_BYTES = 800, 768
 DEFAULT_PORT = "/dev/serial/by-id/usb-Digilent_Digilent_USB_Device_210292AE3B73-if01-port0"
 
@@ -224,12 +229,12 @@ class Board:
 
     def hello(self):
         r = self.call(T_PING, want=R_HELLO)
-        return {"backend": "ext" if r[0] else "ref", "version": r[1]}
+        return {"backend": build_name(r[0]), "version": r[1]}
 
     def timing(self):
         r = self.call(T_TIMING, want=R_CYCLES)
         v = [int.from_bytes(r[1 + 4 * i:5 + 4 * i], "little") for i in range(3)]
-        return {"backend": "ext" if r[0] else "ref",
+        return {"backend": build_name(r[0]),
                 **{k: (None if x == 0xFFFFFFFF else x) for k, x in zip(("keygen", "encaps", "decaps"), v)}}
 
 
@@ -340,7 +345,7 @@ def main():
     ap.add_argument("--port", default=DEFAULT_PORT, help="serial device (the board)")
     ap.add_argument("--baud", type=int, default=115200)
     ap.add_argument("--sim", action="store_true", help="run against Icarus (the board's top level, real UART RTL)")
-    ap.add_argument("--backend", choices=("ref", "ext", "both"), default="ref", help="--sim: which build to run")
+    ap.add_argument("--backend", choices=("ref", "ext", "ext64", "ref_masked", "ext_masked", "both"), default="ref", help="--sim: which build to run")
     ap.add_argument("--direction", choices=("board-keygen", "host-keygen", "both", "none"), default="both")
     ap.add_argument("--seed", type=int, default=None, help="deterministic seeds (default: os.urandom)")
     ap.add_argument("--tamper", action="store_true", help="flip a ciphertext byte: the secrets must then differ")

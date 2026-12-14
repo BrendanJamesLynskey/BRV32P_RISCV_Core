@@ -1,0 +1,32 @@
+tap spacing near: 0.975 +- 0.081 taps per 17.86 ps step (26 points) -> 18.3 ps per tap
+tap spacing other_region: 1.006 +- 0.085 taps per 17.86 ps step (25 points) -> 17.8 ps per tap
+tap spacing far: 0.948 +- 0.084 taps per 17.86 ps step (26 points) -> 18.8 ps per tap
+idle near: mean 60.0001 taps, in-window std 0.0090, std of window means 0.00007, range 60..61 (500 windows)
+idle other_region: mean 65.4987 taps, in-window std 0.4992, std of window means 0.02235, range 64..66 (500 windows)
+idle far: mean 63.9551 taps, in-window std 0.2019, std of window means 0.01920, range 63..65 (500 windows)
+idle XADC VCCINT 1.00534 V, std 0.78 mV; die 30.77 C
+groups  near  other  far  VCCINT_V  die_C  RO
+0 60.0001 65.5059 63.9756 1.00534 30.77 16644.2
+2 60.0002 65.4874 63.9798 1.00546 30.86 16640.1
+4 60.0001 65.5062 63.9920 1.00533 30.86 16634.2
+6 60.0001 65.4937 63.9906 1.00518 30.99 16629.2
+8 60.0002 65.4937 63.9982 1.00504 31.09 16622.3
+10 60.0000 65.5000 63.9992 1.00506 31.17 16614.2
+12 59.9996 65.4867 63.9981 1.00486 31.23 16605.6
+14 59.9801 65.5052 63.9988 1.00488 31.31 16600.0
+16 59.9784 65.4870 64.0016 1.00480 31.37 16595.4
+18 59.8703 65.4992 63.9956 1.00467 31.43 16588.8
+20 59.8303 65.4931 64.0023 1.00454 31.47 16584.6
+22 59.4578 65.5036 64.0052 1.00452 31.61 16573.9
+24 59.0659 65.5065 64.0126 1.00439 31.68 16568.0
+26 58.7180 65.4807 64.0234 1.00428 31.74 16559.7
+28 58.7708 65.5031 64.0579 1.00421 31.82 16553.0
+30 58.7276 65.4984 64.1491 1.00415 31.87 16544.0
+32 58.8203 65.5124 64.3473 1.00388 31.88 16535.0
+slope near: -46.30 +- 0.56 mtaps per group
+slope other_region: +0.07 +- 0.16 mtaps per group
+slope far: +4.66 +- 0.14 mtaps per group
+slope vccint_v: -44.79 +- 1.57 uV per group
+slope ro: -3.37 +- 0.01 counts per group
+slope temp_c: +36.86 +- 0.65 mC per group
+drift at 32 groups: die 30.84..32.98 C, near 58.000..60.000 taps (100 windows)

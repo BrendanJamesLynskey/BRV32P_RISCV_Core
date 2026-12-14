@@ -14,6 +14,9 @@
  * Marks (bench.h): 0/1 the plain kernel's first run (cold caches), 2/3 its
  * second, 4/5 and 6/7 the same for Xbrvdsp. main returns 0 if every output
  * matches, else a code for the first failure.
+ *
+ * With -DAUDIO_FIR_LIB only the kernels and their tables are compiled: the board's audio program
+ * (board/sw/audio.c) includes this file to run the same two kernels on the microphone's samples.
  */
 #include <stdint.h>
 #include "bench.h"
@@ -50,7 +53,9 @@ enum { PLAIN, DSP };
 
 static int16_t ring[2 * AUDIO_TAPS + 4] __attribute__((aligned(4)));
 static int16_t hs[AUDIO_TAPS + 4] __attribute__((aligned(4)));    /* (0, h[0..], 0 0 0): see below */
+#ifndef AUDIO_FIR_LIB
 static int16_t out[AUDIO_N];
+#endif
 
 /* y = sat16((sum h[k] w[k] + 2^14) >> 15); w = the TAPS newest samples, oldest first */
 static inline int16_t fir_plain(const int16_t *w, int p)
@@ -78,6 +83,7 @@ static inline int16_t fir_dsp(const int16_t *w, int p)
   return (int16_t)acc_rdh15();
 }
 
+#ifndef AUDIO_FIR_LIB
 /* the one sample loop; the kernel is a compile-time constant in each copy */
 static inline __attribute__((always_inline)) void sample_loop(const int kernel)
 {
@@ -126,3 +132,4 @@ int main(void)
   }
   return 0;
 }
+#endif /* AUDIO_FIR_LIB */
