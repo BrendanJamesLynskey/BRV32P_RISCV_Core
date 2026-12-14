@@ -229,6 +229,7 @@ jobs:
       - name: Masked Decaps on the core over the vectors
         run: |
           set -o pipefail
+          mkdir -p tests/bench/build   # the script writes its generated headers here (not in git)
           tests/leakage/run_vectors_core.sh | tee vectors_core.txt
           grep -q '^RESULT PASS' vectors_core.txt
 
