@@ -7,7 +7,8 @@
 #   (gh workflow run formal-full.yml --ref main -f only=liveness); the other shards skip their steps.
 #   Per shard, a proof method other than riscv-formal's bounded check (brief 12): "method_overrides", e.g. pc_fwd=lemmas
 #   (riscv-formal's own pc_fwd harness proved unbounded by k-induction with the proved helper invariants of
-#   tests/formal/brv32p/pcfwd_props.vh; doc/verification/01-formal.md section 5b), pc_fwd=prove or pc_fwd=pdr (the unchanged
+#   tests/formal/brv32p/pcfwd_props.vh; doc/verification/01-formal.md section 5b; since brief 18 also pc_bwd, causal,
+#   unique and reg =lemmas, sections 5c and 5d), pc_fwd=prove or pc_fwd=pdr (the unchanged
 #   harness with smtbmc k-induction or abc pdr); "timeout_overrides" sets a shard's time limit (e.g. pc_fwd=10800).
 #   The summary's depth column then reads "unbounded (...)" for that check.
 # Never on push or pull request.
@@ -46,7 +47,7 @@ on:
         required: false
         default: ''
       method_overrides:
-        description: 'Per-shard proof method, comma-separated shard=method (bmc, prove, pdr; e.g. pc_fwd=pdr); the others use bmc'
+        description: 'Per-shard proof method, comma-separated shard=method (bmc, prove, pdr, lemmas; e.g. pc_fwd=lemmas); the others use bmc'
         required: false
         default: ''
       timeout_overrides:
