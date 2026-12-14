@@ -22,9 +22,11 @@ WORK=${WORK:-$REPO/build/formal/lemma_mutants}
 rm -rf "$WORK"; mkdir -p "$WORK"
 rc=0
 res() {   # $1 = run_subset OUT dir, $2 = check: result word and the first failed assertion
-  local l="$1/riscv-formal-run/cores/brv32p/checks/$2_ch0/logfile.txt"
+  local l="$1/riscv-formal-run/cores/brv32p/checks/$2_ch0/logfile.txt"   # CFG=deep runs; the bounded CI-configuration runs are in fast/
+  [ -e "$l" ] || l="$1/riscv-formal-run/cores/brv32p/fast/$2_ch0/logfile.txt"
   local r=$(tail -1 "$l" 2>/dev/null | sed -n 's/.*DONE (\([A-Z]*\).*/\1/p'); r=${r:-TIMEOUT}
-  local why=$(grep -h 'Assert failed in' "$l" 2>/dev/null | head -1 | sed 's/.*engine_0\.\([a-z]*\): .*Assert failed in rvfi_testbench: \(.*\)/\2 (\1)/' | sed 's/ (_witness_[^)]*)//')
+  local why=$(grep -h 'Assert failed in' "$l" 2>/dev/null | head -1 | sed -e 's/.*engine_0\.\([a-z]*\): .*Assert failed in rvfi_testbench: \(.*\)/\2 (\1)/' \
+    -e 's/.*engine_0: .*Assert failed in rvfi_testbench: //' | sed 's/ (_witness_[^)]*)//')
   echo "$r${why:+ at $why}"
 }
 proof() {   # $1 = repo, $2 = out, $3 = check, then env assignments

@@ -615,6 +615,54 @@ A first choice of fourth fault, a taken prediction for an instruction that is no
 instruction memory a BTB hit always finds the instruction that trained it, so that fault may not be reachable here; it
 was replaced, not counted.
 
+**`pc_bwd`, `causal`, `unique` and `reg` unbounded (14 Dec 2026, sections 5c and 5d; RTL formal proofs).**
+riscv-formal's own harnesses with the proved lemmas, `run_subset.sh` `METHOD=lemmas`, smtbmc Yices, induction length
+4; nothing assumed beyond the harnesses' own six assumptions:
+
+| Check | Lemmas | Local (shared i7-3770, sby wall clock) | Peak memory (largest process) | GitHub (run 49249932135, branch `formal18`) |
+|---|---|---|---|---|
+| `pc_bwd` | `pcbwd_check_lemma.vh` | pass, 12 s | 183 MiB | pass, 5 s |
+| `causal` | `causal_check_lemma.vh` | pass, 9 s | 183 MiB | pass, 6 s |
+| `unique` | `unique_check_lemma.vh` | pass, 11 s | 183 MiB | pass, 5 s |
+| `reg` | `reg_check_lemma.vh`, `reg_props.vh`, `reg_rf_props.vh`, `pcfwd_props.vh` | pass, 79 s (117 s in a first run with more load on the machine) | 250 MiB | pass, 29 s |
+
+All four run in `ci-formal.yml` (one step, 42 s on GitHub in the branch's CI run). For comparison, the bounded checks
+at their `checks.cfg` depths took 32 s (`pc_bwd`), 1,323 s (`causal`), 44 s (`unique`) and 10,198 s (`reg`) in run
+48812704778.
+
+The `reg` lemmas took four rounds: each failed induction step was a state the core cannot reach (a division in EX
+marked invalid while the divider was busy; an invalid copy in MEM naming a different register from the division in
+EX; the divider busy with a multiply in EX; the ghost copy flag set by a division that a trap flushed in its first
+cycle). The first three were answered with lemmas (`rg_jm`, `rg_jw`, `rg_bsy`, `rg_capx`, `rg_cap9`, and the
+proved `pc_fwd` invariants included), the fourth by clearing the ghost flag first when EX changes. No assumption was
+added at any round.
+
+Controls and seeded faults (`tests/formal/lemma_mutants.sh`, log `tests/formal/logs/lemma_mutants.txt`, 14 Dec
+2026): all twelve controls fail (for each check, the joined wire left unjoined, joined to a wrong signal, and
+riscv-formal's checker without the lemma file), and all ten faults are caught by both runs:
+
+| Check | Fault | Unbounded proof | riscv-formal bounded check |
+|---|---|---|---|
+| `pc_bwd` | F1: after a trap's record the order number goes back by one | induction step fails (`pb_cyc`: at order 0 the counter wraps), 27 s | FAIL at step 20, 384 s |
+| `pc_bwd` | F2: after an MRET's record the order number starts again at 0 | induction step fails (`pb_link`), 29 s | FAIL at step 20, 477 s |
+| `causal` | F1 | induction step fails (`cs_cyc`), 35 s | FAIL at step 20, 1,040 s |
+| `causal` | F2 | induction step fails (`cs_link`), 21 s | FAIL at step 20, 547 s |
+| `unique` | F1 | induction step fails (`uq_found`), 32 s | FAIL at step 20, 235 s |
+| `unique` | F2 | induction step fails (`uq_trig`), 19 s | FAIL at step 20, 284 s |
+| `unique` | F3: a trap's record does not advance the order number | induction step fails (`uq_found`), 19 s | FAIL at step 20, 197 s |
+| `reg` | R1: forwarding prefers WB over MEM | induction step fails (`rg_fwd`), 156 s | FAIL at step 16, 275 s |
+| `reg` | R2: the register file's write-through for rs1 removed | induction step fails (`rg_ex1`), 187 s | FAIL at step 16, 407 s |
+| `reg` | R3: no load-use bubble when the dependent reads the load's rd as rs2 | induction step fails (`rg_haz`), 97 s | FAIL at step 16, 153 s |
+
+The bounded runs use the CI configuration with the check step moved later (20; 16 for `reg`) so that a pair of
+records falls after the checkers' reset window (records before step 10 are ignored). The faults of `pc_bwd`, `causal`
+and `unique` are in the RVFI order counter because that is all of the core these checks read (section 5c); `reg`'s
+are in the core.
+
+Non-vacuity covers (each check cycle reached with the checker's assumptions met, and for `reg` a record reading
+`register_index` after it was written): `formal-full.yml` with `lemma_mode=cover` on GitHub, at the `checks.cfg`
+depths; results are recorded with the full-depth run below.
+
 **The `liveness` failure at 40, and the horizon now** (trace in `tests/formal/logs/formal_full_traces/liveness_ch0/`).
 The check picked an instruction that retires at step 10 and asserted that the next one retires by step 40. The trace
 is the worst case of section 5a: a mispredicted `c.beqz`, a straddling division at its target flushed by an interrupt
