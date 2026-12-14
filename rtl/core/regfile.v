@@ -47,4 +47,10 @@ module regfile (
     end
   end
 
+  // Formal only (tests/formal/run_subset.sh METHOD=lemmas, brief 18): the register file holds the value the records
+  // last wrote (reg_rf_props.vh). Never defined in a build.
+`ifdef BRV32P_REG_PROPS
+`include "reg_rf_props.vh"
+`endif
+
 endmodule

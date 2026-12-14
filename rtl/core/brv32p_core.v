@@ -1205,6 +1205,12 @@ module brv32p_core #(
 `include "pcfwd_props.vh"
 `endif
 
+  // Formal only (tests/formal/run_subset.sh METHOD=lemmas, brief 18): helper invariants for the unbounded reg proof.
+  // Never defined in a build.
+`ifdef BRV32P_REG_PROPS
+`include "reg_props.vh"
+`endif
+
   // Formal only (tests/formal/sva/mul_core.sby): the 32-bit multiply against the
   // RISC-V definitions, one operation per task. Never defined in a build.
 `ifdef BRV32P_MUL_PROPS
