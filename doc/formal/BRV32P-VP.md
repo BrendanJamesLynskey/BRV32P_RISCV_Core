@@ -1,7 +1,7 @@
 ---
 title: BRV32P Verification Plan
 docnum: BRV32P-VP
-revision: 1.14
+revision: 1.15
 date: 2026-12-14
 status: Released
 abstract: How the BRV32P RV32IMAC core and SoC are verified, and what the evidence shows. It sets out the verification strategy and its layers (Spike lockstep, riscv-formal and SVA proofs, constrained-random programs with functional coverage, cocotb and pyuvm unit benches, a UVM 1.2 environment, mutation testing, a board soak and side-channel checks), the environments, the testpoints and coverage model, the staged sign-off criteria V1 to V4 with their status, the results, the regression, and the gaps that remain with the plan for each.
@@ -26,6 +26,7 @@ abstract: How the BRV32P RV32IMAC core and SoC are verified, and what the eviden
 | 1.12 | 2026-12-11 | Brendan Lynskey | K15: the TVLA results of the masked `J` work (RS 1.17): four new windows (absorb, squeeze, key choice on shares, refresh of `z`) and their broken builds, the earlier windows re-run |
 | 1.13 | 2026-12-11 | Brendan Lynskey | Gap G2 closed for `pc_fwd`: proved unbounded on riscv-formal's own harness (k-induction with proved helper invariants); full-depth run 48812704778 passes all 115 checks; REQ-ISA-4 and REQ-VER-2 met (RS 1.18) |
 | 1.14 | 2026-12-14 | Brendan Lynskey | K15: the TVLA results of brief 16 (RS 1.19): the key-load window (4.0 after the refresh fix, 7.0 before; broken 55.6), the sampling as `cbd_poly` (3.1; broken 10.4), the harness's cache warm-up (no trace dropped; absorb 3.6), the other masked windows re-run (all simulated) |
+| 1.15 | 2026-12-14 | Brendan Lynskey | CI only, no status changed (brief 15): the unmasked `ref, Keccak 64` and `ext, Keccak 64` lockstep jobs run on Verilator on every push (Icarus nightly), a new job runs the masked Decaps on the core over the test vectors, the apt source that gave HTTP 403 is removed, and the I-cache task at 256 sets in `cache_flat_built.sby` uses bitwuzla |
 
 This plan is built from the repository by `tools/docs/build_docs.py`. The requirement tables, the test-plan tables
 and the sign-off table are copied in at build time from `doc/specification.md` and `doc/verification/testplan.md`,
@@ -440,7 +441,7 @@ every 5,000 instructions, a legal but non-deterministic behaviour, now patched f
 | `ci.yml` | every push and pull request | ISA and directed tests in lockstep with Spike; all 49,152 compressed encodings; Zkr bench; the five branch-predictor kinds; DSP benchmarks; CPI breakdown and counters cross-check; secure boot; cache-model smoke; SoC testbenches (Verilog and cocotb); in-FPGA harness (unit, top level, one test on the simulation target); Verilator lint; site up to date; random streams, 40 seeds plain and 40 with the A extension, and covtrace with its Python cross-check; FreeRTOS on the RTL and on the QEMU model |
 | `ci-formal.yml` | push and pull request touching `rtl/` or `tests/formal/`; nightly 04:17 UTC | SVA proofs (AXI fabric, secure-boot fuse and gate, Zkr, D-cache); riscv-formal fast subset |
 | `units.yml` | push and pull request touching `rtl/`, `tests/units/`, `tests/pyuvm/` | the eleven unit benches; the D-cache environment at 4 and 64 sets; exercise stubs must fail |
-| `ci-mlkem.yml` | push and pull request touching the RTL or the benchmark sources; nightly | ML-KEM-512 in lockstep with Spike (both back ends, three Keccak variants); masked Decaps; constant-time Decaps cycles including the leaky variant that must differ. The masked jobs run on Verilator (5 and 3 minutes a job; 2 h 27 min and 1 h 19 min on Icarus) on pushes and pull requests, and on Icarus at night and for one masked constant-time case on every push; the other jobs run on Icarus |
+| `ci-mlkem.yml` | push and pull request touching the RTL, the benchmark sources or `tests/leakage`; nightly | ML-KEM-512 in lockstep with Spike (both back ends, three Keccak variants; the Keccak-64 jobs run on Verilator on pushes and pull requests, Icarus at night); masked Decaps; masked Decaps on the core over the test vectors (`tests/leakage/run_vectors_core.sh`, Verilator); constant-time Decaps cycles including the leaky variant that must differ. The masked jobs run on Verilator (5 and 3 minutes a job; 2 h 27 min and 1 h 19 min on Icarus) on pushes and pull requests, and on Icarus at night and for one masked constant-time case on every push; the other jobs run on Icarus |
 | `nightly-random.yml` | nightly 03:17 UTC | 300 random programs (120 blocks each) and 100 with the A extension; harness STFT check, 1000 reads under the stream, soak smoke |
 | `nightly-verif.yml` | nightly 03:47 UTC | unit benches, D-cache at two sizes, the mutation check; numbers kept on the `nightly-results` branch for the site |
 

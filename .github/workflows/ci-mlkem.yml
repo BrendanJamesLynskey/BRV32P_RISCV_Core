@@ -4,11 +4,12 @@
 #   run scripts), the Spike model of the DSP extension, doc/constant_time.md, doc/masked_mlkem.md or this file, and
 # - every night at 03:47 UTC on main (catches anything the path filter does not see), and on request
 #   (Actions -> "CI, ML-KEM" -> Run workflow).
-# The jobs and their checks are unchanged, only when they run.
+# The jobs and their checks are unchanged, only when they run (and one job added: the masked Decaps over the test vectors).
 # Simulator: the masked jobs (kem-masked and the masked const-time cases, hours in Icarus) run on Verilator on every
 # push and pull request (minutes; the same programs, the same Spike lockstep, the same pass rules), and on Icarus every
 # night and when started by hand with sim = iverilog; one masked const-time case runs on Icarus on every push as well.
-# The unmasked jobs stay on Icarus. Equivalence: the cycle counts between the benchmark marks and the lockstep
+# The unmasked lockstep jobs with Keccak 64 (ref, ext) also run on Verilator on every push (Icarus every night); the other
+# unmasked jobs stay on Icarus. Equivalence: the cycle counts between the benchmark marks and the lockstep
 # instruction counts are the same in both (the total cycle in the RESULT line is one higher in Verilator: its clock
 # starts one cycle later).
 name: CI, ML-KEM
@@ -18,6 +19,7 @@ on:
     paths:
       - "rtl/**"
       - "tests/bench/**"
+      - "tests/leakage/**"
       - "tools/spike_xbrvdsp/**"
       - "doc/constant_time.md"
       - "doc/masked_mlkem.md"
@@ -26,6 +28,7 @@ on:
     paths:
       - "rtl/**"
       - "tests/bench/**"
+      - "tests/leakage/**"
       - "tools/spike_xbrvdsp/**"
       - "doc/constant_time.md"
       - "doc/masked_mlkem.md"
@@ -57,6 +60,10 @@ jobs:
   kem:
     name: ML-KEM-512 on the core, in lockstep with Spike (${{ matrix.backend }}, Keccak ${{ matrix.keccak }})
     runs-on: ubuntu-24.04
+    env:
+      # Keccak 64 (ref and ext) runs on Verilator on every push and pull request, on Icarus every night and with
+      # sim = iverilog; the other Keccak variants stay on Icarus.
+      SIM: ${{ (matrix.keccak != '64' && 'iverilog') || (github.event_name == 'workflow_dispatch' && inputs.sim != 'auto' && inputs.sim) || (github.event_name == 'schedule' && 'iverilog' || 'verilator') }}
     strategy:
       fail-fast: false
       matrix:
@@ -71,8 +78,10 @@ jobs:
 
       - name: Install toolchain and simulator
         run: |
+          # The runner image lists packages.microsoft.com, which answered HTTP 403 on 11 Dec 2026; no job needs it.
+          sudo grep -l packages.microsoft.com /etc/apt/sources.list.d/* 2>/dev/null | xargs -r sudo rm -f
           sudo apt-get update
-          sudo apt-get install -y gcc-riscv64-unknown-elf iverilog device-tree-compiler
+          sudo apt-get install -y gcc-riscv64-unknown-elf iverilog verilator device-tree-compiler
 
       - name: Restore Spike
         id: spike-cache
@@ -139,6 +148,8 @@ jobs:
 
       - name: Install toolchain and simulator
         run: |
+          # The runner image lists packages.microsoft.com, which answered HTTP 403 on 11 Dec 2026; no job needs it.
+          sudo grep -l packages.microsoft.com /etc/apt/sources.list.d/* 2>/dev/null | xargs -r sudo rm -f
           sudo apt-get update
           sudo apt-get install -y gcc-riscv64-unknown-elf iverilog verilator device-tree-compiler
 
@@ -192,6 +203,43 @@ jobs:
             tests/bench/build/kem_*.txt
             tests/bench/build/kem_*.marks
 
+  # Masked Decaps on the core over the test vectors (tests/leakage/run_vectors_core.sh, doc/masked_mlkem.md): the model's
+  # valid, tampered and random ciphertexts for several keys, each run twice (two entropy streams; the key loaded as a
+  # plain key and as two share records); the key must equal the unmasked reference's. About 94 million cycles, so
+  # Verilator only (the script runs the Verilator model); RESULT PASS is the pass rule.
+  vectors-core:
+    name: Masked Decaps on the core over the test vectors (Verilator)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchain and simulator
+        run: |
+          # The runner image lists packages.microsoft.com, which answered HTTP 403 on 11 Dec 2026; no job needs it.
+          sudo grep -l packages.microsoft.com /etc/apt/sources.list.d/* 2>/dev/null | xargs -r sudo rm -f
+          sudo apt-get update
+          sudo apt-get install -y gcc-riscv64-unknown-elf verilator
+
+      - name: Build the Verilator model of the core
+        run: |
+          SIM=verilator
+          . tests/bench/sim.sh
+          sim_build tests/leakage/build/sim 32768
+
+      - name: Masked Decaps on the core over the vectors
+        run: |
+          set -o pipefail
+          mkdir -p tests/bench/build   # the script writes its generated headers here (not in git)
+          tests/leakage/run_vectors_core.sh | tee vectors_core.txt
+          grep -q '^RESULT PASS' vectors_core.txt
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vectors-core
+          path: vectors_core.txt
+
   # Constant-time Decaps (tests/bench/run_ct.sh, doc/constant_time.md): one
   # Decaps per simulation from a cold core, valid and tampered ciphertexts;
   # the constant-time builds must take equal cycles, the deliberately leaky
@@ -217,6 +265,8 @@ jobs:
 
       - name: Install toolchain and simulator
         run: |
+          # The runner image lists packages.microsoft.com, which answered HTTP 403 on 11 Dec 2026; no job needs it.
+          sudo grep -l packages.microsoft.com /etc/apt/sources.list.d/* 2>/dev/null | xargs -r sudo rm -f
           sudo apt-get update
           sudo apt-get install -y gcc-riscv64-unknown-elf iverilog verilator
 
