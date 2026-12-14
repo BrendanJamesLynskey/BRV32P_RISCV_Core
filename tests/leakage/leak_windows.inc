@@ -330,8 +330,9 @@ int leak_decode_check(unsigned reps)
    Target 8: the re-encryption compare's interval check (interval_bit_acc, or with -DKEM_BROKEN_MASK the C check on
    the recombined coefficient) on two coefficients against a fixed interval (that of Compress_10(1234)); classes as
    the decode's: x = 1234 for both, or uniform in [0, q).
-   Target 9: the masked centred binomial sampling of one coefficient, eta = 3 (cbd_acc, or with -DKEM_BROKEN_MASK the C
-   version that recombines each bit); class 0: a fixed byte pattern of the PRF output, class 1: random bytes. */
+   Target 9: the masked centred binomial sampling, eta = 3: since brief 16 two coefficients through cbd_poly, the
+   generated routine of masked_cbd (before: one coefficient through cbd_acc), or with -DKEM_BROKEN_MASK the C version
+   that recombines each bit; class 0: a fixed byte pattern of the PRF output, class 1: random bytes. */
 static kmask_t leak_km;
 static uint32_t leak_rnd[50];
 static uint8_t leak_pb0[16] __attribute__((aligned(16))), leak_pb1[16] __attribute__((aligned(16)));
@@ -401,20 +402,20 @@ __attribute__((noinline))
 void leak_cbd_window(void)
 {
 #if DECODE_ASM
-  static uint32_t par[9];
-  par[0] = (uint32_t)leak_pb0; par[1] = (uint32_t)leak_pb1; par[2] = 0; par[3] = 3; par[4] = 3; par[5] = 1;
-  par[6] = (uint32_t)&leak_f0[0]; par[7] = (uint32_t)&leak_f1[0]; par[8] = (uint32_t)&leak_rng;
-  cbd_acc(par);
+  cbd_poly(leak_pb0, leak_pb1, leak_f0, leak_f1, &leak_rng, 2, 3);   /* brief 16: the generated routine, two coefficients */
 #else
-  uint32_t a0 = 0, a1 = 0;
-  for (unsigned j = 0; j < 6; j++) {
-    uint32_t x0 = (leak_pb0[0] >> j) & 1, x1 = (leak_pb1[0] >> j) & 1, A0, A1;
-    bit_to_arith(x0, x1, &leak_rng, &A0, &A1);
-    if (j < 3) { a0 += A0; a1 += A1; } else { a0 += Q - A0; a1 += Q - A1; }
+  for (unsigned i = 0; i < 2; i++) {
+    uint32_t a0 = 0, a1 = 0;
+    for (unsigned j = 0; j < 6; j++) {
+      unsigned bit = 6 * i + j;
+      uint32_t x0 = (leak_pb0[bit >> 3] >> (bit & 7)) & 1, x1 = (leak_pb1[bit >> 3] >> (bit & 7)) & 1, A0, A1;
+      bit_to_arith(x0, x1, &leak_rng, &A0, &A1);
+      if (j < 3) { a0 += A0; a1 += A1; } else { a0 += Q - A0; a1 += Q - A1; }
+    }
+    leak_f0[i] = (coef_t)(a0 % Q);
+    SEP();
+    leak_f1[i] = (coef_t)(a1 % Q);
   }
-  leak_f0[0] = (coef_t)(a0 % Q);
-  SEP();
-  leak_f1[0] = (coef_t)(a1 % Q);
 #endif
 }
 
@@ -498,5 +499,38 @@ __attribute__((noinline))
 void leak_zrefresh_window(void)
 {
   refresh_z(&leak_dkm, &leak_rng);
+}
+
+/* ---- brief 16: the masked key load (kem_dk_load_shares) ----------------------------------------------------------
+
+   Target 14: dk_load_shares_part on the first LEAK_DKW words of s's share records (2 LEAK_DKW coefficients) and on z's:
+   the four km_select copies (one share per call), refresh_n of those coefficients and refresh_z, the routines and the
+   order of kem_dk_load_shares (which runs it with K N / 2 words). Class 0: a fixed key part (s's coefficients and z);
+   class 1: random. The share records are a fresh sharing per trace (s0 uniform in [0, q), s1 = s - s0 mod q;
+   z0 random, z1 = z ^ z0), and the refresh's random words come from the trace's seed. Broken (-DKEM_BROKEN_SPONGE):
+   the two records are recombined in registers before the refreshes split them again. */
+#define LEAK_DKW 8
+static dks_t leak_sh0, leak_sh1;
+
+void leak_prep_dkload(uint32_t cls, uint32_t seed)
+{
+  uint32_t s = seed ^ 0xA54FF53Au, m = 0u - (cls & 1);
+  leak_rng_set(seed);
+  for (unsigned i = 0; i < 2 * LEAK_DKW; i++) {
+    uint32_t x = ((leak_sm(&s) % Q) & m) | (((1031u * (i + 5)) % Q) & ~m), r = leak_sm(&s) % Q;
+    ((coef_t *)leak_sh0.s)[i] = (coef_t)r;
+    ((coef_t *)leak_sh1.s)[i] = (coef_t)((x + Q - r) % Q);
+    ((coef_t *)leak_dkm.s0)[i] = 0;
+    ((coef_t *)leak_dkm.s1)[i] = 0;
+  }
+  leak_split8(leak_sh0.z, leak_sh1.z, cls, &s, 0x165667B1u);
+  for (unsigned i = 0; i < 8; i++)
+    leak_dkm.z0[i] = leak_dkm.z1[i] = 0;
+}
+
+__attribute__((noinline))
+void leak_dkload_window(void)
+{
+  dk_load_shares_part(&leak_dkm, &leak_sh0, &leak_sh1, LEAK_DKW, &leak_rng);
 }
 #endif

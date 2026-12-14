@@ -34,6 +34,11 @@ equal, and a pass in this model is not a claim about silicon.
 * **`J`, the key choice and the sponges' bytes** (11 Dec 2026): the first-block absorb, the squeeze, the choice between the two
   keys on shares and the refresh of `z` pass first order in the model (largest |t| 2.6 to 4.4), and their broken builds fail
   (27.9 to 80.9). The test found one more read-port leak on the way (the key choice, 43.6 without noise), fixed in the routines.
+* **The key load, the sampling in assembly and the harness** (13 Dec 2026): the key load from share records has a window of its
+  own and **failed it at first** (|t| 7.0, confirmed in both halves): the compiled refresh of `s` handled both shares in
+  consecutive instructions. With the refresh one share per call (`km_refq`) it passes (4.0), as does the masked sampling as one
+  generated routine per polynomial (`cbd_poly`, 3.2); their broken builds fail (55.6, 10.4). A cache warm-up in the harness
+  keeps every trace of every window (the absorb had lost about 45%): the absorb is 3.6 at N 1,992 with none dropped.
 * What this is not: a measurement. Hamming-distance model of RTL registers with equal weights, white Gaussian noise of a placeholder
   size, no glitches, no clock tree, no supply network. It supports one point, the one the brief suspected: **a masked program on a
   pipeline can leak through a path the source does not show**, the leak is findable and fixable in software, and the fix is
@@ -322,7 +327,7 @@ model, sigma 5, threshold 4.5 confirmed in both halves; simulated; glitches not 
 The absorb's 4.4 is the nearest to the threshold, so it was run with a second seed (52, N 4,000, 2,194 kept): 3.2 in all three models, no point over 4.5. Without noise (sigma 0) the separated windows stay under 4.5 in the HD model (absorb 4.3, squeeze 2.7, key choice 2.7, z
 refresh 2.3), and the broken builds fail by more (71.5, 90.3, 46.0, 29.7).
 
-**The absorb window's length varies.** At N 2,000 about 45% of the absorb traces had a window 13 cycles shorter or longer than
+**The absorb window's length varied** (fixed on 13 Dec 2026, next section). At N 2,000 about 45% of the absorb traces had a window 13 cycles shorter or longer than
 the most common length, and the test drops misaligned traces; the length does not depend on the class (fixed 1,100 and
 random 1,094 kept of 4,000) but on which D-cache line the harness's own read of its input table evicts (a different row
 each trace). The absorb was therefore run with N 4,000, and 2,194 traces are kept. The squeeze drops 152 of 2,000 the same
@@ -350,6 +355,68 @@ the third read-port mechanism of this assessment, after the pointer sum of a bra
 | Masked sampling, broken | 2992 | 123 | 10.6 | 10.9 | 8.8 |
 | Decode | 2992 | 2870 | 3.5 | 3.4 | 3.5 |
 
+## The key load, the sampling in assembly and the harness's cache warm-up (13 Dec 2026)
+
+Three changes, each with its window and broken build; same model, sigma 5, threshold 4.5 confirmed in both halves; simulated;
+glitches not modelled.
+
+**The harness's trace loss, found and fixed.** The absorb window lost about 45% of its traces to the equal-length rule. The
+window lengths came in runs set by the trace index, not the class: every second trace the harness's read of its input-table row
+brings in a new line of the table, and when that line's set is one where the window uses both ways of the 2 KB two-way D-cache,
+the row's line evicts one of the window's lines and the window takes a 13-cycle refill. The masked code was not the cause. The
+fix is in the harness (`tests/leakage/leak_main.c`): after the row is read, the window runs once on constant inputs (class 0, a
+fixed seed), outside the marks, so every line the window uses is back in the cache, in the same order, before the real inputs
+are prepared. The warm-up's inputs are the same in every trace and independent of the class, so what it leaves in memory (the old
+words the window's stores show) is the same in every trace too. Every window below keeps all its traces (none dropped);
+`run_leak.sh WARM=0` gives the harness as it was.
+
+**The key load** (`kem_dk_load_shares`, target 14): the four `km_select` copies of the share records (one share per call), the
+refresh of `s`'s shares and the refresh of `z`'s, on the first 16 coefficients of `s` (the routines and the order of the whole load,
+`dk_load_shares_part`). Class 0 a fixed key part, class 1 random; the share records a fresh sharing per trace. Broken
+(`-DKEM_BROKEN_SPONGE`): the two records recombined in registers before the refreshes split them again. **It failed at first**:
+|t| 7.0 in the HD model at N 392, two points confirmed in both halves (10.6 on the bus column without noise). The pipeline trace
+put both points in the compiled C refresh of `s`, `s0 += r; s1 -= r` in one loop: the compiler interleaved the two shares' sums
+(`add a7, a7, a5; sub a7, a7, t4; sub s5, s5, a5; srai a6, a7, 31; srai a5, s5, 31`), so share A's and share B's values were in
+consecutive instructions' stage registers. The same refresh runs at the start of every Decaps, which no earlier window covered.
+The refresh is now `km_refq`, generated assembly, one share per call: share A with a copy of the generator, then share B with
+the generator itself, so both get the same random values (the same words in the same order as before). After it:
+
+| Result | N (fixed / random) | cycles | HD max abs t | HW max abs t | HD+HW max abs t | HD, no noise |
+|---|---|---|---|---|---|---|
+| Key load from share records, shares separated | 1992 (971 / 1021) | 3849 | 4.0 (pass) | 4.0 (pass) | 4.0 (pass) | 3.6 |
+| Key load, broken mask (the records recombined) | 1992 (971 / 1021) | 2928 | 55.6 (FAIL) | 31.2 (FAIL) | 53.1 (FAIL) | 68.8 |
+| Masked sponge absorb, warm-up harness, seed 51 | 1992 (1004 / 988) | 2122 | 3.6 (pass) | 3.6 (pass) | 3.6 (pass) | 2.5 |
+| Masked sponge absorb, warm-up harness, seed 52 | 1992 (1033 / 959) | 2122 | 3.4 (pass) | 3.5 (pass) | 3.5 (pass) | 3.0 |
+| Absorb, broken mask (input recombined) | 1992 (1004 / 988) | 1917 | 61.7 (FAIL) | 53.6 (FAIL) | 61.3 (FAIL) | 68.9 |
+| Masked sampling, two coefficients of `cbd_poly`, shares separated | 2992 (1453 / 1539) | 1156 | 3.1 (pass) | 3.2 (pass) | 3.0 (pass) | 2.8 |
+| Masked sampling, broken mask (each bit recombined) | 2992 (1453 / 1539) | 304 | 10.4 (FAIL) | 9.3 (FAIL) | 9.4 (FAIL) | 22.6 |
+
+**The sampling in assembly.** `masked_cbd` is one call of `cbd_poly` per polynomial (generated by
+`tests/bench/gen_keccak_masked_asm.py`), in place of one call of `cbd_acc` per coefficient: the same bits, random words and
+results, the share rules of `cbd_acc` (each share's values in registers of their own, a zero load between the two shares' loads),
+the two sums kept in [0, q) by a conditional add of q after every bit in place of five divides, and a coefficient loop that leaves
+before its last pointer steps. The window now covers two coefficients (the step from one to the next) where it covered one.
+
+**Re-run of the other windows (13 Dec 2026).** The new routines move code and data in the caches, so the windows of 10 and
+11 Dec 2026 were run again on this program, with the warm-up harness and the same seeds and N (simulated, sigma 5;
+`doc/leakage/<name>.json` holds the new figures, the tables above keep the earlier ones). Every separated window passes and every
+broken build fails; no window drops a trace except the broken interval check, whose C code takes a different number of cycles
+for different inputs (900 of 2,992 dropped, as before).
+
+| Window | N | cycles | HD | HW | HD+HW | HD, no noise |
+|---|---|---|---|---|---|---|
+| Masked Keccak round | 1992 | 2730 | 3.9 | 3.9 | 3.9 | 4.2 |
+| Masked Keccak round, broken | 1992 | 8843 | 60.9 | 58.1 | 61.7 | 78.4 |
+| Interval check | 2992 | 3077 | 3.6 | 3.6 | 3.6 | 6.0 (one point, not confirmed in both halves) |
+| Interval check, broken | 2092 | 169 | 54.5 | 53.3 | 66.1 | 61.8 |
+| Squeeze | 1992 | 602 | 3.1 | 3.3 | 3.1 | 2.8 |
+| Squeeze, broken | 1992 | 441 | 80.6 | 33.6 | 58.3 | 90.4 |
+| Key choice on shares | 1992 | 624 | 3.4 | 3.3 | 3.3 | 2.7 |
+| Key choice, broken | 1992 | 147 | 42.7 | 29.6 | 31.1 | 46.0 |
+| Refresh of `z` | 1992 | 982 | 3.2 | 3.3 | 3.3 | 2.4 |
+| Refresh of `z`, broken | 1992 | 486 | 37.8 | 22.8 | 35.2 | 40.5 |
+
+The decode, compare and null windows of the first assessment were not re-run this time.
 ## Second order
 
 First-order masking does not stop a second-order attack, and the model shows it. On the separated compare of shares (first order
@@ -406,7 +473,7 @@ and cost 4.0 million cycles per Decaps at five writes, against 3.2 million once 
 
 ```
 . ~/.local/opt/verilator-5048/env.sh                  # Verilator 5.048 (a heavy job: take a slot first)
-SEP=1 tests/leakage/run_leak.sh <unmasked|masked|broken|brokenk|brokens> <target 1..13> <n> <seed>     # SEP unset: the default MASK_SEP
+SEP=1 tests/leakage/run_leak.sh <unmasked|masked|broken|brokenk|brokens> <target 1..14> <n> <seed>     # SEP unset: the default MASK_SEP
 MODE=matched|null tests/leakage/run_leak.sh ...       # bit-matched decode classes; null run
 python3 tests/leakage/tvla.py selfcheck
 KSEP=1 python3 tests/leakage/make_report.py 26      # all tests, doc/leakage/, site/data/leakage.json

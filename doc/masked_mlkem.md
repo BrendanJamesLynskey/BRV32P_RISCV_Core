@@ -61,7 +61,7 @@ Two things make it fail in practice, both measured later and not assumed away:
 | The sponges' byte packing and the random-word feed | yes, one share per call (11 Dec 2026) | the absorb and squeeze conversions to and from the interleaved state, and the feed of 50 random words a round, are assembly with the share rules (`km_absorb`, `km_squeeze`, `km_rnd_fill`), each a leakage window |
 | The output key | recombined | the chosen key is recombined as the output, after the choice (the key leaves the device in any case) |
 | Providing the key from a plain `dk` (`kem_dk_share`) | **no** | once per key, `dk` is split. This load of `s` and `z` goes through registers unmasked: a value stored in the clear shows on the data bus when it is loaded, and no software can split it without loading it |
-| Loading a key stored as shares (`kem_dk_load_shares`, 11 Dec 2026) | yes | two share records (made by `kem_dk_split` where the key is generated or at a provisioning station) are loaded one share at a time and both sharings refreshed with fresh randomness; the plain key is never formed on the device |
+| Loading a key stored as shares (`kem_dk_load_shares`, 11 Dec 2026) | yes | a leakage window of its own since 13 Dec 2026; two share records (made by `kem_dk_split` where the key is generated or at a provisioning station) are loaded one share at a time and both sharings refreshed with fresh randomness (the refresh of `s` one share per call since 13 Dec 2026); the plain key is never formed on the device |
 
 The honest reading: the **long-term key `s`, the recovered message `m'`, the coins `r'`, the re-encryption and its
 compare** are masked in the algorithm, which closes the plaintext-checking-oracle route that the unmasked `m'` left open
@@ -141,9 +141,12 @@ with `m'` shared and `h` public) and `km_prf` (SHAKE256 of the shared `r'` and a
 1. `y`, `e1` and `e2` from `km_prf` on the shared coins, through `masked_cbd`: each bit of the two PRF shares goes to
    arithmetic shares (`bit_to_arith`: `A0 = r`, `A1 = c0 ^ (m & (c0 ^ c1))` with `c0 = x0 - r`, `c1 = 1 - x0 - r`,
    `m = -x1`; `c0 ^ c1` is the same for both values of `x0`, so `m & (c0 ^ c1)` does not depend on the bit), the first
-   eta bits added and the next eta subtracted. On the core each coefficient is `cbd_acc`, assembly with the share rules
-   (share A's bit and what is made from it in four registers, share B's in two others, a zero load between the two loads,
-   the two sums reduced and stored with a dummy divide, multiply and store between them).
+   eta bits added and the next eta subtracted. On the core a whole polynomial is `cbd_poly` (since 13 Dec 2026; generated
+   by `tests/bench/gen_keccak_masked_asm.py` with the other routines), assembly with the share rules (share A's bit and what
+   is made from it in four registers, share B's in two others, a zero load between the two loads, the two sums each kept
+   in [0, q) by a conditional add of q after every bit, with its own temporary, and stored a constant write apart; the
+   coefficient loop leaves before its last pointer steps). Before it, each coefficient was a call of `cbd_acc` (the same
+   bits, random words and results), which reduced the sums with five divides.
 2. Each share through the NTT, the products with the public `A` and `t`, the inverse NTT and the additions, as the
    unmasked `pke_encrypt` does. The message bits go to arithmetic shares the same way (`cbd_acc` with one added bit and a
    factor of 1665, `Decompress_1`).
@@ -203,7 +206,10 @@ specification, the host's version and the `MASK_SEP=0` build.
   made where the key is generated or at a provisioning station by `kem_dk_split`. Each share record is copied in by the
   word routine `km_select` (an all-ones mask makes it a copy), one share per call with the constant writes between, and
   both sharings are then refreshed with fresh randomness, so the stored shares are not the ones the first Decaps uses.
-  The plain key is never formed on the device. The host test runs the 34 vectors through it (below); it adds no cycles to
+  The plain key is never formed on the device. The refresh of `s` (also run at the start of every Decaps) is `km_refq`,
+  one share per call (share A with a copy of the generator, then share B with the generator itself, so both get the same
+  random values), since 13 Dec 2026: the key load's own leakage window (`doc/leakage_assessment.md`) found that the compiled
+  C refresh, which did both shares in one loop, had share A's and share B's sums in consecutive instructions. The host test runs the 34 vectors through it (below); it adds no cycles to
   Decaps.
 
 ### Fresh randomness: where it comes from, how much is used
@@ -334,10 +340,10 @@ Identical results to the unmasked reference, not just plausible ones:
 | Simulation (Icarus), reference C, the core's own Zkr entropy source: valid ciphertext (key correct), tampered and random ones (key not K), three cases | pass (`RESULT PASS`), for the first version |
 | **Separated build (`MASK_SEP=1`, the default), on the core in the Verilator model, the core's Zkr source: reference C, the seven D7 cases (valid, a low-bit flip, tampered `v`, two tampered `u`, two random ciphertexts); Xbrvdsp, valid, tampered `v` and random** | pass: the key is right for the valid ciphertext and not K for the others, in every case |
 | Separated build, on the core: the decode routine (`decode_bit_acc`, RISC-V assembly, which the host cannot run) for every `x` in [0, q) with fresh random shares, twice (`tests/leakage/run_decode_check.sh`) | pass (7,168 decodes of x covering all of [0, q)) |
-| Separated build, on the core: Decaps over 9 of the 24 test vectors (valid, tampered and random ciphertexts of several keys), each twice with different masks (`tests/leakage/run_vectors_core.sh`) | pass (re-run 10 Dec 2026 with masked Keccak and the re-encryption, and the decode check too; re-run 11 Dec 2026 with masked `J`, the second run of each vector loading the key as shares through `kem_dk_load_shares`: `RESULT PASS`, 94,343,329 cycles; the decode check 10,575,609 cycles, pass) |
+| Separated build, on the core: Decaps over 9 of the 24 test vectors (valid, tampered and random ciphertexts of several keys), each twice with different masks (`tests/leakage/run_vectors_core.sh`) | pass (re-run 10 Dec 2026 with masked Keccak and the re-encryption, and the decode check too; re-run 11 Dec 2026 with masked `J`, the second run of each vector loading the key as shares through `kem_dk_load_shares`: `RESULT PASS`, 94,343,329 cycles; the decode check 10,575,609 cycles, pass; re-run 13 Dec 2026 with `cbd_poly` and `km_refq`: `RESULT PASS`, 87,486,290 cycles, the decode check 10,579,314 cycles, pass) |
 | Host: masked Keccak, `km_sha3_512` and `km_prf` (eta 2 and 3) against `sha3_512` and `shake256`, 20 random inputs and splits | pass |
 | Host (11 Dec 2026): the masked `J(z || c)` (`km_j`) against `shake256` of the 800 bytes, 20 random `z`, `c` and splits; Decaps over the 34 vectors, 3 mask seeds each, with masked `J` and the key chosen on shares, both back ends; and again with the key stored as shares (`kem_dk_split`, `kem_dk_load_shares`) | pass (55,493 random words per Decaps) |
-| **The separated build with masked `J` and the sponge routines in assembly, the whole of ML-KEM-512 on the core in Spike lockstep** (fixed mask stream; RTL simulation, Verilator, 11 Dec 2026), both back ends | pass: Spike matches for all 8,826,080 instructions (reference C) and 7,575,244 (Xbrvdsp); `run_kem.sh` fails if any of the nine assembly routines (`keccak_masked_round`, `decode_bit_acc`, `interval_bit_acc`, `cbd_acc`, `km_absorb`, `km_squeeze`, `km_rnd_fill`, `km_select`, `km_xorw`) is missing from the ELF |
+| **The separated build with masked `J` and the sponge routines in assembly, the whole of ML-KEM-512 on the core in Spike lockstep** (fixed mask stream; RTL simulation, Verilator, 11 Dec 2026), both back ends | pass: Spike matches for all 8,826,080 instructions (reference C) and 7,575,244 (Xbrvdsp); since 13 Dec 2026, with the sampling in `cbd_poly` and the refresh of `s` in `km_refq`, for all 8,619,914 and 7,370,590; `run_kem.sh` fails if any of the eleven assembly routines (`keccak_masked_round`, `decode_bit_acc`, `interval_bit_acc`, `cbd_acc`, `km_absorb`, `km_squeeze`, `km_rnd_fill`, `km_select`, `km_xorw`, `km_refq`, `cbd_poly`) is missing from the ELF |
 | Host: the compare's intervals (`iv_of`) against `compress()`, every `x` in [0, q) and every value, `d` = 10 and 4 | pass |
 | Host, with masked Keccak and the masked re-encryption (10 Dec 2026): the 34 ACVP and model vectors, 3 mask seeds each, both back ends | pass (48,285 random words per Decaps) |
 | **The separated build with masked Keccak and the masked re-encryption, the whole of ML-KEM-512 on the core in Spike lockstep** (fixed mask stream; RTL simulation, Verilator, 10 Dec 2026), both back ends | pass: the model's bytes, and Spike matches for all 8,276,918 instructions (reference C) and 7,022,911 (Xbrvdsp) (the 10 Dec figures with the 64-bit Keccak for the unmasked hashes were 9,755,431 and 8,529,051). The CI job `kem-masked` runs the same command on Icarus |
@@ -364,10 +370,10 @@ its public and unmasked values (`J`, SampleNTT for `A`, the seed hash) with the 
 The unmasked columns are re-measured on the same code, with each of the two Keccaks; the "first version" column (10 Dec 2026) is
 kept as it was measured:
 
-| Build | Unmasked, 64-bit Keccak | Unmasked, scheduled Keccak | Masked, decryption only (the first version, shares separated) | Masked with Keccak and the re-encryption, first measurement (64-bit Keccak) | Masked, scheduled Keccak, `J` unmasked (10 Dec 2026) | Masked now, with `J` (11 Dec 2026) | Now against unmasked, same Keccak |
-|---|---|---|---|---|---|---|---|
-| Reference C | 1,340,812 | 752,317 | 1,974,015 | 4,823,414 | 4,364,817 | **4,841,373** | 6.44x |
-| Xbrvdsp kernels | 1,018,039 | 429,309 | 1,604,715 | 4,267,069 | 3,795,069 | **4,257,950** | 9.92x |
+| Build | Unmasked, 64-bit Keccak | Unmasked, scheduled Keccak | Masked, decryption only (the first version, shares separated) | Masked with Keccak and the re-encryption, first measurement (64-bit Keccak) | Masked, scheduled Keccak, `J` unmasked (10 Dec 2026) | Masked with `J` (11 Dec 2026) | Masked now, sampling and refresh in assembly (13 Dec 2026) | Now against unmasked, same Keccak |
+|---|---|---|---|---|---|---|---|---|
+| Reference C | 1,340,812 | 752,317 | 1,974,015 | 4,823,414 | 4,364,817 | 4,841,373 | **4,414,267** | 5.87x |
+| Xbrvdsp kernels | 1,018,039 | 429,309 | 1,604,715 | 4,267,069 | 3,795,069 | 4,257,950 | **3,831,869** | 8.93x |
 
 **What each part of 11 Dec 2026 cost** (the same RTL and model; the middle row is a build made only for this measurement, with
 the new sponge routines but `J` unmasked as before, not a shipped configuration):
@@ -383,6 +389,14 @@ Moving the byte conversions and the feed into assembly made them faster, not slo
 through a bit permutation, the assembly a lane at a time with Zbkb's `unzip`, `zip` and `pack`. Almost all of the cost is the
 six masked permutations of `J` (about 96,000 cycles each, an estimate from the difference above plus the six unmasked ones it replaced, at about 10,100 each); the refresh of `z` and
 the choice on shares are a few hundred cycles each (their windows are 923 and 590 cycles, with the harness's marks).
+
+**What 13 Dec 2026 changed** (the same RTL and model, `run_ct.sh`, seven D7 cases, spread 0 in both builds): the masked
+sampling of `y`, `e1` and `e2` became one call of the generated routine `cbd_poly` per polynomial (it had been one call of
+`cbd_acc` per coefficient, 768 calls, each saving and restoring thirteen registers and reducing its two sums with five
+divides of 33 cycles), and the refresh of `s`'s shares became one call of `km_refq` per share (a leak fix, below). Reference C
+4,841,373 to **4,414,267 (-427,106, -8.8%)**; Xbrvdsp 4,257,950 to **3,831,869 (-426,081, -10.0%)**. The two changes were
+measured together, not apart; the refresh is 512 coefficients, the sampling 768, so nearly all of the saving is the sampling.
+The random words are the same (55,493 per Decaps, in the same order).
 
 (The unmasked columns changed with the word-wise sampling and encoding of step 8: they were 1,492,278 and 1,178,502 before it.
 The masked cycles went down by 458,597 and 472,000 against the first measurement: the scheduled Keccak in place of the 64-bit one for the
@@ -411,17 +425,17 @@ The first version's figures before this RTL (2,222,757 and 1,878,826, with the 2
 are kept in the git history of this page; the table above re-measured all four columns on one RTL.
 
 Where the custom instructions help: the Xbrvdsp kernels run the polynomial products of both shares unchanged, so
-their saving carries over (above: 4,257,950 against 4,841,373). A small extension (a register-clearing or share-isolating
+their saving carries over (above: 3,831,869 against 4,414,267). A small extension (a register-clearing or share-isolating
 instruction, gated read ports, a write-through register-file read) is **not** added; the leakage assessment
 (`doc/leakage_assessment.md`, "A small hardware aid?") says what the model suggests each would buy, as a proposal.
 
 ## Constant time kept (D7)
 
-The D7 test on the masked build with masked `J`, the key chosen on shares and the sponge routines in assembly (11 Dec 2026): `SIM=verilator MASKED=1
+The D7 test on the masked build with masked `J`, the key chosen on shares, the sponge routines in assembly, and since 13 Dec 2026 the sampling (`cbd_poly`) and the refresh of `s` (`km_refq`) in assembly: `SIM=verilator MASKED=1
 tests/bench/run_ct.sh ref` and the same for `ext` with the seven cases (valid, a low-bit flip, a tampered `v`, two tampered
-`u`, two random ciphertexts), with the core's real entropy source: **4,841,373 cycles in every case for the reference C and
-4,257,950 for the Xbrvdsp build, spread 0** (the valid ciphertext takes the key `K'` and the six others the rejection key, through
-the same choice on shares; before `J` was masked, 10 Dec 2026: 4,364,817 and 3,795,069, spread 0; first measurement, with the 64-bit Keccak for the unmasked hashes: 4,823,414 and 4,267,069, spread 0; the first version: 2,222,757 and 1,878,826, spread 0). Nothing in the masked code
+`u`, two random ciphertexts), with the core's real entropy source: **4,414,267 cycles in every case for the reference C and
+3,831,869 for the Xbrvdsp build, spread 0** (RTL simulation, 13 Dec 2026; the valid ciphertext takes the key `K'` and the six others the rejection key, through
+the same choice on shares; with `J` masked, 11 Dec 2026: 4,841,373 and 4,257,950, spread 0; before `J` was masked, 10 Dec 2026: 4,364,817 and 3,795,069, spread 0; first measurement, with the 64-bit Keccak for the unmasked hashes: 4,823,414 and 4,267,069, spread 0; the first version: 2,222,757 and 1,878,826, spread 0). Nothing in the masked code
 branches on shares, masks or the compare result (the assembly routines' only data-independent branches are their loop counts and
 the calls of the carry-chain subroutine); the random-word count is fixed, there is no rejection loop (the masks use a
 multiply-high), and the compare's intervals are computed without a table (a table indexed by the ciphertext's coefficients

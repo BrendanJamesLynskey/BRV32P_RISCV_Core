@@ -258,10 +258,11 @@ def rt_epilogue(name, zero):
     return out
 
 
-def check_imm(lines):
-    """the immediates and shift amounts of the routines' bodies name only x0, sp, gp, tp, a5, a6 or t6"""
+def check_imm(lines, extra=()):
+    """the immediates and shift amounts of the routines' bodies name only x0, sp, gp, tp, a5, a6 or t6 (or the extra
+    registers, by number, that a routine keeps zero or public)"""
     import re
-    ok = {0, 2, 3, 4, 15, 16, 31}
+    ok = {0, 2, 3, 4, 15, 16, 31} | set(extra)
     for ln in lines:
         op = ln.split()[0] if ln.split() else ""
         if op.startswith(".") or op.endswith(":") or op in ("la", "sw", "lw") and "km_sv" in ln:
@@ -309,6 +310,103 @@ def sponge_routines():
             "addi a2, a2, -1", "beqz a2, 2f", "addi a0, a0, 4", "addi a1, a1, 4", "j 1b", "2:"]
     check_imm(body)
     out += rt_prologue("km_xorw", {"a0", "a1", "a2", "a3"}, "a3") + body + rt_epilogue("km_xorw", "a3")
+    # brief 16: void km_refq(coef_t *dst, prng_t *p, unsigned n, unsigned neg, const uint32_t *zero): one share of an
+    # arithmetic sharing mod q refreshed, dst[j] = dst[j] + r_j mod q (neg = 0) or dst[j] - r_j mod q (neg = 1), with
+    # r_j = prng_q's j-th value (xoshiro128** as km_rnd_fill, multiply-high by q); p->words += n. The caller runs it on
+    # share A with a copy of the generator, then on share B with the generator itself, so both see the same r_j (the C
+    # refresh did both shares in one loop, and the compiler interleaved them: found by the key-load window, brief 16).
+    # The coefficient, the sum and its sign mask are in s2, s3, s4 only; the random word in s6 and s8; the generator in
+    # t0-t5; q in a6, the public sign mask in s7. The immediates and shift amounts (0, 2, 3, 4, 8, 9, 12, 16, 21, 25, 31
+    # and the 1 of q's lui) name x0, sp, gp, tp, s0, s1, a2 (n), a6 (q), s5, s9, t6 and ra: zero or public.
+    body = ["lw t0, 0(a1)", "lw t1, 4(a1)", "lw t2, 8(a1)", "lw t3, 12(a1)", "li a6, 3329", "sub s7, zero, a3",
+            "mv a5, a2",
+            "1:", "slli t4, t1, 2", "add t4, t4, t1", "rori t4, t4, 25", "slli t5, t4, 3", "add t4, t4, t5",
+            "slli t5, t1, 9", "xor t2, t2, t0", "xor t3, t3, t1", "xor t1, t1, t2", "xor t0, t0, t3",
+            "xor t2, t2, t5", "rori t3, t3, 21",
+            "mulhu s6, t4, a6", "sub s8, a6, s6", "sub s8, s8, s6", "and s8, s8, s7", "add s6, s6, s8",
+            "lhu s2, 0(a0)", "add s3, s2, s6", "sub s3, s3, a6", "srai s4, s3, 31", "and s4, s4, a6",
+            "add s3, s3, s4", "sh s3, 0(a0)",
+            "addi a5, a5, -1", "beqz a5, 2f", "addi a0, a0, 2", "j 1b", "2:",
+            "sw t0, 0(a1)", "sw t1, 4(a1)", "sw t2, 8(a1)", "sw t3, 12(a1)",
+            "lw t4, 16(a1)", "add t4, t4, a2", "sw t4, 16(a1)"]
+    check_imm(body, {1, 8, 9, 12, 21, 25})
+    out += rt_prologue("km_refq", {"a0", "a1", "a2", "a3", "a4"}, "a4") + body + rt_epilogue("km_refq", "a4")
+    out += cbd_routine()
+    return out
+
+
+# ---- brief 16: masked centred binomial sampling of a whole polynomial (cbd_poly) ------------------------------------
+#
+# void cbd_poly(const uint8_t *b0, const uint8_t *b1, coef_t *f0, coef_t *f1, prng_t *rng, unsigned ncoef, unsigned eta):
+# SamplePolyCBD_eta of b0 ^ b1 for ncoef coefficients: f0[i] + f1[i] = sum of eta bits minus the next eta bits, mod q,
+# each bit turned into arithmetic shares by mlkem_masked.inc's bit_to_arith (A0 = r, A1 = c0 ^ (m & (c0 ^ c1)) with
+# c0 = x0 - r, c1 = 1 - x0 - r mod q, m = -x1; r = the multiply-high of the next xoshiro128** word by q). The same bits,
+# random words, order and results as cbd_acc (one call per coefficient, kept for the message's B2A), but one call per
+# polynomial, the two sums kept in [0, q) by a conditional add of q after each bit in place of cbd_acc's five divides,
+# and the generator in Zbkb rotates. The caller adds 2 eta ncoef to rng->words. Share rules as cbd_acc:
+# - share A's bit and what is made from it in t5, a7, s2, s3; share B's bit and its mask in s4, s6; the random word in
+#   s7; the sums of the output shares in s8 (A0) and s10 (A1), each reduced with its own temporary (s7, a7); a zero
+#   load and constant writes between the two shares' loads, and between the two sums' updates and stores;
+# - immediates and shift amounts are 0, 1, 2, 3, 7, 8, 9, 12, 21, 25, 31 (and q's 1): they name x0, ra, sp, gp, t2, s0, s1, a2,
+#   s5, s9, t6: zero, the public bit counter (ra), the f0 pointer (a2), the zero line (t6) or the generator (s0, s1, s5,
+#   s9), never a share;
+# - the routine saves the caller's callee-saved registers, clears every register but its arguments, puts zeros through
+#   the load and store data paths and leaves the same way (as the other routines here);
+# - the coefficient loop leaves before its last pointer steps, and the two output pointers step a constant write apart
+#   (a step's result is an address the D-cache read port shows).
+CBD_SV = SV + ["a4"]
+
+
+def cbd_bit(add):
+    rng = ["slli t3, s1, 2", "add t3, t3, s1", "rori t3, t3, 25", "slli t4, t3, 3", "add s7, t3, t4",
+           "slli t3, s1, 9", "xor s5, s5, s0", "xor s9, s9, s1", "xor s1, s1, s5", "xor s0, s0, s9",
+           "xor s5, s5, t3", "rori s9, s9, 21"]
+    out = ["srli t0, a4, 3", "andi t1, a4, 7", "add t0, t0, a0", "SEP t5", "lbu t5, 0(t0)", "srl t5, t5, t1",
+           "andi t5, t5, 1", "lw t2, 0(t6)", "SEP t2", "sub t0, t0, a0", "add t0, t0, a1", "SEP s4", "lbu s4, 0(t0)",
+           "srl s4, s4, t1", "andi s4, s4, 1", "lw t2, 0(t6)", "SEP t2"]
+    out += rng + ["mulhu s7, s7, s11",                                 # r
+                  "SEP a7", "sub a7, t5, s7", "SEP s3", "srai s3, a7, 31", "and s3, s3, s11", "add a7, a7, s3",   # c0
+                  "SEP s3", "SEP s2", "xori s2, t5, 1", "sub s2, s2, s7", "srai s3, s2, 31", "and s3, s3, s11",
+                  "add s2, s2, s3",                                    # c1
+                  "SEP s3", "xor s3, a7, s2", "SEP s2", "SEP s6", "sub s6, zero, s4", "and s3, s3, s6", "SEP s6",
+                  "xor a7, a7, s3",                                    # A1
+                  "SEP s3", "SEP s4", "SEP t5"]
+    if add:
+        out += ["add s8, s8, s7", "sub s8, s8, s11"]
+    else:
+        out += ["sub s8, s8, s7"]
+    out += ["srai s7, s8, 31", "and s7, s7, s11", "add s8, s8, s7", "SEP t2"]
+    if add:
+        out += ["add s10, s10, a7", "sub s10, s10, s11"]
+    else:
+        out += ["sub s10, s10, a7"]
+    out += ["srai a7, s10, 31", "and a7, a7, s11", "add s10, s10, a7", "SEP a7", "SEP s7",
+            "addi a4, a4, 1", "addi ra, ra, -1"]
+    return out
+
+
+def cbd_routine():
+    args = {"a0", "a1", "a2", "a3", "a4", "a5", "a6"}
+    out = [".section .bss", ".p2align 4", "cbd_zl:", ".space 16", "cbd_sv:", f".space {4 * len(CBD_SV)}", ".text",
+           ".p2align 2", ".globl cbd_poly", ".type cbd_poly, @function", "cbd_poly:", "la t0, cbd_sv"]
+    out += [f"sw {r}, {4 * j}(t0)" for j, r in enumerate(CBD_SV)]
+    out += [f"li {r}, 0" for r in ALL if r not in args]
+    out += ["la t6, cbd_zl", "lw t0, 0(t6)", "sw zero, 4(t6)", "SEP t0"]
+    body = ["lw s0, 0(a4)", "lw s1, 4(a4)", "lw s5, 8(a4)", "lw s9, 12(a4)", "li a4, 0", "li s11, 3329",
+            "3:", "li s8, 0", "li s10, 0", "SEP s8", "mv ra, a6",
+            "4:"] + cbd_bit(True) + ["bnez ra, 4b", "mv ra, a6",
+            "5:"] + cbd_bit(False) + ["bnez ra, 5b",
+            "sh s8, 0(a2)", "sw zero, 0(t6)", "SEP t2", "sh s10, 0(a3)", "sw zero, 0(t6)", "li s8, 0", "li s10, 0",
+            "SEP s8", "lw t2, 0(t6)", "SEP t2",
+            "addi a5, a5, -1", "beqz a5, 6f", "addi a2, a2, 2", "SEP t2", "addi a3, a3, 2", "SEP t2", "j 3b", "6:"]
+    check_imm(body, {1, 7, 8, 9, 12, 21, 25})
+    out += body
+    out += ["la t0, cbd_sv", f"lw t1, {4 * CBD_SV.index('a4')}(t0)",          # the generator's state back
+            "sw s0, 0(t1)", "sw s1, 4(t1)", "sw s5, 8(t1)", "sw s9, 12(t1)"]
+    out += ["lw t0, 0(t6)", "sw zero, 4(t6)"] + [f"li {r}, 0" for r in ALL] + ["SEP t0", "la t0, cbd_sv"]
+    out += [f"lw {r}, {4 * j}(t0)" for j, r in enumerate(SV)]
+    out += [f"sw zero, {4 * j}(t0)" for j in range(len(CBD_SV))]
+    out += ["li t0, 0", "ret", ".size cbd_poly, .-cbd_poly"]
     return out
 
 
@@ -335,7 +433,8 @@ def render_sponge():
     head = ["/* keccak_masked_sponge.inc: generated by gen_keccak_masked_asm.py; do not edit (run it, then commit).",
             "   The masked sponges' byte packing, the random-word feed and the word routines of the masked J(z || c),",
             "   one share per call, in assembly with the share rules of mlkem_masked.inc (keccak_masked.inc has the C",
-            "   text each implements and the callers). */",
+            "   text each implements and the callers); the refresh of one share of s (km_refq) and the masked sampling",
+            "   of a polynomial (cbd_poly; mlkem_masked.inc's masked_cbd has its C text), brief 16. */",
             "__asm__("]
     return render_lines(head, sponge_asm_lines())
 
