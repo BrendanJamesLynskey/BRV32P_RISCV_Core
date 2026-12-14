@@ -28,6 +28,7 @@ module audio_regs #(
   input  wire        [31:0] wdata,
   input  wire               rd,
   output reg         [31:0] rdata,
+  output reg         [31:0] rdata_c,   // the same word without the register: for a bus that samples in the rd cycle
   // from the decimator
   input  wire signed [15:0] in_sample,
   input  wire               in_valid,
@@ -65,12 +66,14 @@ module audio_regs #(
         2'd2: gain <= (wdata[31:8] != 0 || wdata[7:0] > GAIN_MAX) ? GAIN_MAX : wdata[7:0];
         2'd3: begin mic_en <= wdata[0]; amp_en <= wdata[1]; end
       endcase
-      if (rd) case (addr)
-        2'd0: rdata <= empty ? 32'd0 : {{16{mem[rp][15]}}, mem[rp]};
-        2'd1: rdata <= {produced, 6'd0, empty, overflow, 3'd0, count};
-        2'd2: rdata <= {24'd0, gain};
-        2'd3: rdata <= {30'd0, amp_en, mic_en};
-      endcase
+      if (rd) rdata <= rdata_c;
     end
   end
+
+  always @(*) case (addr)
+    2'd0: rdata_c = empty ? 32'd0 : {{16{mem[rp][15]}}, mem[rp]};
+    2'd1: rdata_c = {produced, 6'd0, empty, overflow, 3'd0, count};
+    2'd2: rdata_c = {24'd0, gain};
+    default: rdata_c = {30'd0, amp_en, mic_en};
+  endcase
 endmodule

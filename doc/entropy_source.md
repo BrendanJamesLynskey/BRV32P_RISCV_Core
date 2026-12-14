@@ -212,7 +212,9 @@ temperature, a disturbed supply, and more than one board.
 Steps 2 and 5 are done (above), and steps 1, 3 and 4 in part. Still to do:
 1. Done in a separate bench rather than a debug path in the core: raw samples (before folding and before the health
    tests) over the UART, 2^20 per capture, the divider as a variable. A core build with ``define BRV32P_ENTROPY_RO``
-   has not been measured.
+   has not been measured. It has run (14 Dec 2026, board, the masked ML-KEM build of `doc/kem_demo.md`): the health tests
+   passed start-up and the masked Decaps drew its 16 ES16 values on every run, which shows only that the source was not
+   stuck, not how much entropy it gives.
 2. Done: the NIST reference tool, all ten non-IID estimators and the restart test, on the raw bits of three builds
    (the folded bits indicative only, too few samples).
 3. Three builds done. Still to do: more builds (the placement changes the answer), temperatures if possible, with the core idle and with

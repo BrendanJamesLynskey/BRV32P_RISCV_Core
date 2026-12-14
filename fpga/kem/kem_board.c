@@ -20,8 +20,9 @@
  * doc/kem_demo.md says so.
  *
  * Each operation is timed with the core's own mcycle (read before and after, UART idle), so the cycle counts
- * do not depend on the baud rate. Built twice by build.sh: with the reference arithmetic (kem_ref) and with
- * the Xbrvdsp kernels (kem_ext, -DMLKEM_EXT); the build id in HELLO and CYCLES says which.
+ * do not depend on the baud rate. Built by build.sh with the reference arithmetic (kem_ref) or the Xbrvdsp
+ * kernels (kem_ext, -DMLKEM_EXT), the masked Decaps (*_masked, -DKEM_MASKED: the masks come from the core's Zkr
+ * source) or the older 64-bit Keccak (ext64); the build id in HELLO and CYCLES says which.
  */
 #include <stdint.h>
 #include "keccak.h"
@@ -35,11 +36,23 @@
 #define UART_RX     (*(volatile uint32_t *)(UART_BASE + 0x04))
 #define UART_STATUS (*(volatile uint32_t *)(UART_BASE + 0x08))   /* bit 0 tx busy, bit 1 rx valid, bit 2 rx overrun */
 
+/* Build id: bit 0 the Xbrvdsp kernels, bit 1 the masked Decaps, bit 2 the older 64-bit-lane Keccak (ext64) */
 #ifdef MLKEM_EXT
-#define BUILD_ID 1
+#define BID_EXT 1
 #else
-#define BUILD_ID 0
+#define BID_EXT 0
 #endif
+#ifdef KEM_MASKED
+#define BID_MASKED 2
+#else
+#define BID_MASKED 0
+#endif
+#ifdef KEM_KECCAK64
+#define BID_K64 4
+#else
+#define BID_K64 0
+#endif
+#define BUILD_ID (BID_EXT | BID_MASKED | BID_K64)
 
 #define SYNC 0xC3
 #define T_PING 0x00
@@ -57,10 +70,15 @@
 #define E_TYPE 2
 #define E_LEN 3
 #define E_NOKEY 4
+#define E_ENTROPY 5                                       /* the masked build: the Zkr source is DEAD */
 
 void kem_keygen(uint8_t *ek, uint8_t *dk, const uint8_t *d, const uint8_t *z);
 void kem_encaps(uint8_t *key, uint8_t *c, const uint8_t *ek, const uint8_t *m);
 void kem_decaps(uint8_t *key, const uint8_t *dk, const uint8_t *c);
+#ifdef KEM_MASKED                       /* mlkem_masked.inc: the key as shares, a Decaps that never forms s */
+int kem_dk_share_g(const uint8_t *dk);
+int kem_decaps_masked_g(uint8_t *key, const uint8_t *c);
+#endif
 
 static inline uint32_t rd_cycle(void) { uint32_t v; __asm__ volatile ("csrr %0, mcycle" : "=r"(v)); return v; }
 
@@ -140,6 +158,9 @@ int main(void)
       uint32_t t0 = rd_cycle();
       kem_keygen(ek, dk, rx, rx + 32);
       cyc[0] = rd_cycle() - t0;
+#ifdef KEM_MASKED
+      if (kem_dk_share_g(dk)) { nak(E_ENTROPY); break; }   /* split the key into shares: not timed, as run_kem.sh */
+#endif
       have_key = 1;
       send(R_EK, ek, KEM_EK_BYTES);
       break;
@@ -148,8 +169,14 @@ int main(void)
       if (n != KEM_CT_BYTES) { nak(E_LEN); break; }
       if (!have_key) { nak(E_NOKEY); break; }
       uint32_t t0 = rd_cycle();
+#ifdef KEM_MASKED
+      int dead = kem_decaps_masked_g(key, rx);
+      cyc[2] = rd_cycle() - t0;
+      if (dead) { nak(E_ENTROPY); break; }
+#else
       kem_decaps(key, dk, rx);
       cyc[2] = rd_cycle() - t0;
+#endif
       sha3_256(out, key, 32);
       send(R_HASH, out, 32);
       break;

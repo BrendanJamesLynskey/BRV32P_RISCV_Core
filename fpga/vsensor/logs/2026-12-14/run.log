@@ -1,0 +1,95 @@
+12:14:38 hello {'id': '0x56530100', 'taps': 128, 'groups': 32, 'safe_groups': 32}
+12:14:38 status {'locked': True, 'armed': False, 'done': False, 'load_running': False, 'sweeping': False, 'xadc_valid': True, 'interlock_open': True, 'sat_seen': True, 'ps_busy': False, 'stream_lost': False} VCCINT 1.0047 V die 31.2 C RO 16651
+12:15:01 wrote phase.csv 41 rows
+12:15:05 operating phase -88 steps (-1572 ps); idle counts [60.0, 65.5, 63.98]
+12:15:06 wrote idle.csv 500 rows
+12:15:10 rep 0 groups  0 VCCINT 1.00580 V die 30.21 C near 60.000
+12:15:13 rep 0 groups  2 VCCINT 1.00511 V die 30.79 C near 60.001
+12:15:16 rep 0 groups  4 VCCINT 1.00557 V die 30.38 C near 60.000
+12:15:20 rep 0 groups  6 VCCINT 1.00539 V die 30.70 C near 60.000
+12:15:23 rep 0 groups  8 VCCINT 1.00415 V die 30.76 C near 60.000
+12:15:26 rep 0 groups 10 VCCINT 1.00648 V die 30.82 C near 60.000
+12:15:29 rep 0 groups 12 VCCINT 1.00616 V die 31.16 C near 59.999
+12:15:33 rep 0 groups 14 VCCINT 1.00525 V die 31.28 C near 59.965
+12:15:36 rep 0 groups 16 VCCINT 1.00507 V die 31.30 C near 59.963
+12:15:39 rep 0 groups 18 VCCINT 1.00328 V die 31.39 C near 59.872
+12:15:43 rep 0 groups 20 VCCINT 1.00475 V die 30.99 C near 59.760
+12:15:46 rep 0 groups 22 VCCINT 1.00433 V die 31.25 C near 59.397
+12:15:49 rep 0 groups 24 VCCINT 1.00351 V die 32.16 C near 59.130
+12:15:52 rep 0 groups 26 VCCINT 1.00484 V die 31.47 C near 58.690
+12:15:56 rep 0 groups 28 VCCINT 1.00392 V die 32.18 C near 58.782
+12:15:59 rep 0 groups 30 VCCINT 1.00392 V die 31.59 C near 58.761
+12:16:02 rep 0 groups 32 VCCINT 1.00420 V die 31.76 C near 58.741
+12:16:06 rep 0 groups 30 VCCINT 1.00232 V die 32.22 C near 58.640
+12:16:09 rep 0 groups 28 VCCINT 1.00401 V die 31.56 C near 58.725
+12:16:12 rep 0 groups 26 VCCINT 1.00378 V die 31.85 C near 58.726
+12:16:15 rep 0 groups 24 VCCINT 1.00291 V die 31.67 C near 59.038
+12:16:19 rep 0 groups 22 VCCINT 1.00525 V die 31.76 C near 59.324
+12:16:22 rep 0 groups 20 VCCINT 1.00433 V die 31.84 C near 59.840
+12:16:25 rep 0 groups 18 VCCINT 1.00301 V die 31.55 C near 59.779
+12:16:29 rep 0 groups 16 VCCINT 1.00305 V die 31.27 C near 59.988
+12:16:32 rep 0 groups 14 VCCINT 1.00557 V die 31.28 C near 59.988
+12:16:35 rep 0 groups 12 VCCINT 1.00534 V die 31.42 C near 59.999
+12:16:38 rep 0 groups 10 VCCINT 1.00511 V die 30.96 C near 60.000
+12:16:42 rep 0 groups  8 VCCINT 1.00493 V die 31.44 C near 60.000
+12:16:45 rep 0 groups  6 VCCINT 1.00484 V die 31.01 C near 60.000
+12:16:48 rep 0 groups  4 VCCINT 1.00525 V die 31.22 C near 60.000
+12:16:52 rep 0 groups  2 VCCINT 1.00658 V die 31.11 C near 60.000
+12:16:55 rep 0 groups  0 VCCINT 1.00630 V die 30.99 C near 60.000
+12:16:58 rep 1 groups  0 VCCINT 1.00452 V die 30.79 C near 60.000
+12:17:02 rep 1 groups  2 VCCINT 1.00589 V die 30.84 C near 60.000
+12:17:05 rep 1 groups  4 VCCINT 1.00406 V die 30.42 C near 60.000
+12:17:08 rep 1 groups  6 VCCINT 1.00520 V die 30.68 C near 60.000
+12:17:11 rep 1 groups  8 VCCINT 1.00479 V die 30.73 C near 60.000
+12:17:15 rep 1 groups 10 VCCINT 1.00328 V die 30.30 C near 60.000
+12:17:18 rep 1 groups 12 VCCINT 1.00388 V die 31.36 C near 60.000
+12:17:21 rep 1 groups 14 VCCINT 1.00401 V die 31.05 C near 59.971
+12:17:25 rep 1 groups 16 VCCINT 1.00520 V die 31.08 C near 59.974
+12:17:28 rep 1 groups 18 VCCINT 1.00552 V die 31.42 C near 59.837
+12:17:31 rep 1 groups 20 VCCINT 1.00520 V die 31.39 C near 59.795
+12:17:34 rep 1 groups 22 VCCINT 1.00511 V die 31.47 C near 59.401
+12:17:38 rep 1 groups 24 VCCINT 1.00456 V die 31.56 C near 59.066
+12:17:41 rep 1 groups 26 VCCINT 1.00388 V die 31.56 C near 58.828
+12:17:44 rep 1 groups 28 VCCINT 1.00594 V die 31.56 C near 58.937
+12:17:48 rep 1 groups 30 VCCINT 1.00342 V die 31.11 C near 58.717
+12:17:51 rep 1 groups 32 VCCINT 1.00452 V die 31.31 C near 58.851
+12:17:54 rep 1 groups 30 VCCINT 1.00415 V die 32.36 C near 58.874
+12:17:57 rep 1 groups 28 VCCINT 1.00520 V die 31.90 C near 58.877
+12:18:01 rep 1 groups 26 VCCINT 1.00502 V die 31.38 C near 58.761
+12:18:04 rep 1 groups 24 VCCINT 1.00346 V die 31.25 C near 59.077
+12:18:07 rep 1 groups 22 VCCINT 1.00388 V die 31.81 C near 59.634
+12:18:11 rep 1 groups 20 VCCINT 1.00571 V die 32.39 C near 59.895
+12:18:14 rep 1 groups 18 VCCINT 1.00392 V die 31.88 C near 59.922
+12:18:17 rep 1 groups 16 VCCINT 1.00433 V die 30.96 C near 59.990
+12:18:20 rep 1 groups 14 VCCINT 1.00543 V die 31.31 C near 59.995
+12:18:24 rep 1 groups 12 VCCINT 1.00424 V die 30.93 C near 60.000
+12:18:27 rep 1 groups 10 VCCINT 1.00475 V die 30.95 C near 60.000
+12:18:30 rep 1 groups  8 VCCINT 1.00429 V die 31.41 C near 60.000
+12:18:34 rep 1 groups  6 VCCINT 1.00369 V die 31.22 C near 60.000
+12:18:37 rep 1 groups  4 VCCINT 1.00497 V die 31.35 C near 60.000
+12:18:40 rep 1 groups  2 VCCINT 1.00484 V die 30.39 C near 60.000
+12:18:44 rep 1 groups  0 VCCINT 1.00502 V die 31.16 C near 60.000
+12:18:44 wrote levels.csv 2640 rows
+12:18:44 drift 0 die 31.25 C near 58.672
+12:19:14 drift 1 die 32.33 C near 58.774
+12:19:44 drift 2 die 32.48 C near 58.815
+12:20:14 drift 3 die 32.18 C near 58.685
+12:20:45 drift 4 die 31.90 C near 58.834
+12:21:15 drift 5 die 32.48 C near 58.905
+12:21:45 drift 6 die 32.22 C near 58.921
+12:22:15 drift 7 die 32.94 C near 58.800
+12:22:45 drift 8 die 32.19 C near 58.859
+12:23:16 drift 9 die 32.47 C near 58.774
+12:23:46 drift 10 die 32.45 C near 58.762
+12:24:16 drift 11 die 32.30 C near 58.804
+12:24:46 drift 12 die 32.58 C near 58.718
+12:25:16 drift 13 die 32.98 C near 58.900
+12:25:46 drift 14 die 32.71 C near 58.863
+12:26:17 drift 15 die 31.82 C near 58.860
+12:26:47 drift 16 die 32.44 C near 58.811
+12:27:17 drift 17 die 32.74 C near 58.664
+12:27:47 drift 18 die 31.81 C near 58.748
+12:28:17 drift 19 die 32.88 C near 58.774
+12:28:47 wrote drift.csv 100 rows
+12:28:47 load stopped
+12:28:47 DONE

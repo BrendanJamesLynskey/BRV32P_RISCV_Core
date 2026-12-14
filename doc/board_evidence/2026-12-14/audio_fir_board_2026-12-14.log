@@ -1,0 +1,32 @@
+# 2026-12-14 10:27:53 FIR audio board build (AUDIO=1, main 211079c + this branch, bitstream sha256 prefix 1977b791a725f3d5), loaded over JTAG; UART read by fpga/audio/fw/board_log.py from before the load; switches as the owner left them
+10:28:08 BRV32P audio: FIR 32 taps, both kernels per sample
+10:28:08 pwm selftest +16384: low/per=448.0 (expect 448.0) per=1024 in 1048610 clk; -16384: low/per=576.0 (expect 576.0) per=1024 in 1048598 clk (expect clk/1024)
+10:28:09 aud n=39062 hw=39062 cyc/smp=1305.6 ovf=0 plain=293.0 dsp=82.0 maxp=338 maxd=168 diff=0 x=-35..2511 mean=1281 out=fir amp=0 per=49804 low/per=507.5 fw=507.4 pins=0
+10:28:10 aud n=39062 hw=39056 cyc/smp=1279.8 ovf=0 plain=293.0 dsp=84.0 maxp=293 maxd=90 diff=0 x=1007..1096 mean=1047 out=byp amp=1 per=48820 low/per=508.1 fw=508.1 pins=48820
+10:28:11 aud n=39062 hw=39057 cyc/smp=1279.8 ovf=0 plain=293.0 dsp=84.0 maxp=293 maxd=90 diff=0 x=1002..1068 mean=1034 out=byp amp=1 per=48821 low/per=508.3 fw=508.3 pins=48821
+10:28:12 aud n=39062 hw=39057 cyc/smp=1279.8 ovf=0 plain=293.0 dsp=84.0 maxp=293 maxd=90 diff=0 x=993..1064 mean=1031 out=byp amp=1 per=48822 low/per=508.3 fw=508.3 pins=48822
+10:28:13 aud n=39062 hw=39057 cyc/smp=1279.8 ovf=0 plain=293.0 dsp=84.0 maxp=293 maxd=90 diff=0 x=994..1060 mean=1028 out=byp amp=1 per=48821 low/per=508.4 fw=508.4 pins=48821
+10:28:14 aud n=39062 hw=39057 cyc/smp=1279.8 ovf=0 plain=293.0 dsp=84.0 maxp=293 maxd=90 diff=0 x=997..1059 mean=1029 out=byp amp=1 per=48822 low/per=508.4 fw=508.4 pins=48822
+10:28:15 aud n=39062 hw=39057 cyc/smp=1279.8 ovf=0 plain=293.0 dsp=84.0 maxp=293 maxd=90 diff=0 x=996..1065 mean=1029 out=byp amp=1 per=48821 low/per=508.4 fw=508.4 pins=48821
+10:28:16 aud n=39062 hw=39057 cyc/smp=1279.8 ovf=0 plain=293.0 dsp=84.0 maxp=293 maxd=90 diff=0 x=987..1072 mean=1027 out=byp amp=1 per=48822 low/per=508.4 fw=508.4 pins=48822
+10:28:17 aud n=39062 hw=39057 cyc/smp=1279.8 ovf=0 plain=293.0 dsp=84.0 maxp=293 maxd=90 diff=0 x=987..1073 mean=1027 out=byp amp=1 per=48821 low/per=508.5 fw=508.4 pins=48821
+10:28:18 aud n=39062 hw=39057 cyc/smp=1279.8 ovf=0 plain=293.0 dsp=84.0 maxp=293 maxd=90 diff=0 x=983..1075 mean=1027 out=byp amp=1 per=48822 low/per=508.5 fw=508.5 pins=48822
+10:28:19 aud n=39062 hw=39057 cyc/smp=1279.8 ovf=0 plain=293.0 dsp=84.0 maxp=293 maxd=90 diff=0 x=977..1077 mean=1028 out=byp amp=1 per=48821 low/per=508.5 fw=508.5 pins=48821
+10:28:20 aud n=39062 hw=39057 cyc/smp=1279.8 ovf=0 plain=293.0 dsp=84.0 maxp=293 maxd=90 diff=0 x=973..1082 mean=1028 out=byp amp=1 per=48822 low/per=508.5 fw=508.5 pins=48822
+10:28:21 aud n=39062 hw=39057 cyc/smp=1279.8 ovf=0 plain=293.0 dsp=84.0 maxp=293 maxd=90 diff=0 x=976..1086 mean=1028 out=byp amp=1 per=48821 low/per=508.5 fw=508.5 pins=48821
+10:28:22 aud n=39062 hw=39057 cyc/smp=1279.8 ovf=0 plain=293.0 dsp=84.0 maxp=293 maxd=90 diff=0 x=971..1087 mean=1028 out=byp amp=1 per=48822 low/per=508.5 fw=508.5 pins=48822
+10:28:23 aud n=39062 hw=39057 cyc/smp=1279.8 ovf=0 plain=293.0 dsp=84.0 maxp=293 maxd=90 diff=0 x=968..1090 mean=1027 out=byp amp=1 per=48821 low/per=508.5 fw=508.5 pins=48821
+10:28:24 aud n=39062 hw=39057 cyc/smp=1279.8 ovf=0 plain=293.0 dsp=84.0 maxp=293 maxd=90 diff=0 x=963..1094 mean=1028 out=byp amp=1 per=48822 low/per=508.5 fw=508.5 pins=48822
+10:28:25 aud n=39062 hw=39057 cyc/smp=1279.8 ovf=0 plain=293.0 dsp=84.0 maxp=293 maxd=90 diff=0 x=964..1099 mean=1028 out=byp amp=1 per=48821 low/per=508.5 fw=508.5 pins=48821
+10:28:26 aud n=39062 hw=39057 cyc/smp=1279.8 ovf=0 plain=293.0 dsp=84.0 maxp=293 maxd=90 diff=0 x=963..1095 mean=1028 out=byp amp=1 per=48822 low/per=508.5 fw=508.5 pins=48822
+10:28:27 aud n=39062 hw=39057 cyc/smp=1279.8 ovf=0 plain=293.0 dsp=84.0 maxp=293 maxd=90 diff=0 x=961..1097 mean=1028 out=byp amp=1 per=48821 low/per=508.5 fw=508.5 pins=48821
+10:28:28 aud n=39062 hw=39057 cyc/smp=1279.8 ovf=0 plain=293.0 dsp=84.0 maxp=293 maxd=90 diff=0 x=962..1097 mean=1028 out=byp amp=1 per=48822 low/per=508.5 fw=508.5 pins=48822
+10:28:29 aud n=39062 hw=39057 cyc/smp=1279.8 ovf=0 plain=293.0 dsp=84.0 maxp=293 maxd=90 diff=0 x=961..1097 mean=1028 out=byp amp=1 per=48821 low/per=508.5 fw=508.5 pins=48821
+10:28:30 aud n=39062 hw=39057 cyc/smp=1279.8 ovf=0 plain=293.0 dsp=84.0 maxp=293 maxd=90 diff=0 x=965..1098 mean=1028 out=byp amp=1 per=48822 low/per=508.5 fw=508.5 pins=48822
+10:28:31 aud n=39062 hw=39057 cyc/smp=1279.8 ovf=0 plain=293.0 dsp=84.0 maxp=293 maxd=90 diff=0 x=961..1097 mean=1028 out=byp amp=1 per=48821 low/per=508.5 fw=508.5 pins=48821
+10:28:32 aud n=39062 hw=39057 cyc/smp=1279.8 ovf=0 plain=293.0 dsp=84.0 maxp=293 maxd=90 diff=0 x=966..1096 mean=1028 out=byp amp=1 per=48822 low/per=508.5 fw=508.5 pins=48822
+10:28:33 aud n=39062 hw=39057 cyc/smp=1279.8 ovf=0 plain=293.0 dsp=84.0 maxp=293 maxd=90 diff=0 x=970..1093 mean=1029 out=byp amp=1 per=48821 low/per=508.5 fw=508.5 pins=48821
+10:28:34 aud n=39062 hw=39057 cyc/smp=1279.8 ovf=0 plain=293.0 dsp=84.0 maxp=293 maxd=90 diff=0 x=970..1086 mean=1029 out=byp amp=1 per=48822 low/per=508.4 fw=508.5 pins=48822
+10:28:35 aud n=39062 hw=39057 cyc/smp=1279.8 ovf=0 plain=293.0 dsp=84.0 maxp=293 maxd=90 diff=0 x=976..1080 mean=1028 out=byp amp=1 per=48821 low/per=508.5 fw=508.5 pins=48821
+10:28:36 aud n=39062 hw=39057 cyc/smp=1279.8 ovf=0 plain=293.0 dsp=84.0 maxp=293 maxd=90 diff=0 x=980..1082 mean=1029 out=byp amp=1 per=48822 low/per=508.4 fw=508.4 pins=48822
+10:28:37 aud n=39062 hw=39057 cyc/smp=1279.8 ovf=0 plain=293.0 dsp=84.0 maxp=293 maxd=90 diff=0 x=977..1078 mean=1028 out=byp amp=1 per=48821 low/per=508.5 fw=508.4 pins=48821

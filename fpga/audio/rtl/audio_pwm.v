@@ -17,7 +17,8 @@ module audio_pwm (
   input  wire               enable,
   input  wire signed [15:0] sample,
   input  wire        [7:0]  gain,
-  output reg                drive_low
+  output reg                drive_low,
+  output reg                mod_low     // the modulator's low phase whether or not the amp is on (for counters)
 );
   reg [9:0] cnt;
   reg [9:0] duty;
@@ -28,12 +29,13 @@ module audio_pwm (
 
   always @(posedge clk) begin
     if (!rst_n) begin
-      cnt <= 0; duty <= 10'd512; drive_low <= 1'b0;
+      cnt <= 0; duty <= 10'd512; drive_low <= 1'b0; mod_low <= 1'b0;
     end else begin
       cnt <= cnt + 1'b1;
       if (cnt == 10'd1023) duty <= duty_c;
       // low for the first (1024 - duty) counts, released for `duty` counts: duty ~ the output's high time
       drive_low <= enable && (cnt >= duty);
+      mod_low   <= (cnt >= duty);
     end
   end
 endmodule

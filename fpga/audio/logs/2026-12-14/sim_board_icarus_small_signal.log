@@ -1,0 +1,7 @@
+warning: Found both default and `timescale based delays. Use
+       : -Wtimescale to find the module(s) with no `timescale.
+WARNING: /home/brendan/Claude_sandbox/wt_board17/rtl/bus/axi_sram.v:42: $readmemh(/home/brendan/Claude_sandbox/wt_board17/fpga/audio/fw/build/audio_sim.hex): Not enough words in the file for the requested range [0:32767].
+BRV32P audio: FIR 32 taps, both kernels per sample
+pwm selftest +16384: low/per=448.0 (expect 448.0) per=20 in 20515 clk; -16384: low/per=576.0 (expect 576.0) per=20 in 20501 clk (expect clk/1024)
+aud n=200 hw=200 cyc/smp=1292.2 ovf=0 plain=287.3 dsp=82.4 maxp=340 maxd=155 diff=0 x=54..1079 mean=1007 out=fir amp=0 per=252 low/per=509.7 fw=509.1 pins=0
+aud n=200 hw=195 cyc/smp=1244.8 ovf=0 plain=287.0 dsp=84.0 maxp=296 maxd=88 diff=0 x=963..1078 mean=1015 out=byp amp=1 per=243 low/per=508.6 fw=508.6 pins=243

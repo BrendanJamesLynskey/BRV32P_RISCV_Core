@@ -195,8 +195,46 @@ What this run shows, and what it does not:
   the sampling clock's own path slowing more than the chain, and the count sitting on a tap boundary where a small
   shift of the edge moves the mean non-linearly. Not investigated.
 - Next, in order: raise the load (`SAFE_GROUPS` 32 is within the tool's power table, 0.455 W; a larger pblock for more);
-  work off a tap boundary or dither the fine phase to get below one tap; then repeat this run. A supply change larger
+  work off a tap boundary or dither the fine phase to get below one tap; then repeat this run. (The first of these was
+  done on 14 December: next section.) A supply change larger
   than the bench can make (an external adjustment of VCCINT) is not possible on this board without modifying it.
+
+## Phase 2 again, at 32 groups (14 December 2026)
+
+Board measurement, the step the run of 7 December named first: the same bench built with `SAFE_GROUPS` 32
+(`vivado_vsensor.tcl build/vsensor_32 32 32 3 0 1`; WNS +0.985 ns, WHS +0.019 ns, tool estimates; bitstream sha256 prefix
+4b8e8aba372d7add), loaded over JTAG, the same unattended `phase2_static.py`, levels 0 to 32 groups in steps of 2 (0.455 W
+at 32 groups by the tool's power table above). Data and log: `fpga/vsensor/logs/2026-12-14/`; `phase2_analyse.py` prints
+`analyse.txt` there. One run, one board.
+
+Repeated from 7 December: the working phase is again -88 steps (idle counts 60.0, 65.5, 64.0) and the tap spacing again
+18.3, 17.8 and 18.8 ps.
+
+| Groups | near | other region | far | XADC VCCINT (V) | Die (C) | Ring count |
+|---|---|---|---|---|---|---|
+| 0 | 60.000 | 65.506 | 63.976 | 1.00534 | 30.77 | 16,644.2 |
+| 12 | 60.000 | 65.487 | 63.998 | 1.00486 | 31.23 | 16,605.6 |
+| 16 | 59.978 | 65.487 | 64.002 | 1.00480 | 31.37 | 16,595.4 |
+| 20 | 59.830 | 65.493 | 64.002 | 1.00454 | 31.47 | 16,584.6 |
+| 24 | 59.066 | 65.507 | 64.013 | 1.00439 | 31.68 | 16,568.0 |
+| 26 | 58.718 | 65.481 | 64.023 | 1.00428 | 31.74 | 16,559.7 |
+| 32 | 58.820 | 65.512 | 64.347 | 1.00388 | 31.88 | 16,535.0 |
+
+(Every even level is in `analyse.txt`.) What this adds:
+
+- **The near sensor now moves, by about 1.2 taps** (60.0 to 58.7 to 58.8), but not in proportion to the load: nothing up
+  to 12 groups, then 1.3 taps between 14 and 26 groups, then flat. Its idle count sits on one tap (in-window standard
+  deviation 0.009), so the mean moves only when the transition crosses a tap boundary: the curve is the line's
+  quantisation, not the supply's shape. The least-squares slope over all levels (-46.3 mtaps per group) is therefore not a
+  sensitivity.
+- **The global supply moved more than on 7 December but is still small**: XADC VCCINT 1.00534 V to 1.00388 V, -1.46 mV at 32
+  groups (-44.8 uV per group), the die +1.1 C, the ring count -0.66 %. The near sensor, in the load's own clock region, moved
+  far more than the other two, which fits local IR drop near the load being larger than the drop at the XADC; this run cannot
+  separate the two, nor the die's warming from the supply.
+- **The far sensor rises again** with the load (+0.37 taps at 32 groups), as on 7 December; still not explained.
+- **REQ-VS-1 is still not reached.** A count-against-VCCINT fit needs a response that is not set by where the idle edge
+  sits against a tap boundary: next, dither the fine phase (or step it in fractions of a tap) so the mean count moves
+  smoothly, then fit; and a larger or local supply change than this bench gives the XADC. The requirements stay Pending.
 
 ## Simulation (behavioural delay model: not a measurement)
 

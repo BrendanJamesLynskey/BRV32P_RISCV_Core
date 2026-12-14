@@ -33,6 +33,10 @@ module nexys_a7_top #(
   parameter STFT = 0,
   parameter [15:0] STREAM_DIV = 16'd49,        // the stream's UART: 50 MHz / 50 = 1 Mbaud
   parameter STFT_WAKE = 1100000,               // the mic's wake-up time in core clocks (22 ms at 50 MHz)
+  // FIR audio demo (doc/audio_demo.md): 1 (with STFT = 0) builds fpga/audio/rtl/audio_board.v on extension slot 5
+  // (microphone, CIC, FIFO, capped PWM, and the PWM counters) in place of the dashboard: no picture. 0: as before.
+  parameter AUDIO = 0,
+  parameter AUDIO_WAKE = 1000000,              // the mic's wake-up time in core clocks (20 ms at 50 MHz)
   // Secure boot (doc/secure_boot.md), off by default: the board builds that do not set these are unchanged.
   parameter         SECBOOT_GATE = 1'b0,       // 1: fetches outside the ROM wait for the fuse block's BOOTED
   parameter [255:0] FUSE_HASH    = 256'd0,     // the application's SHA-256 (fpga/secboot/build_board.sh writes it)
@@ -58,7 +62,7 @@ module nexys_a7_top #(
   output wire        UART_RXD_OUT,
   output wire [3:0]  VGA_R, VGA_G, VGA_B,
   output wire        VGA_HS, VGA_VS,
-  // PDM microphone and audio jack (used when STFT = 1; idle otherwise)
+  // PDM microphone and audio jack (used when STFT = 1 or AUDIO = 1; idle otherwise)
   output wire        M_CLK, M_LRSEL,
   input  wire        M_DATA,
   output wire        AUD_PWM,                  // open drain: pulled low or released, never driven high
@@ -170,7 +174,16 @@ module nexys_a7_top #(
     assign h_rdata = 32'd0;
   end endgenerate
 
-  generate if (STFT == 0 && DASH_EN) begin : g_dash
+  generate if (STFT == 0 && AUDIO) begin : g_audio
+    // The FIR audio demo: the audio path behind extension slot 5, no picture (doc/audio_demo.md)
+    wire pwm_low;
+    audio_board #(.HALF(10), .WAKE(AUDIO_WAKE)) u_audio (
+      .clk(clk), .rst_n(rst_n), .x_slot(x_slot), .x_addr(x_addr), .x_rd(x_rd), .x_wr(x_wr), .x_wdata(x_wdata), .x_rdata(x_rdata),
+      .m_clk(M_CLK), .m_lrsel(M_LRSEL), .m_data(M_DATA), .aud_pwm_low(pwm_low), .aud_sd(AUD_SD));
+    assign AUD_PWM = pwm_low ? 1'b0 : 1'bz;
+    assign {VGA_HS, VGA_VS, VGA_R, VGA_G, VGA_B} = 14'd0;
+    assign tx_pre = soc_uart_tx;
+  end else if (STFT == 0 && DASH_EN) begin : g_dash
     // ── The dashboard: the program name (software), the numbers (the counters), the picture (hardware) ──
     reg [31:0] nw [0:3];
     always @(posedge clk or negedge rst_n) begin

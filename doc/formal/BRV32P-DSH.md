@@ -1,7 +1,7 @@
 ---
 title: BRV32P Datasheet
 docnum: BRV32P-DSH
-revision: 1.12
+revision: 1.13
 date: 2026-12-14
 status: Released
 abstract: BRV32P is a 32-bit RISC-V soft core (RV32IMACB, Machine mode) with a five-stage in-order pipeline, branch prediction, an 8 KB instruction cache and a 2 KB data cache, an AXI4-Lite fabric and a small peripheral set. It implements the ratified B extension (Zba, Zbb, Zbs), Zcb and Zicond, and adds the ratified scalar-cryptography extensions (Zbkb, Zbkc, Zbkx, Zknh, Zkne, Zknd), a Zkr entropy source, and its own Xbrvdsp extension for signal processing, finite fields and ML-KEM arithmetic. This datasheet gives the features, interfaces, parameters, memory map, performance, FPGA and ASIC implementation results, security features, software support, verification status and known limitations. Every number names its source document and whether it was measured on the board, came from simulation or is a tool estimate.
@@ -36,7 +36,7 @@ abstract: BRV32P is a 32-bit RISC-V soft core (RV32IMACB, Machine mode) with a f
 <tr><td>FPGA, out of context</td><td>Fmax 72.7 MHz (WNS −3.75 ns, 6 Dec 2026, after three steps: the forwarding selects and the write-back value registered a cycle early, then the target matches prepared in ID; +7.1 MHz in all, the last step at the edge of the noise; one run each, a tool estimate), 65.6 MHz before them (WNS −5.24 ns, 5 Dec 2026, after the read-only CSR fix: a tie inside the noise) and before that 66.1 MHz (a characteristic; 66.0 MHz without Zcb and Zicond; 57.2 to 60.0 MHz in the builds before the counters were counted one cycle late, the same loop, whose counter end was then a 64-bit clock enable); 15,684 LUTs, 10,954 FFs, 17 DSP48, with the B extension, Zcb and Zicond and the counters counted one cycle late</td><td>Tool</td><td><code>doc/fmax_study.md</code></td></tr>
 <tr><td>CoreMark/MHz, Embench-IoT</td><td>CoreMark 2.66 per MHz (<code>-O2</code>), 3.01 (<code>-O3 -funroll-loops</code>); Embench-IoT speed 0.78 per MHz, size 1.20 (8 KB I-cache, call and return prediction); with the B extension in the compiler's flags 2.74 and 3.13, Embench 0.81; with Zcb and Zicond added 2.76 and 3.09, Embench 0.81</td><td>Sim</td><td><code>doc/industry_benchmarks.md</code></td></tr>
 <tr><td>ASIC, routed</td><td>sky130 88.7 MHz, 0.711 mm²; ASAP7 781 MHz, 0.0111 mm² (2 KB I-cache build; the 8 KB default has not been through the flow)</td><td>Tool</td><td><code>doc/asic_estimate.md</code></td></tr>
-<tr><td>ML-KEM-512 at 50 MHz</td><td>KeyGen 25.8, Encaps 26.2, Decaps 27.9 ms; Decaps equal cycles for valid and tampered input (6 keys)</td><td>Board</td><td><code>doc/kem_demo.md</code>, <code>doc/constant_time.md</code></td></tr>
+<tr><td>ML-KEM-512 at 50 MHz</td><td>KeyGen 7.49, Encaps 7.63, Decaps 8.54 ms (the fastest build, 14 Dec 2026; equal to the cycle to RTL simulation); Decaps equal cycles for valid and tampered input (6 keys)</td><td>Board</td><td><code>doc/kem_demo.md</code>, <code>doc/constant_time.md</code></td></tr>
 <tr><td>Random programs vs Spike</td><td>431,759, no core mismatch</td><td>Board</td><td><code>doc/board_soak.md</code></td></tr>
 <tr><td>Extension speed-ups</td><td>up to 14.5× (kernels); 1.39–1.76× (whole ML-KEM); Decaps 425,600 cycles (8 KB I-cache), under the Cortex-M4 hand-optimised 428,167</td><td>Sim</td><td><code>README.md</code></td></tr>
 <tr><td>Board build power</td><td>0.287 W at 50 MHz</td><td>Tool</td><td><code>doc/board_bringup.md</code></td></tr>
@@ -62,7 +62,8 @@ the memory system and sky blue the peripherals (offsets from `0x2000_0000`; the 
   against a laptop over the UART (`doc/kem_demo.md`).
 - **Secure boot:** the boot ROM hashes the image with Zknh, a write-once fuse block compares, a gate stops fetch; a
   genuine image boots and a one-bit-flipped image is refused on the board (`doc/secure_boot.md`).
-- **Real-time audio DSP:** a 512-point STFT at 305 frames/s with no dropped frame on the board (`doc/stft_demo.md`).
+- **Real-time audio DSP:** a 512-point STFT at 305 frames/s with no dropped frame on the board (`doc/stft_demo.md`), and
+  a 32-tap FIR from the microphone to the audio jack on the board, both kernels per sample, 287 and 82 to 84 cycles a call (`doc/audio_demo.md`).
 - **Error-correcting codes and CRCs:** `gfmul4` and carry-less multiply (Reed–Solomon syndromes 14.5×, CRC-32 4.2×,
   simulation, `README.md`).
 - **Small RTOS systems:** FreeRTOS on the RTL and the QEMU model (`doc/rtos.md`).
@@ -489,15 +490,15 @@ sky130 and ASAP7 at its typical corner.
 |---|---|---|---|
 | Constant-time Decaps | Valid and tampered ciphertexts take equal cycles: on the board for 6 keys (seed 1: 1,397,493; seeds 2–6: 1,397,620 to 1,481,245, varying with the key, not the ciphertext); in simulation zero spread for the reference C (1,717,973) and Xbrvdsp (1,395,112) builds; a deliberately leaky compare spreads by 7,359 cycles, so the test can fail | Board, Sim | `doc/constant_time.md` |
 | Zkt timing | Zkne AES takes 5,018 cycles for both keys and plaintexts; `gfmul4` syndromes 6,221 for both words; the T-table AES and log-table syndromes do not | Sim | `README.md` |
-| Masked Decaps | Secret shares through the products and inverse NTT, masked decode, masked Keccak (G, the PRF and J), masked re-encryption, a compare on shares and the key chosen on shares; 4,414,267 cycles (reference C) and 3,831,869 (Xbrvdsp), 5.87 and 8.93 times the unmasked on the same RTL; zero cycle spread | Sim | `doc/masked_mlkem.md` |
+| Masked Decaps | Secret shares through the products and inverse NTT, masked decode, masked Keccak (G, the PRF and J), masked re-encryption, a compare on shares and the key chosen on shares; 4,414,267 cycles (reference C) and 3,831,869 (Xbrvdsp), 5.87 and 8.93 times the unmasked on the same RTL; zero cycle spread. On the board (14 Dec 2026, ring-oscillator build) right keys, 3,903,801 to 3,906,003 cycles, varying run to run with the same input | Sim, board | `doc/masked_mlkem.md` |
 | Leakage (TVLA) | In a Hamming-distance model of the RTL: the first masked build failed (largest \|t\| 18.8 and 199.3); after separating the shares in the pipeline it passes (3.9 and 3.5 against 4.5), and so do the masked Keccak round, the re-encryption's interval check and the masked sampling (3.4, 3.4, 3.0) and the sponge absorb, squeeze, key choice and refresh of `z` (4.4, 3.5, 2.6, 3.2); unmasked and broken-mask builds fail; second order fails as expected (31.5) | Sim | `doc/leakage_assessment.md` |
 | Secure boot | ROM hashes the image with Zknh; the fuse block compares in hardware; the fetch gate blocks code outside the ROM until BOOTED. Board: genuine image booted, one-bit-flipped image refused; fuse block and gate properties proved with sby | Board, Sim | `doc/secure_boot.md` |
 | Zkr entropy | `seed` CSR with BIST, WAIT, ES16, DEAD; repetition-count and adaptive-proportion tests take a failed source to DEAD until reset; DEAD sticky and the access rules proved unbounded; raw bits from the board measured with the SP 800-90B tool (0.566 to 0.774 bit per raw sample, 7 Dec 2026) | Sim; board measurement | `doc/entropy_source.md` |
 
 What these do not cover, stated plainly:
 
-- Constant time is checked in cycles only, not power or electromagnetic emission; the reference-C build was not run
-  on the board.
+- Constant time is checked in cycles only, not power or electromagnetic emission; the reference-C build ran on the
+  board for one key only (14 Dec 2026).
 - The leakage results are from a simulated power model with placeholder noise and no glitches; no board power trace
   has been taken. The load of a plain key when it is split into shares (once per key) is not masked; a key stored as shares avoids it.
 - Secure boot compares a digest, not a signature; there is no rollback protection, and the "fuse" is a build-time
@@ -705,3 +706,4 @@ The board build and loading procedure are in `doc/board_bringup.md`; the ten-min
 | 1.10 | 2026-12-11 | Brendan Lynskey | Masked Decaps and leakage rows: `J(z || c)` and the key choice masked, the sponges' byte conversions in assembly; cycles and simulated TVLA results (RS 1.17). |
 | 1.11 | 2026-12-11 | Brendan Lynskey | Verification rows: `pc_fwd` proved unbounded; the full-depth riscv-formal run 48812704778 passes all 115 checks (RS 1.18) |
 | 1.12 | 2026-12-14 | Brendan Lynskey | Masked Decaps row: 4,414,267 cycles (reference C) and 3,831,869 (Xbrvdsp), 5.87 and 8.93 times the unmasked, after the masked sampling moved to one assembly routine per polynomial (RS 1.19; RTL simulation) |
+| 1.13 | 2026-12-14 | Brendan Lynskey | ML-KEM board row: the fastest build on the board (KeyGen 7.49, Encaps 7.63, Decaps 8.54 ms at 50 MHz, equal to RTL simulation; was 25.8, 26.2, 27.9 ms with the 64-bit Keccak); the masked Decaps on the board; the reference C on the board for one key; the FIR audio path on the board (RS 1.20, brief 17). |

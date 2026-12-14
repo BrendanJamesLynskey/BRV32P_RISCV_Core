@@ -46,11 +46,28 @@ The STFT frame grab of 30 Nov (plain build) is `site/img/stft_capture_2026-11-30
 
 The CoreMark `-O2` run of the same day (default build, 733,268,848 ticks) is `fpga/coremark/logs/coremark_perf_it2000__O2.board.log`.
 
+## 14 Dec 2026 (`2026-12-14/`)
+
+Board measurements, Nexys A7-100T, 50 MHz core clock, every bitstream loaded into the configuration SRAM over JTAG
+(`board/program_sram.tcl`), nothing written to flash. The logs begin with a comment line giving the time, the bitstream
+and its sha256 prefix, and the command (written by `fpga/kem/board_runs.sh`, which loads the bitstream afresh before
+every run).
+
+| File | What it shows | Build that produced it |
+|---|---|---|
+| `kem_ext_seed1_both_2026-12-14.log`, `.json` | ML-KEM-512, the fastest build (Xbrvdsp kernels, the scheduled bit-interleaved Keccak of REQ-PERF-3), `host.py --direction both --seed 1 --selftest` from a fresh load: the error replies, both directions agree (`shared secrets MATCH`, the same secret hashes as 30 Nov: `6337605a...`, `f979bf40...`), the board's `ek` and `ct` equal the model's; KeyGen 374,646, Encaps 381,734, Decaps 426,789 core cycles (`mcycle`). | `kem_ext` (`fpga/kem/build.sh ext`) in the board build of `scripts/vivado_board.tcl` at main 211079c (dashboard on; WNS +1.173 ns, WHS +0.028 ns, 0.434 W, tool estimates), bitstream sha256 prefix 1abc6002504ba221. |
+| `d7_ext_seed1.log` to `d7_ext_seed6_tampered.log` (12 files) | REQ-SEC-4 on that build: `--direction board-keygen --seed N`, with and without `--tamper` (byte 100 XOR 0x5A), seeds 1 to 6, a fresh load before every run. Every valid run `MATCH`, every tampered run `implicit rejection ... PASS`, and the valid and tampered Decaps take the same cycles for every key (`doc/constant_time.md`). | The same bitstream. |
+| `kem_ref_seed1_both_2026-12-14.log`, `.json`, `d7_ref_seed1.log`, `d7_ref_seed1_tampered.log` | The reference-C build on the board for the first time: both directions agree, `ek` and `ct` equal the model's; KeyGen 519,936, Encaps 607,834, Decaps 748,231; valid and tampered Decaps equal (748,231). | `kem_ref` swapped into the same routed build (`board/swap_program.tcl`), sha256 prefix of the bitstream recorded in each log. |
+| `failed_masked_default_build/` (2 logs) | The masked build (`kem_ext_masked`) in the default board build: KeyGen is answered NAK 5, "entropy source DEAD". The default build has no ring oscillators: its Zkr source is the simulation model, which synthesises to a stuck source that the health tests reject, so `seed` reads DEAD, as designed (fail-safe). Kept as the record of that finding. | `kem_ext_masked` swapped into the build above. |
+| `d7_ext_masked_ro_seed1.log` to `d7_ext_masked_ro_seed2_tampered.log` (4 files), `masked_repeat/` (6 files) | The masked Decaps on the board with the ring-oscillator entropy source: every valid run `MATCH`, every tampered run `PASS`; Decaps 3,903,801 to 3,906,003 cycles. The same input repeated (seed 1, three more loads each way, `masked_repeat/`) gives 3,903,843 to 3,906,003 for both valid and tampered: the count varies from run to run by up to 2,202 cycles with the input unchanged (`doc/kem_demo.md`). | `kem_ext_masked` in a board build with `VERILOG_DEFINES="BRV32P_ENTROPY_RO"` at main 211079c (the first core build with the ring oscillators to run on the board; WNS +1.127 ns, WHS +0.046 ns, 0.433 W, tool estimates); sha256 prefix in each log. |
+| `audio_fir_board_2026-12-14.log` | The FIR audio demo on the board (REQ-SEC-2), read from the UART from before the load: the PWM self-test (448.0 and 576.0 clocks, as expected), then 41 report lines a second apart: 39,062 samples a window, 1,279.8 core clocks a sample, no FIFO overflow, the two kernels identical on every sample, the PWM following the samples, a low pulse on `AUD_PWM` per period. SW1 and SW2 were up as found (bypass, amp on); no one listened. | `AUDIO=1` board build of main 211079c with this hook-up (WNS +2.506 ns, WHS +0.026 ns, 0.323 W, tool estimates), sha256 prefix in the log. |
+| `audio_fir_board_v2_2026-12-14.log` | The same with the program's report window held as data, so the board image and the simulated image are the same code: plain kernel 287.0 cycles a call, Xbrvdsp 82.0 and 84.0, equal to the simulation (`doc/audio_demo.md`). 16 lines. The second line starts with one byte received during the load. | The same routed build with that program swapped in. |
+
 ## What these files do not show
 
 * The run logs do not carry the bitstream's hash or the commit, so the build column is from the notes written at the
   time, not from the logs.
 * The STFT readings of 1 Dec are one frame each, read from the screen; the build's bitstream hash was not recorded.
-* The D7 runs are the Xbrvdsp build only, six keys, one tampered byte each; the reference-C build has not been run on
-  the board.
+* The D7 runs of 1 Dec are the Xbrvdsp build only, six keys, one tampered byte each; the reference-C build ran on the board on
+  14 Dec (one key).
 * Power and electromagnetic leakage are not measured anywhere on the board (`doc/constant_time.md`).
