@@ -1,8 +1,8 @@
 ---
 title: BRV32P Verification Plan
 docnum: BRV32P-VP
-revision: 1.11
-date: 2026-12-11
+revision: 1.14
+date: 2026-12-14
 status: Released
 abstract: How the BRV32P RV32IMAC core and SoC are verified, and what the evidence shows. It sets out the verification strategy and its layers (Spike lockstep, riscv-formal and SVA proofs, constrained-random programs with functional coverage, cocotb and pyuvm unit benches, a UVM 1.2 environment, mutation testing, a board soak and side-channel checks), the environments, the testpoints and coverage model, the staged sign-off criteria V1 to V4 with their status, the results, the regression, and the gaps that remain with the plan for each.
 ---
@@ -25,6 +25,7 @@ abstract: How the BRV32P RV32IMAC core and SoC are verified, and what the eviden
 | 1.11 | 2026-12-11 | Brendan Lynskey | CI only, no status changed: the masked ML-KEM jobs run on Verilator (minutes, not hours), Icarus nightly and for one masked case on every push; the formal-full shards keep their sby logs as artifacts |
 | 1.12 | 2026-12-11 | Brendan Lynskey | K15: the TVLA results of the masked `J` work (RS 1.17): four new windows (absorb, squeeze, key choice on shares, refresh of `z`) and their broken builds, the earlier windows re-run |
 | 1.13 | 2026-12-11 | Brendan Lynskey | Gap G2 closed for `pc_fwd`: proved unbounded on riscv-formal's own harness (k-induction with proved helper invariants); full-depth run 48812704778 passes all 115 checks; REQ-ISA-4 and REQ-VER-2 met (RS 1.18) |
+| 1.14 | 2026-12-14 | Brendan Lynskey | K15: the TVLA results of brief 16 (RS 1.19): the key-load window (4.0 after the refresh fix, 7.0 before; broken 55.6), the sampling as `cbd_poly` (3.1; broken 10.4), the harness's cache warm-up (no trace dropped; absorb 3.6), the other masked windows re-run (all simulated) |
 
 This plan is built from the repository by `tools/docs/build_docs.py`. The requirement tables, the test-plan tables
 and the sign-off table are copied in at build time from `doc/specification.md` and `doc/verification/testplan.md`,
