@@ -6,7 +6,7 @@
   "date": "2026-12-14",
   "status": "Released",
   "pdf": "docs/BRV32P-DS.pdf",
-  "sha256": "cf40857d728e7d88b48c267077b31ec412ed22aa7cb8ac2e070ec76a9d697b08",
+  "sha256": "5b69e3db4e1403d05b984b0363dc53b77b0478f1e6ec603fdc74a6436c423657",
   "deps": [
    "doc/dsp_extension.md",
    "doc/entropy_source.md",
@@ -26,11 +26,11 @@
  "BRV32P-DSH": {
   "source": "doc/formal/BRV32P-DSH.md",
   "title": "BRV32P Datasheet",
-  "revision": "1.14",
-  "date": "2026-12-14",
+  "revision": "1.15",
+  "date": "2026-12-26",
   "status": "Released",
   "pdf": "docs/BRV32P-DSH.pdf",
-  "sha256": "e5a06bb53bc4bc52776a6e7d7b618d4afc1ff6240de594db84d68fc8810e4ff2",
+  "sha256": "8294d34d715c4d15b30cba8c66a971c811be9a95edf0a51e9429a5b42cdc608c",
   "deps": [
    "doc/formal/BRV32P-DSH.md",
    "doc/formal/fig/dsh_block.svg",
@@ -45,11 +45,11 @@
  "BRV32P-RS": {
   "source": "doc/formal/BRV32P-RS.md",
   "title": "BRV32P Requirements Specification",
-  "revision": "1.22",
-  "date": "2026-12-14",
+  "revision": "1.23",
+  "date": "2026-12-26",
   "status": "Released",
   "pdf": "docs/BRV32P-RS.pdf",
-  "sha256": "d6b8bb3a2164223d3b4af467adf319ab28cad7eac1e5a0a480e054c0907c2220",
+  "sha256": "6107d374c8e842e308a8ac4a26eee58ae799928c03d7d97e316385d5af9f5582",
   "deps": [
    "doc/formal/BRV32P-RS.md",
    "doc/formal/fig/rs_compliance.svg",
@@ -60,11 +60,11 @@
  "BRV32P-VP": {
   "source": "doc/formal/BRV32P-VP.md",
   "title": "BRV32P Verification Plan",
-  "revision": "1.18",
-  "date": "2026-12-14",
+  "revision": "1.19",
+  "date": "2026-12-26",
   "status": "Released",
   "pdf": "docs/BRV32P-VP.pdf",
-  "sha256": "20ac31ba5bb6fc825d22f5de011cab910b9c495a8669cc360ecc2eaa9c424107",
+  "sha256": "76dc9b302589a50067ab6b2241bed57c930e0d640c56865c1ec510a7c13153f5",
   "deps": [
    "doc/formal/BRV32P-VP.md",
    "doc/formal/fig/vp_bugs.svg",

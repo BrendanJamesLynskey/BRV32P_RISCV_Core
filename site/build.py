@@ -97,7 +97,7 @@ FACTS = {
     "isa113": ("113", "doc/verification/02-random-and-coverage.md", "all 113 ISA, directed and new tests pass"),
     "uvmruns": ("56 of 56", "doc/verification/04-uvm.md", "**56 of 56 runs pass**"),
     "uvminsn": ("72,086", "doc/verification/04-uvm.md", "| Compared with Spike, instruction by instruction | 72,086 |"),
-    "unitbins": ("454", "doc/verification/testplan.md", "454 of 454 bins"),
+    "unitbins": ("455", "doc/verification/testplan.md", "455 of 455 bins"),
     "evict": ("483 evictions in one run", "doc/verification/03-cocotb-pyuvm.md", "483 evictions in 622 accesses"),
     "kill": ("255 of 262", "doc/verification/03-cocotb-pyuvm.md", "255 of 262 killed (97%)"),
     "hpm": ("cycle for cycle", "doc/performance_counters.md", "cycle for cycle"),
