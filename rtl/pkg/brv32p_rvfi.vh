@@ -75,7 +75,7 @@ always @(*) begin
     7'b1100111, 7'b0000011, 7'b0010011: use_rs1 = 1'b1;               // JALR, loads, OP-IMM
     7'b1100011, 7'b0100011, 7'b0110011: begin use_rs1 = 1'b1; use_rs2 = 1'b1; end   // branches, stores, OP
     7'b1110011: use_rs1 = (ins_mem[14:12] == 3'b001 || ins_mem[14:12] == 3'b010 || ins_mem[14:12] == 3'b011);
-    OP_CUSTOM0, OP_CUSTOM1: begin use_rs1 = 1'b1; use_rs2 = 1'b1; end
+    OP_CUSTOM0, OP_CUSTOM1, OP_CUSTOM2: begin use_rs1 = 1'b1; use_rs2 = 1'b1; end
     OP_AMO: begin use_rs1 = 1'b1; use_rs2 = 1'b1; end                  // LR (rs2 = x0), SC, AMO
     default: ;
   endcase

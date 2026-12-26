@@ -47,6 +47,7 @@ localparam [6:0] OP_AMO    = 7'b0101111;   // A extension: LR.W, SC.W, AMO*.W
 localparam [6:0] OP_SYSTEM = 7'b1110011;
 localparam [6:0] OP_CUSTOM0 = 7'b0001011;   // Xbrvdsp (dsp_unit.v)
 localparam [6:0] OP_CUSTOM1 = 7'b0101011;   // Xbrvdsp address generators (agu.v)
+localparam [6:0] OP_CUSTOM2 = 7'b1011011;   // Xbrvdsp int8 dot product, sdot4 and sdot4u (dsp_unit.v; branch sdot4-sim only)
 
 // ── ALU Operations ───────────────────────────────────────────────────
 localparam [3:0] ALU_ADD    = 4'b0000;

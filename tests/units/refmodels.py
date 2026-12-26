@@ -85,7 +85,7 @@ def csr_implemented(a): return a in IMPLEMENTED_CSRS
 
 # ── Decoder (RV32I + M + Zicsr; the extension opcodes are checked by property) ───────────────────
 (OP_LUI, OP_AUIPC, OP_JAL, OP_JALR, OP_BRANCH, OP_LOAD, OP_STORE, OP_IMM, OP_REG, OP_FENCE, OP_SYSTEM,
- OP_CUSTOM0, OP_CUSTOM1) = (0x37, 0x17, 0x6F, 0x67, 0x63, 0x03, 0x23, 0x13, 0x33, 0x0F, 0x73, 0x0B, 0x2B)
+ OP_CUSTOM0, OP_CUSTOM1, OP_CUSTOM2) = (0x37, 0x17, 0x6F, 0x67, 0x63, 0x03, 0x23, 0x13, 0x33, 0x0F, 0x73, 0x0B, 0x2B, 0x5B)
 OP_AMO = 0x2F      # A extension
 AMO_F5 = (0b00001, 0b00000, 0b00100, 0b01100, 0b01000, 0b10000, 0b10100, 0b11000, 0b11100, 0b00011, 0b00010)   # swap add xor and or min max minu maxu sc lr
 
@@ -152,7 +152,7 @@ def decode(x):
     """Expected control fields for a base-ISA (+M, Zicsr, scalar-crypto) word; None for the extension opcodes."""
     op, f3, f7 = x & 0x7F, bits(x, 14, 12), bits(x, 31, 25)
     d = {k: 0 for k in CTRL}
-    if op in (OP_CUSTOM0, OP_CUSTOM1):
+    if op in (OP_CUSTOM0, OP_CUSTOM1, OP_CUSTOM2):
         return None
     if op == OP_LUI: d.update(reg_wr=1, alu_op=0b1111, alu_src=1, wb_sel=WB_ALU)
     elif op == OP_AUIPC: d.update(reg_wr=1, wb_sel=WB_AUIPC)

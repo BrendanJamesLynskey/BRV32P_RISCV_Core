@@ -42,6 +42,8 @@
 //   kc.wr  lane, rs1, rs2  funct7 0000000, funct3 111, rd = lane (0..24)   lane = {rs2, rs1}
 //   kc.rdl rd, lane        funct7 0000001, funct3 111, rs1 0, rs2 = lane  rd = lane[31:0]
 //   kc.rdh rd, lane        funct7 0000010, funct3 111, rs1 0, rs2 = lane  rd = lane[63:32]
+//   sdot4  rs1, rs2        CUSTOM-2 (0x5B), funct7 0000000, funct3 000, rd 0   acc += sum of four int8 a*b
+//   sdot4u rs1, rs2        custom-2, funct7 0000001: the same with a unsigned (branch sdot4-sim only)
 //   kc.perm                funct7 0000011, funct3 111, rd 0, rs1 0, rs2 0 Keccak-f[1600] on the state
 // The state (25 lanes, lane x + 5y) resets to zero; a lane above 24 is illegal.
 // rtl/core/keccak_unit.v.
@@ -131,6 +133,26 @@ static reg_t x_dmac(processor_t* p, insn_t insn, reg_t pc)
 static reg_t x_msu(processor_t* p, insn_t insn, reg_t pc)
 {
   acc = wrap40(acc - lo16(RS1) * lo16(RS2));
+  return pc + 4;
+}
+
+// sdot4, sdot4u (custom-2): acc += sum over four byte lanes of a[i] * b[i];
+// b is always signed, a is signed (sdot4) or unsigned (sdot4u)
+static reg_t x_sdot4(processor_t* p, insn_t insn, reg_t pc)
+{
+  int64_t s = 0;
+  for (int i = 0; i < 4; i++)
+    s += (int64_t)(int8_t)(RS1 >> (8 * i)) * (int8_t)(RS2 >> (8 * i));
+  acc = wrap40(acc + s);
+  return pc + 4;
+}
+
+static reg_t x_sdot4u(processor_t* p, insn_t insn, reg_t pc)
+{
+  int64_t s = 0;
+  for (int i = 0; i < 4; i++)
+    s += (int64_t)(uint8_t)(RS1 >> (8 * i)) * (int8_t)(RS2 >> (8 * i));
+  acc = wrap40(acc + s);
   return pc + 4;
 }
 
@@ -580,6 +602,8 @@ class xbrvdsp_t : public extension_t
       {0x0200700B, 0xFE0FF07F, ALL(x_kc_rdl)},
       {0x0400700B, 0xFE0FF07F, ALL(x_kc_rdh)},
       {0x0600700B, 0xFFFFFFFF, ALL(x_kc_perm)},
+      {0x0000005B, 0xFE007FFF, ALL(x_sdot4)},
+      {0x0200005B, 0xFE007FFF, ALL(x_sdot4u)},
       {0x8000000B, 0xFE007FFF, ALL(x_mac_lp)},
       {0x8200000B, 0xFE007FFF, ALL(x_dmac_lp)},
       {0x8400000B, 0xFE007FFF, ALL(x_msu_lp)},
@@ -632,6 +656,8 @@ class xbrvdsp_t : public extension_t
       new disasm_insn_t("kc.rdl",  0x0200700B, 0xFE0FF07F, {&xrd, &xrs2}),
       new disasm_insn_t("kc.rdh",  0x0400700B, 0xFE0FF07F, {&xrd, &xrs2}),
       new disasm_insn_t("kc.perm", 0x0600700B, 0xFFFFFFFF, {}),
+      new disasm_insn_t("sdot4",   0x0000005B, 0xFE007FFF, {&xrs1, &xrs2}),
+      new disasm_insn_t("sdot4u",  0x0200005B, 0xFE007FFF, {&xrs1, &xrs2}),
       new disasm_insn_t("mac.lp",  0x8000000B, 0xFE007FFF, {&xrs1, &xrs2}),
       new disasm_insn_t("dmac.lp", 0x8200000B, 0xFE007FFF, {&xrs1, &xrs2}),
       new disasm_insn_t("msu.lp",  0x8400000B, 0xFE007FFF, {&xrs1, &xrs2}),

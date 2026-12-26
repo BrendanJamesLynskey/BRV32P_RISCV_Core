@@ -1,10 +1,10 @@
 ---
 title: BRV32P Requirements Specification
 docnum: BRV32P-RS
-revision: 1.22
-date: 2026-12-14
+revision: 1.23
+date: 2026-12-26
 status: Released
-abstract: The requirements of the BRV32P RISC-V core and its SoC, in the layout of ISO/IEC/IEEE 29148. Each of the 88 requirements has an identifier, an acceptance criterion, a verification method and a status, and the traceability table links each one to its evidence in the repository, including what ran on the FPGA board. The requirement, traceability and rationale tables are copied at build time from doc/specification.md, the maintained specification, so this document cannot disagree with it. Performance is specified by industry-standard benchmarks at the fixed 50 MHz board clock. 78 requirements are met, 3 partly met and 7 pending, and none is not met; each open one is listed with what comes next.
+abstract: The requirements of the BRV32P RISC-V core and its SoC, in the layout of ISO/IEC/IEEE 29148. Each of the 89 requirements has an identifier, an acceptance criterion, a verification method and a status, and the traceability table links each one to its evidence in the repository, including what ran on the FPGA board. The requirement, traceability and rationale tables are copied at build time from doc/specification.md, the maintained specification, so this document cannot disagree with it. Performance is specified by industry-standard benchmarks at the fixed 50 MHz board clock. 78 requirements are met, 3 partly met and 8 pending, and none is not met; each open one is listed with what comes next.
 ---
 
 ## Document control
@@ -43,6 +43,7 @@ abstract: The requirements of the BRV32P RISC-V core and its SoC, in the layout 
 | 1.20 | 2026-12-14 | The Keccak instruction (the owner's decision of 14 Dec 2026): new REQ-EXT-6, Met (Keccak-f[1600] on a state held in the core, `kc.wr`, `kc.rdl`, `kc.rdh`, `kc.perm`, 24 rounds in constant time; directed test in Spike lockstep with mutants, the FIPS 202 known answers and whole ML-KEM-512 in lockstep, D7 spread 0). REQ-PERF-3 evidence, the criterion and status unchanged (Met): Decaps 164,293 cycles with the instruction (163,523 with B; 425,600 with the software Keccak; RTL simulation, lockstep). REQ-INT-6 gains a seventh situation, `kc.perm` holding MEM (worst 26 cycles, its bound; overall 48, bound 60). REQ-FPGA-5 evidence re-run on every board build with the unit, all above +0.5 ns (lowest secure boot +0.884 ns; tool estimates). The masked Decaps keeps its software Keccak. Compliance summary recounted: 78 met, 3 partly met, 0 not met, 7 pending (88 requirements). |
 | 1.21 | 2026-12-14 | Board evidence, no criterion or status changed: the fastest ML-KEM build ran on the board (KeyGen 374,646, Encaps 381,734, Decaps 426,789 core cycles, board measurement, equal to the cycle to an Icarus simulation of the same program; REQ-PERF-3's Board column), valid and tampered Decaps equal for six keys (REQ-SEC-4), the reference C on the board for one key (748,231), and the masked Decaps on the board in a build with the ring-oscillator entropy source (right keys; 3,903,801 to 3,906,003 cycles, varying run to run with the same input; in the default build the masked program is refused, entropy source DEAD). The FIR audio path is hooked into the board build (`AUDIO=1`) and ran on the board without a listener (REQ-SEC-2 stays Partly met; next, listening). The sensor bench ran phase 2 again at 32 load groups (REQ-VS-1 still not reached). REQ-FPGA-3's power-meter step and REQ-SEC-7's path to a board capture are written down. Compliance summary unchanged: 78 met, 3 partly met, 0 not met, 7 pending. |
 | 1.22 | 2026-12-14 | Formal evidence for REQ-ISA-4 and REQ-VER-2 only, the criteria, depths and statuses unchanged (both stay Met): `reg`, `pc_bwd`, `causal` and `unique` are proved unbounded on riscv-formal's own harnesses by the method that closed `pc_fwd` (k-induction with proved lemmas, no added assumption; on this single-issue core `pc_bwd`, `causal` and `unique` read only the order numbers, `reg` the register file, forwarding and the divider's operand copy), with twelve controls and ten seeded faults; the full-depth run 49284822236 on main e6dbdb1: 122 of 122 pass (the 115 riscv-formal checks and the 7 cache proofs at their built sizes): the 109 `insn` checks and `liveness` at their `checks.cfg` depths, `pc_fwd`, `pc_bwd`, `causal`, `reg` and `unique` unbounded; the run is on main before the Keccak instruction (PR #150), so it does not cover the design with the Keccak unit, which the `CI, formal` run 49323673595 on the merge of that PR proves at CI depth, `reg`, `pc_bwd`, `causal` and `unique` unbounded included (green). |
+| 1.23 | 2026-12-26 | New REQ-EXT-7, Pending (branch only, the owner's choice of 26 Dec 2026): the int8 dot-product instructions `sdot4` and `sdot4u` in custom-2, simulation only on the unmerged branch `sdot4-sim`. Compliance summary recounted: 78 met, 3 partly met, 0 not met, 8 pending (89 requirements). No criterion or other status changed. |
 
 **Change control.** The specification in `doc/specification.md` is the controlled source of every requirement, acceptance
 criterion and status. A change to it is a reviewed commit, and the git history records each one. This document adds the
@@ -261,7 +262,7 @@ traceability table has one row for each part (REQ-ISA-3.1 and so on) under the r
 | ISA and compliance | ISA | 8 | The instruction set, traps, formal checking of the retire stream, the A extension |
 | Micro-architecture and performance | UA | 5 | Pipeline, cycle accounting, branch prediction, caches, FENCE.I |
 | Performance on standard benchmarks | PERF | 5 | CoreMark/MHz (the limit and the goal), Embench-IoT, ML-KEM against published figures, no unrecorded slowdown |
-| Extensions | EXT | 7 | Xbrvdsp and its interrupted-MAC rule, scalar crypto, Zkt, finite fields, mod-q for ML-KEM, Keccak |
+| Extensions | EXT | 8 | Xbrvdsp and its interrupted-MAC rule, scalar crypto, Zkt, finite fields, mod-q for ML-KEM, Keccak, int8 dot product (branch only) |
 | Memory system and bus | MEM | 4 | AXI4-Lite fabric, memory map, data cache under load, peripheral registers |
 | Interrupts, traps, CSRs and counters | INT | 6 | Interrupts, the CSR subset, the performance counters, reset state, interrupt latency |
 | FPGA implementation | FPGA | 6 | Fit, the 50 MHz board clock, power, board cycle counts, timing margin, verifiable on the board |
@@ -444,7 +445,7 @@ Counted from the status column of the requirement tables in `doc/specification.m
 | ISA | 8 | 0 | 0 | 0 | 8 |
 | UA | 5 | 0 | 0 | 0 | 5 |
 | PERF | 5 | 0 | 0 | 0 | 5 |
-| EXT | 7 | 0 | 0 | 0 | 7 |
+| EXT | 7 | 0 | 0 | 1 | 8 |
 | MEM | 4 | 0 | 0 | 0 | 4 |
 | INT | 6 | 0 | 0 | 0 | 6 |
 | FPGA | 5 | 1 | 0 | 0 | 6 |
@@ -454,7 +455,7 @@ Counted from the status column of the requirement tables in `doc/specification.m
 | VS | 0 | 0 | 0 | 6 | 6 |
 | TH | 19 | 0 | 0 | 0 | 19 |
 | VER | 8 | 0 | 0 | 0 | 8 |
-| **All** | **78** | **3** | **0** | **7** | **88** |
+| **All** | **78** | **3** | **0** | **8** | **89** |
 
 ![Requirement status by area, counted from the status column of doc/specification.md (14 December 2026). A count of statuses, not a measurement.](fig/rs_compliance.svg)
 
@@ -466,7 +467,7 @@ masked Keccak and the masked re-encryption (REQ-SEC-6), and the formal proofs of
 is Not met. The open items fall into two groups:
 
 - **Board measurements not yet made.** Power, leakage and the voltage sensor's calibration; the FIR audio path ran on the board (14 Dec 2026) but has not been listened to.
-- **Work not yet built.** Linux without an MMU (REQ-SW-4).
+- **Work not yet built.** Linux without an MMU (REQ-SW-4), and the int8 dot-product instructions (REQ-EXT-7), which exist only as a simulation branch (`sdot4-sim`) that is not merged.
 
 ### Open requirements
 
@@ -479,6 +480,7 @@ the cited document; nothing below is claimed as done.
 | REQ-SW-4 | Pending | Linux (with an MMU) boots on the QEMU model only; no kernel without an MMU has been built for the core. The A extension it needs is built | Next: a nommu kernel configuration, firmware to start it, and the UART and timer drivers; the pass condition is a shell prompt on the RTL's UART |
 | REQ-SEC-2 | Partly met | The audio path passes in simulation (FIR 287.1 cycles per sample plain, 88.2 with Xbrvdsp, re-run 14 Dec 2026; 287.2 and 89.7 at first). The microphone path ran on the board in the STFT demonstration. Since 14 Dec 2026 the FIR audio path runs on the board (board measurement: 39,062 samples a second with no overflow, both kernels identical on every sample, 287.0 and 82.0 to 84.0 cycles a call, equal to RTL simulation of the same image, the PWM driving the jack); no one has listened yet | Next: an owner at the board listens (bypass, then filtered), with the amp off to start; the criterion itself is a simulation criterion and is not changed |
 | REQ-SEC-7 | Partly met | Simulated assessment only (a Hamming-distance and Hamming-weight model): after share separation the masked windows pass first order, including the masked Keccak round, the re-encryption's interval check and the masked sampling (10 Dec 2026) and the sponges' absorb and squeeze, the key choice on shares and the refresh of `z` (11 Dec 2026), the key load from share records and the sampling as one assembly routine per polynomial (13 Dec 2026; the key-load window first found a leak in the compiled refresh of `s`, now fixed), and the unmasked and broken builds fail | Next, in order (`doc/leakage_assessment.md`, "What a board capture still needs"): a sensor sensitivity (REQ-VS-1), the sensor in the core's board build with a trigger from the core, a known-leaky build failing on the board first, then the masked windows; or an external instrument on the board's supply at J14. The masked Decaps itself now runs on the board (14 Dec 2026) |
+| REQ-EXT-7 | Pending | `sdot4` and `sdot4u` (custom-2) exist as RTL, a Spike model, a directed test, decoder rules, a formal stand-in and mutants on the unmerged branch `sdot4-sim`, in RTL simulation only; nothing is built for the board | Next: only if the owner decides to merge it, a board build that keeps the REQ-FPGA-5 slack, then the status can move |
 | REQ-VS-1 to REQ-VS-6 | Pending | The sensor is built, simulated with a behavioural delay model, placed and timed in Vivado. Phase 2 ran once on the board (7 Dec 2026): about 18 ps per tap, but the load bench moves VCCINT by about 0.6 mV, less than one tap, so no calibration yet | Next (the 32-group run of 14 Dec 2026 moved VCCINT by 1.46 mV and the near sensor by about 1.2 taps, in steps set by the tap boundary): sub-tap dithering of the fine phase and phase 2 again, for the static calibration and idle noise in millivolts, then phases 3 and 4 of `doc/vsensor.md`: load steps with an external probe, then a sensor-only leakage test |
 
 ## Traceability
@@ -593,6 +595,10 @@ when the document is built.
 #### REQ-EXT-6: Keccak-f[1600] in one instruction
 
 @@include doc/specification.md "REQ-EXT-6: Keccak-f[1600] in one instruction"@@
+
+#### REQ-EXT-7: int8 dot-product instructions
+
+@@include doc/specification.md "REQ-EXT-7: int8 dot-product instructions"@@
 
 #### REQ-MEM-1: AXI4-Lite fabric with a priority arbiter
 

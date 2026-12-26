@@ -133,7 +133,7 @@ async def base_formats(dut):
                     f"near miss of {rule[0]} ({field} changed): {x:#010x}, tables say {legal}, illegal={ref.ctrl_fields(c)['illegal']}"
                 cov.hit("ext_illegal", "near_miss")
     # ... and every other word in the two custom opcodes is illegal
-    for opc, nm in ((ext.C0, "custom0"), (ext.C1, "custom1")):
+    for opc, nm in ((ext.C0, "custom0"), (ext.C1, "custom1"), (ext.C2, "custom2")):
         for x in draw(word(opc), 2500, seed=77) + [(rnd.getrandbits(25) << 7) | opc for _ in range(1500)]:
             c, *_ = await dec(dut, x)
             f = ref.ctrl_fields(c)
@@ -141,7 +141,7 @@ async def base_formats(dut):
             assert bool(f["illegal"]) == (legal is None), f"{x:#010x} ({nm}): illegal={f['illegal']}, tables say {legal}"
             if legal is None: cov.hit("ext_illegal", nm)
     for x in draw(st.integers(0, M32), 3000, seed=5):
-        if x & 0x7F in BASE_OPS + [ext.C0, ext.C1]: continue
+        if x & 0x7F in BASE_OPS + [ext.C0, ext.C1, ext.C2]: continue
         c, *_ = await dec(dut, x)
         assert ref.ctrl_fields(c)["illegal"] == 1, f"unknown opcode {x & 0x7F:#x} must be illegal"
         cov.hit("ext_illegal", "reserved_opcode")
