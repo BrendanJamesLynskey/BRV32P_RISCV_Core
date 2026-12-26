@@ -1,8 +1,8 @@
 ---
 title: BRV32P Verification Plan
 docnum: BRV32P-VP
-revision: 1.18
-date: 2026-12-14
+revision: 1.19
+date: 2026-12-26
 status: Released
 abstract: How the BRV32P RV32IMAC core and SoC are verified, and what the evidence shows. It sets out the verification strategy and its layers (Spike lockstep, riscv-formal and SVA proofs, constrained-random programs with functional coverage, cocotb and pyuvm unit benches, a UVM 1.2 environment, mutation testing, a board soak and side-channel checks), the environments, the testpoints and coverage model, the staged sign-off criteria V1 to V4 with their status, the results, the regression, and the gaps that remain with the plan for each.
 ---
@@ -30,6 +30,7 @@ abstract: How the BRV32P RV32IMAC core and SoC are verified, and what the eviden
 | 1.16 | 2026-12-14 | Brendan Lynskey | The Keccak instruction (RS 1.20): REQ-PERF-3 result 164,293 cycles (163,523 with B); how riscv-formal covers the unit (an ALTOPS stand-in) and what checks the permutation; unit-bench bins 454 (three decoder rules) |
 | 1.17 | 2026-12-14 | Brendan Lynskey | REQ-PERF-3 row: the fastest build on the board (RS 1.21, brief 17), Decaps 426,789 cycles, equal to RTL simulation of the same program; no status changed |
 | 1.18 | 2026-12-14 | Brendan Lynskey | Gap G2 and REQ-VER-2 evidence (brief 18, RS 1.22): `reg`, `pc_bwd`, `causal` and `unique` proved unbounded on riscv-formal's own harnesses (k-induction with proved lemmas), in CI; full-depth run 49284822236 |
+| 1.19 | 2026-12-26 | Brendan Lynskey | Branch sdot4-sim only (RS 1.23, REQ-EXT-7, Pending): the decoder bench has one more rule for `sdot4` and `sdot4u`, so the unit benches declare 455 bins (399 unit, 56 cache); no other check changed |
 
 This plan is built from the repository by `tools/docs/build_docs.py`. The requirement tables, the test-plan tables
 and the sign-off table are copied in at build time from `doc/specification.md` and `doc/verification/testplan.md`,
@@ -326,7 +327,7 @@ Functional coverage is collected at three levels, each with its empty cells list
 | Source | Model | Size | Result |
 |---|---|---|---|
 | covtrace (all Icarus runs) | six bin sets crossed from the pipeline trace | 167 cells across branch, cache, fwd, stall, trap, value | see Figure 4; every set at or above 80% |
-| Unit benches | declared bins per bench (`Cover`), D-cache `DcacheCoverage` | 454 bins (398 unit, 56 cache) | 454 of 454 |
+| Unit benches | declared bins per bench (`Cover`), D-cache `DcacheCoverage` | 455 bins (399 unit, 56 cache) | 455 of 455 |
 | UVM `brv32p_cov` | `cg_instr` (class x hazard), `cg_irq`/`cg_irq_res` (cause x instruction before and after, five situations), `cg_mem` | 126 bins | 104 of 126: a stated gap |
 
 ![Functional coverage from the pipeline traces (covtrace): share of cells hit per bin set by the directed tests, the ISA tests, 40 random seeds and all together; labels give the cells hit by all sources. Simulation (Icarus). Source: doc/verification/02-random-and-coverage.md, section 3 (tests/random/logs/coverage_tables.txt).](fig/vp_coverage.svg)
@@ -400,7 +401,7 @@ the directed tests kill 11 of 11 seeded RTL faults (`tests/mutants/`, run nightl
 | K3 | AXI fabric properties | pass, unbounded (`abc pdr`, 15 s) | proof | `01-formal.md` |
 | K4 | D-cache against flat memory | pass, BMC depth 11 | proof, bounded | `01-formal.md` |
 | K5 | Random programs in lockstep | 40 of 40 seeds per pull request, 300 nightly; with the A extension 300 of 300 seeds | simulation | `02-random-and-coverage.md`, `doc/a_extension.md` |
-| K6 | Unit benches and D-cache environment | 43 of 43 tests; 454 of 454 bins | simulation | `03-cocotb-pyuvm.md` |
+| K6 | Unit benches and D-cache environment | 43 of 43 tests; 455 of 455 bins | simulation | `03-cocotb-pyuvm.md` |
 | K7 | Eviction under load (REQ-MEM-3) | 483 evictions in 622 accesses, 581 held, all checked | simulation | `03-cocotb-pyuvm.md` |
 | K8 | Mutation check | 255 of 262 killed (97%); the 7 survivors are equivalent | simulation | `03-cocotb-pyuvm.md` |
 | K9 | UVM regression | 56 of 56 runs; 72,086 instructions compared with Spike; 1,164 interrupts checked (677 timer, 487 external, 59 nested) | simulation, local | `04-uvm.md` |

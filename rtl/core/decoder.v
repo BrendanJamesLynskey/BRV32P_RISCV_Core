@@ -304,6 +304,15 @@ module decoder (
           ctrl[`CTRL_ILLEGAL] = 1'b1;
       end
 
+      // Xbrvdsp int8 dot product (dsp_unit.v): sdot4 (funct7 0) and sdot4u (1)
+      // add four products to acc and write no register
+      OP_CUSTOM2: begin
+        if (funct3 == 3'b000 && (funct7 == 7'b0000000 || funct7 == 7'b0000001) && rd_addr == 5'd0)
+          ;                                           // sdot4, sdot4u
+        else
+          ctrl[`CTRL_ILLEGAL] = 1'b1;
+      end
+
       OP_CUSTOM1: begin
         if (funct3 == 3'b000 && (funct7 == 7'b0000000 || funct7 == 7'b0000001 || funct7 == 7'b0000011) &&
             rs2_addr == 5'd0 && rd_addr[4:2] == 3'b000)

@@ -1,8 +1,8 @@
 ---
 title: BRV32P Datasheet
 docnum: BRV32P-DSH
-revision: 1.14
-date: 2026-12-14
+revision: 1.15
+date: 2026-12-26
 status: Released
 abstract: BRV32P is a 32-bit RISC-V soft core (RV32IMACB, Machine mode) with a five-stage in-order pipeline, branch prediction, an 8 KB instruction cache and a 2 KB data cache, an AXI4-Lite fabric and a small peripheral set. It implements the ratified B extension (Zba, Zbb, Zbs), Zcb and Zicond, and adds the ratified scalar-cryptography extensions (Zbkb, Zbkc, Zbkx, Zknh, Zkne, Zknd), a Zkr entropy source, and its own Xbrvdsp extension for signal processing, finite fields and ML-KEM arithmetic. This datasheet gives the features, interfaces, parameters, memory map, performance, FPGA and ASIC implementation results, security features, software support, verification status and known limitations. Every number names its source document and whether it was measured on the board, came from simulation or is a tool estimate.
 ---
@@ -532,7 +532,7 @@ The verification plan and its status are in **BRV32P-VP**; this is the short for
 | riscv-formal | 115 of 115 checks pass to depth 12–28 in CI; at the full `checks.cfg` depths all 115 pass (run 48812704778, 11 Dec 2026): `pc_fwd` proved unbounded (k-induction with proved helper invariants), `liveness` at its derived horizon of 41; multiply and divide are stand-ins there, the real units proved on their own (the core's 32-bit multiply for all operands, the divider unbounded) | Formal | `doc/specification.md`, REQ-ISA-4 |
 | AXI and cache proofs | Fabric unbounded; I-cache and D-cache against a flat memory, one tracked word at any address, unbounded (k-induction, 2 and 4 sets) | Formal | `doc/verification/01-formal.md` |
 | Random programs | 40 seeds on every pull request, more nightly | Sim | `doc/verification/02-random-and-coverage.md` |
-| Unit and pyuvm benches | All pass; 454 of 454 coverage bins; 255 of 262 seeded faults killed | Sim | `doc/verification/03-cocotb-pyuvm.md` |
+| Unit and pyuvm benches | All pass; 455 of 455 coverage bins; 255 of 262 seeded faults killed | Sim | `doc/verification/03-cocotb-pyuvm.md` |
 | UVM 1.2 bench (xsim) | 56 of 56 runs; 72,086 instructions match Spike; 1,164 interrupts checked | Sim | `doc/verification/04-uvm.md` |
 | Board soak | 431,759 random programs against Spike, 21.7 billion instructions, 19.5 million interrupts; 0 mismatches outside a documented Spike reservation artefact | Board | `doc/board_soak.md` |
 
@@ -713,3 +713,4 @@ The board build and loading procedure are in `doc/board_bringup.md`; the ten-min
 | 1.12 | 2026-12-14 | Brendan Lynskey | Masked Decaps row: 4,414,267 cycles (reference C) and 3,831,869 (Xbrvdsp), 5.87 and 8.93 times the unmasked, after the masked sampling moved to one assembly routine per polynomial (RS 1.19; RTL simulation) |
 | 1.13 | 2026-12-14 | Brendan Lynskey | The Keccak instruction (RS 1.20): product summary, ML-KEM rows with the instruction (Decaps 164,293 cycles, 4.55× over the reference), the PERF row, the improvement list; coverage bins 454 |
 | 1.14 | 2026-12-14 | Brendan Lynskey | ML-KEM board row: the fastest build on the board (KeyGen 7.49, Encaps 7.63, Decaps 8.54 ms at 50 MHz, equal to RTL simulation; was 25.8, 26.2, 27.9 ms with the 64-bit Keccak); the masked Decaps on the board; the reference C on the board for one key; the FIR audio path on the board (RS 1.21, brief 17). |
+| 1.15 | 2026-12-26 | Brendan Lynskey | Coverage bins of the unit benches recounted, 455 of 455 (branch sdot4-sim, RS 1.23); nothing else changed |

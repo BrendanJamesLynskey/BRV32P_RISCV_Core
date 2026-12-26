@@ -50,7 +50,7 @@ A stage is signed off when every row's threshold is met; a row that is not is a 
 | V2 | fixed-seed random batch in lockstep | 100% of 40 seeds | 40 of 40 |
 | V2 | coverage per bin set, all sources together | at least 80% of cells, every empty cell listed | branch 91.7, fwd 86.5, stall 84.8, trap 85.7, value 92.6 |
 | V3 | unit benches | 100% of tests pass | 43 of 43 (with the cache environment at two sizes) |
-| V3 | unit and cache coverage | every declared bin hit | 454 of 454 bins |
+| V3 | unit and cache coverage | every declared bin hit | 455 of 455 bins |
 | V3 | mutation check | at least 90% killed per block, every survivor explained | 255 of 262 (97%); the 7 survivors are equivalent faults, explained |
 | V3 | REQ-MEM-3, eviction under load | at least 100 evictions in a run with slow memory and hold, all checked | 483 evictions in one run |
 | V3 | nightly | the nightly workflow's numbers are published | `site/data/nightly_history.json` and the `nightly-results` branch (runs recorded since 30 Nov 2026) |

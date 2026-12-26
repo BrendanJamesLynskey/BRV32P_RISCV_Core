@@ -526,3 +526,69 @@ scheduled one for its unmasked values. The unit is not safe on shares: chi is no
 one share does not give a share of the result, and loading both shares into one state would recombine the secret in the
 unit's flip-flops. Making it safe would need a masked round in hardware (two share states and fresh randomness for chi),
 and its own leakage assessment.
+
+## sdot4 and sdot4u: an int8 dot product (branch `sdot4-sim`, simulation only, not merged)
+
+A neural-network layer is multiply-accumulate on 8-bit values. `dmac` does two 16-bit taps per instruction, so an int8
+layer run on it uses data twice as wide as it needs. This step adds two instructions that do four int8 taps each. It
+exists only on the branch `sdot4-sim`, in RTL simulation: nothing is built for the board, and it is not merged (the
+owner's choice of 26 Dec 2026, so that the STFT board evidence on main is not disturbed). The same operation is Arm's
+SDOT and USDOT; this is the same idea, with a 40-bit accumulator.
+
+### The instructions
+
+Custom-2 (opcode 1011011, 0x5B), R-type, funct3 000, rd 0 (a non-zero rd, funct7 above 1, or a funct3 other than 000 is an illegal instruction).
+
+| Instruction | funct7 | Effect |
+|---|---|---|
+| `sdot4 rs1, rs2` | 0000000 | `acc += sum over i = 0..3 of int8(rs1.byte[i]) * int8(rs2.byte[i])` |
+| `sdot4u rs1, rs2` | 0000001 | `acc += sum over i = 0..3 of uint8(rs1.byte[i]) * int8(rs2.byte[i])` |
+
+The accumulator is the 40-bit `acc` of `dsp_unit.v`; it is cleared with `acc.set` and read with `acc.rd`, `acc.rdl` and
+`acc.rdx`, as for `dmac`. A sum of four products fits in 18 bits signed, so one instruction cannot overflow the 40-bit
+accumulator; only the running sum wraps, at 40 bits, as `mac` does. The `.insn` form is `.insn r 0x5b, 0, 0, x0, rs1, rs2`
+(`sdot4u` funct7 1). There is no `.lp` form: end a hardware loop with `lp.end`.
+
+### Micro-architecture
+
+The unit is the one that holds `acc` (`dsp_unit.v`), built as `dmac` now is: the instruction is committed as it moves from
+EX to MEM (not while held, not if a trap flushes it), the four products and their sum are formed in MEM from the operands
+registered at the end of EX, and `acc` changes the cycle after. Back-to-back `sdot4` accumulate one a cycle, and an
+`acc.rd*` behind one is held as it is behind a `dmac`. The core passes custom-2 to the unit as funct3 000 with funct7 bit 6
+set, which no custom-0 update uses (bit 6 marks a loop end and is masked off). The decoder accepts custom-2 only for the
+two encodings. When an instruction is flushed the EX/MEM operand registers are cleared, so a committed but flushed `sdot4`
+would add zero. Formal builds (`RISCV_FORMAL_ALTOPS`) replace the four products by a cheap function of the operands, as
+they do the multiplier, so the proofs cover decode, hold, write-back and forwarding and not the sum.
+
+### Verification
+
+| Check | What it covers |
+|---|---|
+| `tests/directed/sdot4.S` (from `gen_sdot4.py`, own Python model, `--check` in CI), in Spike lockstep (`xbrvdsp.cc`: `sdot4`, `sdot4u`) | extreme lane values, both forms, in all pairs of nine operands; 120 random pairs; the guard bits and the wrap at 40 bits; forwarding and load operands; `acc.rd` straight behind; mixed with `dmac` and `msu`; a hardware loop over `lw.a`; squashed by a trap; illegal custom-2 words |
+| decoder bench (`ext_encodings.py`: one rule, plus near misses and all other custom-2 words illegal) | the encoding table |
+| CI formal on the pull request (riscv-formal fast subset with the ALTOPS stand-in, the SVA proofs, the unbounded lemmas of RS 1.22) | decode, hold, write-back, forwarding; the lemmas are unchanged |
+| `tests/directed/sdot4_mutants.sh` | twelve mutants of the unit, the core wiring and the decoder; each must fail the directed test (one is reported as equivalent, see the script) |
+
+### Result: the 2,048-MAC dense layer (64 inputs by 32 outputs)
+
+`tests/bench/dense_sdot4.c`, built `-O2 rv32imc`, run by `tests/bench/run_dense_sdot4.sh` on the RTL of this branch
+(Icarus, 64 KB memory). Every kernel gives the 32 outputs of the plain loop (the program returns pass only if they all
+match). Cycles between two markers, warm pass (the second), from the pipeline trace; the D-cache stall cycles in the same
+window are shown separately, because the int16 `dmac` kernels use 4 KB of weights, which does not fit the 2 KB data
+cache, and the int8 kernels use 2 KB. Every figure is RTL simulation.
+
+| Kernel (same loop style in each comparison) | Cycles | of which D-cache stall | Cycles without that stall | Per MAC |
+|---|---|---|---|---|
+| plain RV32IMC, int8, C loop | 17,240 | 390 | 16,850 | 8.42 |
+| `dmac` int16, C loop (two `dmac` a pass) | 9,500 | 3,432 | 6,068 | 4.64 |
+| `sdot4` int8, C loop (four `sdot4` a pass) | 3,271 | 390 | 2,881 | 1.60 |
+| `dmac` int16, `lw.a` and hardware loop (`lp.end`) | 7,423 | 3,432 | 3,991 | 3.62 |
+| `dmac` int16, `lw.a` and `dmac.lp` | 6,924 | 3,432 | 3,492 | 3.38 |
+| `sdot4` int8, `lw.a` and hardware loop (`lp.end`) | 2,589 | 390 | 2,199 | 1.26 |
+
+Like for like: `sdot4` in a C loop is 5.3 times faster than the plain loop and 2.9 times faster than the `dmac` C loop;
+without the data-cache stall of the larger int16 data the `dmac` C loop is 2.1 times slower (6,068 against 2,881 cycles).
+With `lw.a` and the hardware loop closed by `lp.end`, `sdot4` is 6.7 times faster than the plain C loop and 2.9 times faster
+than the same loop with `dmac` (1.8 times without the stall). The `dmac.lp` form ends the loop in the last `dmac` and saves
+an instruction a pass, which `sdot4` does not have; against it the gain is 2.7 times (1.6 times without the stall).
+The kernel leaves out the per-output step (bias, shift and clamp to int8), so a real layer is slower than these figures.

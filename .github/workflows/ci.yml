@@ -60,6 +60,9 @@ jobs:
       - name: The Keccak directed test is what its generator writes (tests/directed/gen_kc.py)
         run: python3 tests/directed/gen_kc.py --check
 
+      - name: The sdot4 directed test is what its generator writes (tests/directed/gen_sdot4.py; branch sdot4-sim)
+        run: python3 tests/directed/gen_sdot4.py --check
+
       - name: Run ISA tests (rv32ui, um, uc and ua, plain and with C; rv32uzba, uzbb and uzbs, the B extension, and rv32uzicond; the directed tests, including the A extension's amo_*, zb, zcb and zicond)
         run: SPIKE="$HOME/spike/bin/spike" tests/isa/run_isa.sh
 
@@ -88,6 +91,9 @@ jobs:
       - name: Run DSP benchmarks
         run: SPIKE="$HOME/spike/bin/spike" tests/bench/run_bench.sh
 
+      - name: int8 dense layer with sdot4, dmac and plain loops (tests/bench/dense_sdot4.c; RTL simulation on this commit; branch sdot4-sim)
+        run: SPIKE="$HOME/spike/bin/spike" tests/bench/run_dense_sdot4.sh
+
       - name: Benchmark cycles against the committed baseline (REQ-PERF-4)
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
@@ -114,6 +120,9 @@ jobs:
 
       - name: Cache model smoke test (the model must reproduce the RTL's miss counts)
         run: tests/bench/cache_sweep.sh smoke
+
+      - name: sdot4 mutants (each must fail tests/directed/sdot4.S; branch sdot4-sim)
+        run: tests/directed/sdot4_mutants.sh
 
       - name: Upload results
         if: always()

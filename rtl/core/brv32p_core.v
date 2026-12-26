@@ -513,6 +513,10 @@ module brv32p_core #(
   // it moves from EX to MEM (not while held, and not if a trap flushes it);
   // its products are formed in MEM and acc changes the cycle after
   wire dsp_ex = valid_ex && (raw_ex[6:0] == OP_CUSTOM0) && !ctrl_ex[`CTRL_ILLEGAL];
+  // sdot4 and sdot4u (custom-2) are accumulator updates too: the unit sees them
+  // as funct3 000 with funct7 bit 6 set (bit 6 of a custom-0 funct7 is never
+  // set here: it marks a loop end and is masked off below)
+  wire sd_ex  = valid_ex && (raw_ex[6:0] == OP_CUSTOM2) && !ctrl_ex[`CTRL_ILLEGAL];
   wire [31:0] dsp_result;
   wire        acc_wait;     // an accumulator update is in MEM
   // The MEM-stage operands the DSP unit reads (rs1 a multiply's first operand,
@@ -523,9 +527,9 @@ module brv32p_core #(
   dsp_unit u_dsp (
     .clk    (clk),
     .rst_n  (rst_n),
-    .update (dsp_ex && !mem_stall && !stall_ex && !flush_mem),
-    .funct7 ({1'b0, raw_ex[30:25]}),   // bit 6 marks a loop end (loop_unit.v)
-    .funct3 (raw_ex[14:12]),
+    .update ((dsp_ex || sd_ex) && !mem_stall && !stall_ex && !flush_mem),
+    .funct7 (sd_ex ? {6'b100000, raw_ex[25]} : {1'b0, raw_ex[30:25]}),   // bit 6 marks a loop end (loop_unit.v); here sdot4 (bit 6 set)
+    .funct3 (sd_ex ? 3'b000 : raw_ex[14:12]),
     .a      (rs1_fwd),
     .b      (rs2_fwd),
     .sh     (raw_ex[24:20]),
@@ -540,7 +544,7 @@ module brv32p_core #(
   // accumulator update (funct3 000) is in EX or MEM (dsp_unit.v)
   wire acc_rd_id = instr_id[6:0] == OP_CUSTOM0 &&
                    (instr_id[14:12] == 3'b001 || instr_id[14:12] == 3'b010 || instr_id[14:12] == 3'b011);
-  wire acc_use   = acc_rd_id && ((dsp_ex && raw_ex[14:12] == 3'b000) || acc_wait);
+  wire acc_use   = acc_rd_id && ((dsp_ex && raw_ex[14:12] == 3'b000) || sd_ex || acc_wait);
 
   // Xbrvdsp: packed GF(2^8) multiply (funct3 101); gf.cfg updates poly
   // like a MAC updates acc

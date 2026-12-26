@@ -1,7 +1,7 @@
 """The Xbrvdsp / address-generator / loop / GF / mod-q encodings, as the documentation tables list them
 (doc/dsp_extension.md, doc/finite_fields.md, doc/lattice_crypto.md; the Keccak instructions in doc/dsp_extension.md). One rule per instruction:
 (name, major opcode, constraints on the fields, writes rd?). A field not named is free (random in the bench)."""
-C0, C1 = 0x0B, 0x2B
+C0, C1, C2 = 0x0B, 0x2B, 0x5B
 
 # Each rule: dict of fixed fields among f3, f7, f7lo6 (funct7[5:0] with bit 6 free: the .lp forms), rd, rs1, rs2, imm
 # imm is the 12-bit I-type immediate (instr[31:20]); an 'imms' set lists the allowed values.
@@ -29,6 +29,8 @@ RULES = [
     ("kc.wr", C0, dict(f3=7, f7=0, rd_hi0=25), False),
     ("kc.rdl/kc.rdh", C0, dict(f3=7, f7={1, 2}, rs1=0, rs2_hi0=25), True),
     ("kc.perm", C0, dict(f3=7, f7=3, rd=0, rs1=0, rs2=0), False),
+    # custom-2 (branch sdot4-sim): int8 dot product into acc
+    ("sdot4/sdot4u", C2, dict(f3=0, f7={0, 1}, rd=0), False),
     # custom-1: address generators and the hardware loop
     ("ar.set/ar.cfg/ar.mode", C1, dict(f3=0, f7={0, 1, 3}, rs2=0, rd_hi0=4), False),   # rd = N (0..3)
     ("lp.set/lp.sets", C1, dict(f3=0, f7=2, rs2=0, rd_hi0=2), False),                  # rd = 0 or 1

@@ -5,6 +5,10 @@
 // instructions that use it (custom-0 opcode; doc/dsp_extension.md):
 //   funct3 000: mac (funct7 0), dmac (1), msu (2), acc.set (4),
 //               acc.seth (5, acc[39:32] = rs1[7:0]): update acc
+//   custom-2 (0x5B, funct3 000, rd 0): sdot4 (funct7 0) and sdot4u (1): acc +=
+//               the sum of four int8 products, a.lane[i] * b.lane[i] (sdot4: a
+//               signed; sdot4u: a unsigned, b always signed). The core passes them
+//               in here as funct3 000 with funct7 bit 6 set. Branch sdot4-sim only.
 //   funct3 001: acc.rd  rd, sh   rd = sat32((acc + round) >> sh)
 //   funct3 010: acc.rdh rd, sh   rd = sat16((acc + round) >> sh)
 //   funct3 011: acc.rdl rd (funct7 0) = acc[31:0]; acc.rdx rd (1) =
@@ -82,15 +86,32 @@ module dsp_unit (
   wire [31:0] b_m = pend_m ? b_mem : 32'd0;
   wire signed [31:0] q_lo = $signed(a_m[15:0])  * $signed(b_m[15:0]);
   wire signed [31:0] q_hi = $signed(a_m[31:16]) * $signed(b_m[31:16]);
-  reg  signed [31:0] p_lo, p_hi;                 // p_lo holds a for acc.set and acc.seth
+  reg  signed [31:0] p_lo, p_hi;                 // p_lo holds a for acc.set and acc.seth, or the four-lane sum for sdot4
+
+  // sdot4 and sdot4u: four int8 products and their sum (18 bits signed:
+  // at most 4 * 128 * 128 = 65536, and 4 * 255 * -128 at the other end)
+  wire        sd_m = f7_m[6];
+  wire        sd_u = f7_m[0];                    // sdot4u: the a lanes are unsigned
+  wire signed [8:0] sa0 = {sd_u ? 1'b0 : a_m[7],  a_m[7:0]};
+  wire signed [8:0] sa1 = {sd_u ? 1'b0 : a_m[15], a_m[15:8]};
+  wire signed [8:0] sa2 = {sd_u ? 1'b0 : a_m[23], a_m[23:16]};
+  wire signed [8:0] sa3 = {sd_u ? 1'b0 : a_m[31], a_m[31:24]};
+`ifdef RISCV_FORMAL_ALTOPS
+  // Formal builds replace the products by a cheap stand-in (as the multiplier
+  // is): the checks then cover decode, hold, write-back and forwarding, not the sum
+  wire signed [31:0] sd_sum = ($signed(a_m) + $signed(b_m)) ^ (sd_u ? 32'h3c5a_96e1 : 32'h0f1e_2d3c);
+`else
+  wire signed [31:0] sd_sum = sa0 * $signed(b_m[7:0])  + sa1 * $signed(b_m[15:8]) +
+                              sa2 * $signed(b_m[23:16]) + sa3 * $signed(b_m[31:24]);
+`endif
 
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
       p_lo <= 32'sd0;
       p_hi <= 32'sd0;
     end else if (pend_m) begin
-      p_lo <= set_m ? $signed(a_m) : q_lo;
-      p_hi <= set_m ? 32'sd0 : q_hi;
+      p_lo <= set_m ? $signed(a_m) : sd_m ? sd_sum : q_lo;
+      p_hi <= (set_m || sd_m) ? 32'sd0 : q_hi;
     end
   end
 
@@ -103,6 +124,8 @@ module dsp_unit (
     case (f7_w)
       7'b0000001: acc_next = acc + p_lo_x + p_hi_x;            // dmac
       7'b0000010: acc_next = acc - p_lo_x;                     // msu
+      7'b1000000,
+      7'b1000001: acc_next = acc + p_lo_x;                     // sdot4, sdot4u (p_lo: the four-lane sum)
       7'b0000100: acc_next = p_lo_x;                           // acc.set
       7'b0000101: acc_next = {p_lo[7:0], acc[31:0]};           // acc.seth
       default:    acc_next = acc + p_lo_x;                     // mac

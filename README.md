@@ -112,6 +112,7 @@ BRV32P_RISCV_Core/
 │   │   ├── zk_unit.v                 # Zba, Zbb, Zbs (B), Zicond and Zbkb, Zbkc, Zbkx, Zknh, Zkne, Zknd (scalar cryptography)
 │   │   ├── mq_unit.v                 # ML-KEM arithmetic mod q (two 16-bit lanes; products in MEM)
 │   │   ├── keccak_unit.v             # Keccak-f[1600]: the 1,600-bit state and one round a cycle (kc.wr, kc.rdl, kc.rdh, kc.perm)
+│   │   # sdot4 and sdot4u (custom-2, branch sdot4-sim only) are in dsp_unit.v: four int8 products summed into acc in MEM
 │   │   ├── mq_finish.v               # mod-q finish: every candidate a ± t − k·q at once, two selects (proven equal to the series form)
 │   │   ├── branch_predictor.v        # BTB + direction predictor: BP_KIND 0-4 (static, 1-bit, 2-bit default, gshare, tournament)
 │   │   ├── hazard_unit.v             # Forwarding and stall logic
@@ -149,7 +150,7 @@ BRV32P_RISCV_Core/
 │   │   ├── lockstep.py               # Compare the commit log with Spike's (streamed)
 │   │   ├── elf2hex.py                # ELF image → $readmemh hex
 │   │   └── env/                      # Bare-metal test environment (riscv_test.h, link.ld)
-│   ├── directed/                     # Own tests: FENCE.I, misaligned traps, interrupts, uncached peripherals; the caches' sizes and write-through (cache_geom.S, dcache_wt.S with dcache_wt.chk), the reset state (reset_state.S), the timer interrupt latency (irq_latency.S); zb.S, zcb.S and zicond.S (every B-extension, Zcb and Zicond instruction, written by gen_zb.py and gen_zcb.py from the Python model of the specification); kc.S (the Keccak instructions, written by gen_kc.py)
+│   ├── directed/                     # Own tests: FENCE.I, misaligned traps, interrupts, uncached peripherals; the caches' sizes and write-through (cache_geom.S, dcache_wt.S with dcache_wt.chk), the reset state (reset_state.S), the timer interrupt latency (irq_latency.S); zb.S, zcb.S and zicond.S (every B-extension, Zcb and Zicond instruction, written by gen_zb.py and gen_zcb.py from the Python model of the specification); kc.S (the Keccak instructions, written by gen_kc.py); sdot4.S (the int8 dot-product instructions, branch `sdot4-sim` only, written by gen_sdot4.py; `sdot4_mutants.sh` runs its mutants)
 │   ├── units/                        # cocotb unit benches (ALU, B extension, divider, decoder, RV32C, hazard unit, CSR file, branch predictor, GPIO, timer, UART), reference models, mutants (test_zb.py: Zba, Zbb, Zbs)
 │   ├── regress/                      # Nightly summary, history, and check_bins.py (CI fails on an unhit coverage bin or a stale bin count)
 │   ├── formal/                       # riscv-formal wrapper and checks, run_subset.sh; sva/ (fabric, I-cache, D-cache, divider and multiply proofs), run_sva.sh, cache_mutants.sh, mul_mutants.sh, pcfwd_mutants.sh; brv32p/pcfwd_props.vh (helper invariants of the unbounded pc_fwd proof); insns_a (A-extension specs), insns_b.txt (the 29 B-extension instructions)
@@ -157,6 +158,7 @@ BRV32P_RISCV_Core/
 │   ├── power/                        # Power from simulated activity: ML-KEM polynomial-product workload, SAIF from xsim
 │   ├── bench/                        # DSP, crypto, finite-field and ML-KEM benchmarks (C), data generator, ML-KEM model, cycle report
 │   │   ├── run_bench.sh              # The kernel benchmarks (dsp.elf): build, run, lockstep, report
+│   │   ├── run_dense_sdot4.sh        # Branch sdot4-sim only: the 2,048-MAC int8 dense layer (dense_sdot4.c) in six loop styles: build, run, report
 │   │   ├── check_cycles.py           # CI gate (REQ-PERF-4): each kernel's cycles against cycle_baseline.json; an increase fails unless recorded
 │   │   ├── check_irq_latency.py, irq_latency_bound.json  # CI guard (REQ-INT-6): the interrupt latency of each situation in directed/irq_latency against its bound
 │   │   ├── cpi_breakdown.py          # CPI by cause from a pipeline trace (H&P App. C form); sums checked
@@ -568,7 +570,7 @@ Verification asks whether the core meets its specification ([doc/specification.m
 | Benchmark cycle gate (REQ-PERF-4) | The 70 kernels of `tests/bench/run_bench.sh` against `tests/bench/cycle_baseline.json` (`check_cycles.py`, in CI): an increase, a missing kernel or a baseline raised without an `accepted` entry fails | pass |
 | Pipeline trace | Every ISA and directed test: the rebuilt pipeline matches the RTL's stage registers every cycle, and its retirements match the retire trace | all check |
 | SoC testbench + cocotb | Directed SoC program: GPIO, UART byte, caches, predictor training, ECALL | 30/30, 14/14 |
-| cocotb unit benches and pyuvm D-cache environment (V3) | ALU, B extension, divider, decoder, RV32C, hazard unit, CSR file, branch predictor against Python models; the D-cache and AXI fabric under random, eviction-storm and peripheral-bypass sequences | 21/21 and 22/22 (4 and 64 sets), 454/454 coverage bins |
+| cocotb unit benches and pyuvm D-cache environment (V3) | ALU, B extension, divider, decoder, RV32C, hazard unit, CSR file, branch predictor against Python models; the D-cache and AXI fabric under random, eviction-storm and peripheral-bypass sequences | 21/21 and 22/22 (4 and 64 sets), 455/455 coverage bins |
 | ML-KEM-512 on the core (`tests/bench/run_kem.sh`) | KeyGen, Encaps, Decaps and a rejected Decaps, reference and Xbrvdsp builds, each in lockstep with Spike and checked byte for byte against the ACVP-checked model | both match |
 | Verilator lint | `-Wall`, with four documented waivers | clean |
 
