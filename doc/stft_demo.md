@@ -306,7 +306,7 @@ Vivado figures *tool estimate*.
 **R5 is still not met, and the Xbrvdsp frame is 8 % slower than the 30 Nov simulation (120,894, 73.8 %).** The firmware did not
 change (the Spike instruction count is the same, 11,182,409). The cause is the commit of 2 Dec 2026 that pipelined the multiply-accumulate (`d02c0b0`, `doc/dsp_extension.md`: each `acc.rdh` now waits two cycles behind its `dmac`). The same firmware on the RTL at the parent of that commit gives 167,780 plain and 120,894 Xbrvdsp (the 30 Nov figures, reproduced exactly), and on that commit itself 167,780 plain and 131,134 Xbrvdsp (80.0 %): the 512-point FFT goes from 92,608 to 101,824 cycles and the window and copy from 11,138 to 12,162, while the plain build, which does not use `dmac`, does not move. Later core changes bring the Xbrvdsp frame from 131,134 to 130,844 (RTL simulation, Verilator 5.020, `SIM_RTL_ROOT` pointing at each commit's tree). The board figures above (121,475 to 123,543 cycles) are from the
 1 Dec bitstream, which predates the core changes since, so they do not describe the current core; the board has not yet been read on
-a build of current main in this document (a build of main with the test harness, for setting the switches over the UART, is ready: below, and the board reading has not been made yet). The simulated frame still fits in one hop, so no frame is dropped.
+a build of current main in this document (a build of main with the test harness, for setting the switches over the UART, is ready: below, read on the board on 27 Dec, next section). The simulated frame still fits in one hop, so no frame is dropped.
 
 **Vivado, one bitstream on current main** (`scripts/vivado_board.tcl ... STFT=1`, Vivado 2025.2, xc7a100t, 26 Dec 2026; reports in
 `doc/data/stft_vivado_2026-12-26/`; bitstream sha256 `2005449760af97c8...`): core clock (50 MHz) setup WNS **+1.510 ns**, hold WNS
@@ -321,6 +321,33 @@ the core changes since 30 Nov (the B extension, Zcb and Zicond among them); the 
 core clock setup WNS **+2.392 ns**, hold +0.017 ns; pixel clock setup +3.556 ns, hold +0.119 ns; no failing endpoint; 22,060 LUTs (34.8 %), 52 of 135
 block-RAM tiles, 18 DSP48; bitstream sha256 `a9f7727781937bd2...`. The harness lets `tests/harness/stft_board_run.py` set SW0, SW1, SW2, SW5:3 and SW9 over
 the UART (SW15 down) and read the stream's cycles per frame, dropped flag and sequence numbers for each variant; the picture needs the capture chain.
+
+### Board readings of current main (27 Dec 2026, harness build)
+
+Bitstream `a9f7727781937bd2...` (main 6ac20aa, `HARNESS_EN=1`), loaded into configuration SRAM over JTAG; nothing written to flash.
+Switches set over the UART; the USB stream read by `tests/harness/stft_board_run.py`, 8 to 10 seconds per variant, after two
+frames are skipped. All figures are *board measurement*; logs, JSON and frame grabs are in `doc/board_evidence/2026-12-27/`.
+
+| Variant | Frames read | Cycles per frame: min, mean, max | Mean share of the hop | Frames flagged dropped | Sequence gaps |
+|---|---|---|---|---|---|
+| Plain, 1 kHz tone | 2,404 | 166,553, 167,491, 169,405 | 102.2 % | 11 | 0 |
+| Xbrvdsp, 1 kHz tone | 2,461 | 130,974, 131,987, 133,767 | 80.6 % | 0 | 0 |
+| Xbrvdsp, microphone (quiet room) | 2,460 | 130,831, 131,809, 133,999 | 80.4 % | 0 | 0 |
+| Xbrvdsp, microphone (quiet room), 10 minutes | 183,145 | 130,467, 131,704, 134,712 | 80.4 % | 0 | 0 |
+| Xbrvdsp, chirp | 2,460 | 131,186, 132,099, 134,002 | 80.6 % | 0 | 0 |
+| Xbrvdsp, constant-Q view, 500 Hz tone (655,360-cycle hop) | 762 | 622,935, 623,290, 623,671 | 95.1 % | 0 | 0 |
+
+**R5 (60 % or less) is not met on the current core: 80.6 % on the board.** R4 (no dropped frames) holds for the Xbrvdsp build over
+a 10 minute run (`mic_10min.json`: 183,145 frames) and the shorter runs, not indefinitely; the plain build drops frames. The firmware's own readout of the load is 80 %.
+
+Frame grabs through the VGA capture chain (`board/stft_frame_check.py`): the 1 kHz tone passes all checks on both builds (the
+first Xbrvdsp grab after switching builds was a black frame; two further grabs passed). The chirp check passed on 3 of 6 grabs
+after a fresh load; the other 3 failed its frequency-range condition with a rising trace confined to the low end of the sweep.
+`chirp_5.png` reads 131,652 cycles, 80 %, 305 frames a second, latency 2.6 ms, dropped 0. The constant-Q picture was read by
+eye (`cqt_tone500.png`: peak 508 Hz, 623,402 cycles, 95 %). The on-screen DROPPED count is since the load, so grabs taken
+after the plain-build runs show the plain build's drops.
+
+The microphone with a sound source (speech or a whistle) has not been checked on this build.
 
 ### The VGA problem
 

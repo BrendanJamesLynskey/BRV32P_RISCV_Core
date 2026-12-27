@@ -1,0 +1,19 @@
+# 2026-12-27 22:54:40 repeat tone grabs (Xbrvdsp 1 kHz; the first grab at 22:52 was a black frame)
+remote eff 0x13
+PASS  frame: offset_x=0, offset_y=-1, grey_x=207.5, grey_y=148.0
+PASS  text: header_bright_pixels=15805, axis_label_bright_pixels=1956
+PASS  ticks: found=10, of=10
+PASS  colour_bar: brightness_rises_upward=True, median_error=20.125, p95_error=38.125, tol=60
+PASS  peak_line: expected_bin=13.11, measured_bin=13, contrast=182.4, fraction_of_newest_columns=1.0
+PASS  marker: marker_bin=13
+measured: {'peak_bin': 13, 'peak_hz': 991.8, 'peak_over_median': 182.4, 'marker_bin': 13}
+FRAME CHECK PASS
+remote eff 0x13
+PASS  frame: offset_x=0, offset_y=-1, grey_x=207.5, grey_y=148.0
+PASS  text: header_bright_pixels=15781, axis_label_bright_pixels=1956
+PASS  ticks: found=10, of=10
+PASS  colour_bar: brightness_rises_upward=True, median_error=20.125, p95_error=38.153125, tol=60
+PASS  peak_line: expected_bin=13.11, measured_bin=13, contrast=182.2, fraction_of_newest_columns=1.0
+PASS  marker: marker_bin=13
+measured: {'peak_bin': 13, 'peak_hz': 991.8, 'peak_over_median': 182.2, 'marker_bin': 13}
+FRAME CHECK PASS

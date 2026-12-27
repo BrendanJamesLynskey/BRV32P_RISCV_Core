@@ -1,0 +1,35 @@
+# 2026-12-27 22:52:29 capture-card frame checks, switches by harness
+== tone1k_dsp (switch word 0x13)
+remote eff 0x13
+FAIL  frame: offset_x=-16, offset_y=-16, grey_x=0.0, grey_y=0.0
+FAIL  text: header_bright_pixels=0, axis_label_bright_pixels=0
+FAIL  ticks: found=0, of=10
+FAIL  colour_bar: brightness_rises_upward=False, median_error=187.0, p95_error=255.0, tol=60
+FAIL  peak_line: expected_bin=13.11, measured_bin=2, contrast=0.0, fraction_of_newest_columns=0.0
+measured: {'peak_bin': 2, 'peak_hz': 152.6, 'peak_over_median': 0.0}
+FRAME CHECK FAIL
+exit 1
+== tone1k_plain (switch word 0x12)
+remote eff 0x12
+PASS  frame: offset_x=0, offset_y=-1, grey_x=207.3, grey_y=148.0
+PASS  text: header_bright_pixels=15717, axis_label_bright_pixels=1956
+PASS  ticks: found=10, of=10
+PASS  colour_bar: brightness_rises_upward=True, median_error=21.0, p95_error=38.0, tol=60
+PASS  peak_line: expected_bin=13.11, measured_bin=13, contrast=182.5, fraction_of_newest_columns=1.0
+PASS  marker: marker_bin=13
+measured: {'peak_bin': 13, 'peak_hz': 991.8, 'peak_over_median': 182.5, 'marker_bin': 13}
+FRAME CHECK PASS
+exit 0
+== chirp_dsp (switch word 0x7)
+remote eff 0x7
+PASS  frame: offset_x=0, offset_y=-1, grey_x=208.3, grey_y=148.0
+PASS  text: header_bright_pixels=15873, axis_label_bright_pixels=1956
+PASS  ticks: found=10, of=10
+PASS  colour_bar: brightness_rises_upward=True, median_error=21.0, p95_error=37.875, tol=60
+FAIL  chirp: columns_with_signal=512, fraction_non_decreasing=1.0, bin_range=[3, 8]
+measured: {'peak_bin': 8, 'peak_hz': 610.4, 'peak_over_median': 182.5, 'marker_bin': 8}
+FRAME CHECK FAIL
+exit 1
+== cqt_tone500 (switch word 0x20b)
+remote eff 0x20b
+grabbed

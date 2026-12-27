@@ -28,8 +28,9 @@
 <section class="hero"><div class="wrap">
   <p class="kicker"><a href="index.html">BRV32P</a> / demo</p>
   <h1>BRV32P on the board: <span class="hl">what runs, and what is measured</span></h1>
-  <p class="lead">A RISC-V core written from scratch in Verilog runs on a Nexys A7 FPGA board at 50 MHz. It computes a live spectrogram of a microphone in real time with its DSP extension, runs ML-KEM-512 key exchange in <a class="fact" href="https://github.com/BrendanJamesLynskey/BRV32P_RISCV_Core/blob/main/doc/kem_demo.md" title="source: doc/kem_demo.md">426,789</a> cycles for decapsulation, and has its requirements checked by Spike comparison, random programs on the board and formal proofs. Every figure below has its label beside it. A short list at the end says what has not been measured.</p>
-  <p>Labels: <b>board measurement</b> (read on the Nexys A7), <b>RTL simulation</b> (cycle-exact, the same firmware on the same Verilog), <b>formal proof</b> (a solver result) and <b>tool estimate</b> (a Vivado report). <a href="#labels">What each label means</a>.</p>
+  <p class="lead">BRV32P is a spec-driven, formally checked 32-bit RISC-V core with its own DSP and cryptography instructions, measured on a real FPGA board. It was built with agentic tooling for design and verification, against written requirements with acceptance criteria. Each figure says how it was obtained, and a target that is missed is shown as not met.</p>
+  <p>A RISC-V core written from scratch in Verilog runs on a Nexys A7 FPGA board at 50 MHz. It computes a live spectrogram of a microphone in real time with its DSP extension, runs ML-KEM-512 key exchange in <a class="fact" href="https://github.com/BrendanJamesLynskey/BRV32P_RISCV_Core/blob/main/doc/kem_demo.md" title="source: doc/kem_demo.md">426,789</a> cycles for decapsulation (board, 14 Dec 2026), and has its requirements checked by Spike comparison, random programs on the board and formal proofs. Every figure below has its label beside it. A short list at the end says what has not been measured.</p>
+  <p>Labels: <b>board measurement</b> (read on the Nexys A7), <b>RTL simulation</b> (cycle-exact, the same firmware on the same Verilog), <b>formal proof</b> (a solver result), <b>tool estimate</b> (a Vivado report), <b>published figure</b> (from another project) and <b>document status</b> (a count from the requirements specification). <a href="#labels">What each label means</a>.</p>
 </div></section>
 
 <section id="core" class="keysec"><div class="wrap">
@@ -38,26 +39,27 @@
   <ul>
     <li><b>Pipeline:</b> five stages (fetch, decode, execute, memory, write-back) with full forwarding, a branch predictor with a return-address stack, and 2-way instruction and data caches. <a href="index.html#pipeline">Pipeline animation</a>.</li>
     <li><b>Specified:</b> 88 requirements, each with an acceptance criterion and evidence: 78 met, 3 partly met, 0 not met, 7 pending (requirements specification revision 1.22). <a href="index.html#spec">Specification</a>.</li>
-    <li><b>Speed:</b> <a class="fact" href="https://github.com/BrendanJamesLynskey/BRV32P_RISCV_Core/blob/main/doc/industry_benchmarks.md" title="source: doc/industry_benchmarks.md">2.73</a> CoreMark/MHz on the board. <a href="performance.html">Performance page</a>.</li>
+    <li><b>Speed:</b> <a class="fact" href="https://github.com/BrendanJamesLynskey/BRV32P_RISCV_Core/blob/main/doc/industry_benchmarks.md" title="source: doc/industry_benchmarks.md">2.73</a> CoreMark/MHz on the board (5 Dec 2026). <a href="performance.html">Performance page</a>.</li>
     <li><b>Board:</b> Nexys A7-100T (Artix-7), core clock 50 MHz, program loaded over JTAG into the configuration memory only, nothing written to flash.</li>
   </ul>
 </div></section>
 
 <section id="stft"><div class="wrap">
   <h2>The spectrogram keeps real time only with the DSP extension</h2>
-  <p class="lead">The core takes the board's microphone, computes a 512-point FFT every 3.3 ms in software, and draws a scrolling spectrogram at 1280 by 720 on the VGA output while streaming the same frames over USB. A switch selects the plain RV32IMC kernel or the Xbrvdsp one while it runs. On the board in December the Xbrvdsp build kept up with no dropped frame; the plain build needed more than one frame time and dropped frames.</p>
+  <p class="lead">The core takes the board's microphone, computes a 512-point FFT every 3.3 ms (one hop, 163,840 clock cycles) in software, and draws a scrolling spectrogram at 1280 by 720 on the VGA output while streaming the same frames over USB. A switch selects the plain RV32IMC kernel or the Xbrvdsp one while it runs. On the board on 27 Dec 2026 the Xbrvdsp build kept up with no dropped frame over a 10 minute run; the plain build needed more than one hop and dropped frames.</p>
   <figure class="board-photo">
-    <img src="img/stft_xbrvdsp_chirp_2026-12-01.png" width="1280" height="720" decoding="async" alt="A frame grab of the board's VGA output: a spectrogram with frequency from 0 to 8 kHz on the vertical axis and the last 1.7 seconds on the horizontal axis. One bright curved line rises from about 2 kHz at the left to about 6 kHz at the right. The top three lines of text read: BRV32P real-time STFT, 512-point Hann, hop 128; peak 5873 Hz; build Xbrvdsp; source chirp; cycles per frame 122699, CPU 75 percent, 305 frames per second, latency 2.4 ms, dropped 0, clip 0.">
-    <figcaption>Board measurement, 1 Dec 2026, Xbrvdsp build: a frame grab of the VGA output through the capture chain, with the on-chip chirp sweeping about 2 to 6 kHz. The readout on the picture is the core's own cycle counter.</figcaption>
+    <img src="img/stft_xbrvdsp_chirp_2026-12-27.png" width="1280" height="720" decoding="async" alt="A frame grab of the board's VGA output: a spectrogram with frequency from 0 to 8 kHz on the vertical axis and the last 1.7 seconds on the horizontal axis. One bright curved line rises from about 3.6 kHz at the left to about 8 kHz, then the sweep starts again near 0. The top three lines of text read: BRV32P real-time STFT, 512-point Hann, hop 128; build Xbrvdsp; source chirp; cycles per frame 131652, CPU 80 percent, 305 frames per second, latency 2.6 ms, dropped 0, clip 0.">
+    <figcaption>Board measurement, 27 Dec 2026, Xbrvdsp build of current main: a frame grab of the VGA output through the capture chain, with the on-chip chirp. The readout on the picture is the core's own cycle counter.</figcaption>
   </figure>
   <h3>Figures, each with its label</h3>
   <div class="tw" tabindex="0" role="region" aria-label="Spectrogram figures with labels, scrolls sideways"><table>
     <caption class="sr">Spectrogram figures, each with its label, date and source</caption>
     <thead><tr><th scope="col">Figure</th><th scope="col">Value</th><th scope="col">Label</th><th scope="col">Build, date and source</th></tr></thead>
     <tbody>
-      <tr><th scope="row">Xbrvdsp cycles per frame</th><td>121,475 (microphone), 123,543 (tone), 122,699 (chirp); 74 to 75% of the hop</td><td>Board measurement</td><td>1 Dec 2026, a build from before the DSP multiplier was pipelined on 2 Dec; the on-screen readout of one frame grab each (<code>doc/board_evidence/2026-12-01/</code>)</td></tr>
-      <tr><th scope="row">Frames a second, latency, dropped</th><td>305, 2.4 ms, 0 dropped</td><td>Board measurement</td><td>the same three frame grabs; three frames, not a long run</td></tr>
-      <tr><th scope="row">Plain RV32IMC cycles per frame</th><td>169,377 (102% of the hop), 85 frames dropped, 296 frames a second</td><td>Board measurement</td><td>30 Nov 2026, microphone in a quiet room, one frame grab (<code>site/img/stft_capture_2026-11-30.png</code>)</td></tr>
+      <tr><th scope="row">Xbrvdsp cycles per frame</th><td><a class="fact" href="https://github.com/BrendanJamesLynskey/BRV32P_RISCV_Core/blob/main/doc/stft_demo.md" title="source: doc/stft_demo.md">131,987</a> mean, 130,974 to 133,767 (tone); 131,809 mean (microphone, quiet room); 132,099 mean (chirp); <a class="fact" href="https://github.com/BrendanJamesLynskey/BRV32P_RISCV_Core/blob/main/doc/stft_demo.md" title="source: doc/stft_demo.md">80.6%</a> of the hop</td><td>Board measurement</td><td>27 Dec 2026, main 6ac20aa with the test harness, bitstream sha256 a9f7727781937bd2; logged from the USB stream (<code>doc/board_evidence/2026-12-27/</code>)</td></tr>
+      <tr><th scope="row">Xbrvdsp frames dropped</th><td>0 of 183,145 frames in 10 minutes (microphone, quiet room), and 0 of 2,461 (tone) and 2,460 (chirp); no sequence gap; 305 frames a second, 2.6 ms latency on the picture</td><td>Board measurement</td><td>the same build and date; 10 minutes, then about 8 seconds each</td></tr>
+      <tr><th scope="row">Plain RV32IMC cycles per frame</th><td>167,491 mean, 166,553 to 169,405 (102.2% of the hop); 11 of 2,404 frames flagged dropped</td><td>Board measurement</td><td>the same build and date, 1 kHz tone</td></tr>
+      <tr><th scope="row">Constant-Q view</th><td>623,290 cycles mean (95.1% of its 655,360-cycle hop), 0 of 762 frames dropped</td><td>Board measurement</td><td>the same build and date, 500 Hz tone, Xbrvdsp</td></tr>
       <tr><th scope="row">Xbrvdsp cycles per frame, current main</th><td><a class="fact" href="https://github.com/BrendanJamesLynskey/BRV32P_RISCV_Core/blob/main/doc/stft_demo.md" title="source: doc/stft_demo.md">130,844</a> cycles (<a class="fact" href="https://github.com/BrendanJamesLynskey/BRV32P_RISCV_Core/blob/main/doc/stft_demo.md" title="source: doc/stft_demo.md">79.9%</a> of the 163,840-cycle hop)</td><td>RTL simulation</td><td>main 942cd87, 26 Dec 2026, Verilator 5.020, the whole firmware on the RTL core, Spike lockstep matches <a class="fact" href="https://github.com/BrendanJamesLynskey/BRV32P_RISCV_Core/blob/main/doc/stft_demo.md" title="source: doc/stft_demo.md">11,182,409</a> instructions</td></tr>
       <tr><th scope="row">Plain cycles per frame, current main</th><td><a class="fact" href="https://github.com/BrendanJamesLynskey/BRV32P_RISCV_Core/blob/main/doc/stft_demo.md" title="source: doc/stft_demo.md">167,269</a> cycles (<a class="fact" href="https://github.com/BrendanJamesLynskey/BRV32P_RISCV_Core/blob/main/doc/stft_demo.md" title="source: doc/stft_demo.md">102.1%</a> of the hop)</td><td>RTL simulation</td><td>the same run</td></tr>
       <tr><th scope="row">Stream and picture against the model</th><td>every stream frame equals the integer model's bytes (14 of 14 in each of three runs); the picture's axes, text, colour bar and peak line pass the frame check</td><td>RTL simulation</td><td>the board's top level with the firmware, microphone path and on-chip tone, plain, Xbrvdsp and constant-Q views, 26 Dec 2026</td></tr>
@@ -65,7 +67,7 @@
       <tr><th scope="row">Timing, current main</th><td>setup slack <a class="fact" href="https://github.com/BrendanJamesLynskey/BRV32P_RISCV_Core/blob/main/doc/stft_demo.md" title="source: doc/stft_demo.md">+1.510 ns</a> on the 50 MHz core clock, <a class="fact" href="https://github.com/BrendanJamesLynskey/BRV32P_RISCV_Core/blob/main/doc/stft_demo.md" title="source: doc/stft_demo.md">+3.256 ns</a> on the 74.25 MHz pixel clock, hold slack <a class="fact" href="https://github.com/BrendanJamesLynskey/BRV32P_RISCV_Core/blob/main/doc/stft_demo.md" title="source: doc/stft_demo.md">+0.018 ns</a>, no failing endpoints</td><td>Tool estimate</td><td>Vivado 2025.2, one routed build of main 942cd87, 26 Dec 2026</td></tr>
       <tr><th scope="row">Area, current main</th><td><a class="fact" href="https://github.com/BrendanJamesLynskey/BRV32P_RISCV_Core/blob/main/doc/stft_demo.md" title="source: doc/stft_demo.md">20,631</a> LUTs, <a class="fact" href="https://github.com/BrendanJamesLynskey/BRV32P_RISCV_Core/blob/main/doc/stft_demo.md" title="source: doc/stft_demo.md">52</a> block-RAM tiles of 135, 18 DSP48</td><td>Tool estimate</td><td>the same build; the Keccak unit is part of this build and the spectrogram firmware does not use it</td></tr>
     </tbody></table></div>
-  <p>One result is not what the requirement asked for. The Xbrvdsp build was to use 60% of the hop or less. It used 74 to 75% on the board in December and, since the DSP multiplier was pipelined on 2 Dec, the same firmware takes <a class="fact" href="https://github.com/BrendanJamesLynskey/BRV32P_RISCV_Core/blob/main/doc/stft_demo.md" title="source: doc/stft_demo.md">79.9%</a> in simulation, so that requirement is <b>not met</b>. The same firmware on the core as it stood before that change takes 120,894 cycles (73.8%) in simulation, which is how the cause was found. The frame still fits in one hop with room to spare, so no frame is dropped. The 80% figure on the current core has not yet been read on the board.</p>
+  <p>One result is not what the requirement asked for. The Xbrvdsp build was to use 60% of the hop or less. On the current core on the board it uses <a class="fact" href="https://github.com/BrendanJamesLynskey/BRV32P_RISCV_Core/blob/main/doc/stft_demo.md" title="source: doc/stft_demo.md">80.6%</a> (<a class="fact" href="https://github.com/BrendanJamesLynskey/BRV32P_RISCV_Core/blob/main/doc/stft_demo.md" title="source: doc/stft_demo.md">79.9%</a> in simulation), so that requirement is <b>not met</b>. Before the DSP multiplier was pipelined on 2 Dec, the same firmware took 120,894 cycles (73.8%) in simulation, which is how the cause was found. The frame still fits in one hop, so no frame was dropped in these runs.</p>
   <p>Method, the 16 requirements for this demo and the checks: <a href="https://github.com/BrendanJamesLynskey/BRV32P_RISCV_Core/blob/main/doc/stft_demo.md">doc/stft_demo.md</a>.</p>
 </div></section>
 
@@ -83,13 +85,13 @@
       <tr><th scope="row">Hand-optimised Cortex-M4 (another core)</th><td>428,167</td><td>Published figure</td><td>from the published pqm4 results, for comparison only; different clock, memory and compiler</td></tr>
       <tr><th scope="row">Cost of the Keccak instruction</th><td>+3,696 LUTs; every board build keeps at least +0.5 ns setup slack at 50 MHz</td><td>Tool estimate</td><td>Vivado, six board builds, 14 Dec 2026</td></tr>
       <tr><th scope="row">Constant time</th><td>valid and tampered ciphertexts take the same cycles for each of 6 keys</td><td>Board measurement</td><td>1 Dec 2026 (30 Nov build) and 14 Dec 2026 (fastest build); each run loaded afresh over JTAG</td></tr>
-      <tr><th scope="row">Masked decapsulation</th><td>4,414,267 cycles, no spread over valid, tampered and random ciphertexts</td><td>RTL simulation</td><td>the masked build (<code>doc/masked_mlkem.md</code>)</td></tr>
+      <tr><th scope="row">Masked decapsulation</th><td>3,831,869 cycles (Xbrvdsp build), no spread over valid, tampered and random ciphertexts</td><td>RTL simulation</td><td>the masked Xbrvdsp build (<code>doc/masked_mlkem.md</code>)</td></tr>
     </tbody></table></div>
-  <p>The masked build gives the right keys on the board but its cycle count varies by up to 2,202 cycles from run to run on the same input (3,903,801 to 3,906,003, <b>board measurement</b>, 14 Dec 2026). The suspected cause, the entropy source's timing, is not isolated. The leakage assessment of the masked code is a simulation with placeholder noise; no power or electromagnetic measurement has been made. <a href="https://github.com/BrendanJamesLynskey/BRV32P_RISCV_Core/blob/main/doc/kem_demo.md">doc/kem_demo.md</a>.</p>
+  <p>The same masked Xbrvdsp build gives the right keys on the board but its cycle count varies by up to 2,202 cycles from run to run on the same input (3,903,801 to 3,906,003, <b>board measurement</b>, 14 Dec 2026). The suspected cause, the entropy source's timing, is not isolated. The leakage assessment of the masked code is a simulation with placeholder noise; no power or electromagnetic measurement has been made. <a href="https://github.com/BrendanJamesLynskey/BRV32P_RISCV_Core/blob/main/doc/kem_demo.md">doc/kem_demo.md</a>.</p>
 </div></section>
 
 <section id="verified"><div class="wrap">
-  <h2>The core is checked three ways: proofs, a reference model and random programs on the board</h2>
+  <h2>The core is checked by proofs, a reference model and random programs on the board</h2>
   <div class="tw" tabindex="0" role="region" aria-label="Verification results with labels, scrolls sideways"><table>
     <caption class="sr">Verification results, each with its label and source</caption>
     <thead><tr><th scope="col">Check</th><th scope="col">Result</th><th scope="col">Label</th><th scope="col">Source</th></tr></thead>
@@ -98,34 +100,35 @@
       <tr><th scope="row">The same proofs on the design with the Keccak unit</th><td>pass at the depth used in continuous integration, with <code>reg</code>, <code>pc_bwd</code>, <code>causal</code> and <code>unique</code> unbounded; no full-depth run has been made on this design</td><td>Formal proof</td><td>GitHub runs 49323673595 and 49373638091 (14 Dec 2026)</td></tr>
       <tr><th scope="row">Unbounded proofs</th><td><code>pc_fwd</code>, <code>pc_bwd</code>, <code>causal</code>, <code>reg</code> and <code>unique</code> by induction with proved helper invariants; the caches at their built sizes; the divider; the AXI fabric</td><td>Formal proof</td><td><a href="https://github.com/BrendanJamesLynskey/BRV32P_RISCV_Core/blob/main/doc/verification/01-formal.md">doc/verification/01-formal.md</a></td></tr>
       <tr><th scope="row">Random programs on the board</th><td><a class="fact" href="https://github.com/BrendanJamesLynskey/BRV32P_RISCV_Core/blob/main/doc/board_soak.md" title="source: doc/board_soak.md">431,759 programs</a> compared with Spike, with 12 mismatches, all explained as a Spike reservation artefact (<a href="index.html#bug-4">bug 4</a> was found this way and fixed)</td><td>Board measurement</td><td>30 Nov to 1 Dec 2026, <a href="https://github.com/BrendanJamesLynskey/BRV32P_RISCV_Core/blob/main/doc/board_soak.md">doc/board_soak.md</a></td></tr>
-      <tr><th scope="row">Instruction tests against Spike</th><td><a class="fact" href="https://github.com/BrendanJamesLynskey/BRV32P_RISCV_Core/blob/main/doc/zcb_zicond.md" title="source: doc/zcb_zicond.md">186</a> ISA and directed tests; random streams in lockstep</td><td>RTL simulation</td><td><a href="https://github.com/BrendanJamesLynskey/BRV32P_RISCV_Core/blob/main/doc/zcb_zicond.md">doc/zcb_zicond.md</a></td></tr>
-      <tr><th scope="row">Requirements</th><td>78 met, 3 partly met, 0 not met, 7 pending, of 88</td><td>Document status</td><td>requirements specification revision 1.22; each row names its evidence file. <a href="docs/BRV32P-RS.pdf">Requirements specification (PDF)</a></td></tr>
+      <tr><th scope="row">Instruction tests against Spike</th><td><a class="fact" href="https://github.com/BrendanJamesLynskey/BRV32P_RISCV_Core/blob/main/doc/zcb_zicond.md" title="source: doc/zcb_zicond.md">186</a> ISA and directed tests (4 Dec 2026 count); random streams in lockstep</td><td>RTL simulation</td><td><a href="https://github.com/BrendanJamesLynskey/BRV32P_RISCV_Core/blob/main/doc/zcb_zicond.md">doc/zcb_zicond.md</a></td></tr>
+      <tr><th scope="row">Requirements</th><td>78 met, 3 partly met, 0 not met, 7 pending, of 88. The spectrogram's 60% target, not met, is a demo requirement (<code>doc/stft_demo.md</code>), not one of the 88</td><td>Document status</td><td>requirements specification revision 1.22; each row names its evidence file. <a href="docs/BRV32P-RS.pdf">Requirements specification (PDF)</a></td></tr>
     </tbody></table></div>
 </div></section>
 
 <section id="sdot4"><div class="wrap">
-  <h2>An int8 dot-product instruction is 6.7 times faster than plain RV32IMC on a dense layer, in simulation</h2>
+  <h2>An int8 dot-product instruction is 5.3 times faster than plain RV32IMC on a dense layer, C loop against C loop, in simulation</h2>
   <p class="lead"><b>RTL simulation on an unmerged branch</b> (PR #154, d681829), not on main or the board. The branch adds an int8 dot-product instruction, <code>sdot4</code>, to the Xbrvdsp extension: four int8 products summed into a 32-bit accumulator in one instruction.</p>
   <div class="tw" tabindex="0" role="region" aria-label="sdot4 dense-layer cycle counts with labels, scrolls sideways"><table>
     <caption class="sr">A 2,048-multiply-accumulate dense layer: cycles for each kernel, with label and source</caption>
     <thead><tr><th scope="col">Kernel (2,048 MACs, 32 outputs)</th><th scope="col">Cycles</th><th scope="col">Without D-cache stall</th><th scope="col">Label</th></tr></thead>
     <tbody>
       <tr><th scope="row">Plain RV32IMC, int8, C loop</th><td>17,240</td><td>16,850</td><td>RTL simulation, PR #154</td></tr>
+      <tr><th scope="row"><code>sdot4</code>, int8, C loop</th><td>3,271</td><td>2,881</td><td>RTL simulation, PR #154</td></tr>
       <tr><th scope="row"><code>dmac</code>, int16, best loop (<code>lw.a</code> and hardware loop)</th><td>6,924</td><td>3,492</td><td>RTL simulation, PR #154</td></tr>
       <tr><th scope="row"><code>sdot4</code>, int8, <code>lw.a</code> and hardware loop</th><td>2,589</td><td>2,199</td><td>RTL simulation, PR #154</td></tr>
     </tbody></table></div>
-  <p>That is 6.7 times fewer cycles than plain RV32IMC and 2.7 times fewer than the best <code>dmac</code> loop; without the data-cache stall, which is larger for the int16 kernel's bigger data, the gain over <code>dmac</code> is 1.6 times. Every kernel's 32 outputs equal the plain loop's. The per-output bias, shift and clamp step is not in any kernel. Source: the branch's simulation report (<code>reports/23_sdot4_sim_report.md</code>).</p>
+  <p>C loop against C loop, <code>sdot4</code> takes 5.3 times fewer cycles than plain RV32IMC. With a hand-written hardware loop (<code>sdot4</code>, <code>lw.a</code>) against the plain C loop it is 6.7 times. Against the best <code>dmac</code> loop it is 2.7 times; without the data-cache stall, which is larger for the int16 kernel's bigger data, 1.6 times. Every kernel's 32 outputs equal the plain loop's. The per-output bias, shift and clamp step is not in any kernel.</p>
+  <p>Formal checks decode, hold and write-back; it does not check what sdot4 computes (acc is not in RVFI).</p>
   <p><b>Not done yet:</b> no synthesis, no timing result and no board run, and the branch is not merged.</p>
 </div></section>
 
 <section id="notyet" class="keysec"><div class="wrap">
   <h2>Not measured yet</h2>
   <ul>
-    <li>The Keccak instruction on the board: its Decaps count (164,293) is a simulation, and so is the statement that the spectrogram build still runs with the unit in it.</li>
-    <li>The spectrogram's cycle count on the current core on the board; the December board figures are from before the multiplier change.</li>
-    <li>A long run of the spectrogram with no dropped frame: three frame grabs on the board and a 116-frame simulation (0.38 s), not hours.</li>
-    <li>The constant-Q view on the board (simulated only) and the microphone's own accuracy.</li>
-    <li>Why the spectrogram's frame cost moves by up to 1.7% with the input.</li>
+    <li>The Keccak instruction on the board: its Decaps count (164,293) is a simulation.</li>
+    <li>A run of the spectrogram longer than 10 minutes: no dropped frame was seen in that time on the board, but not over hours.</li>
+    <li>The spectrogram with a sound source at the microphone on the current build (only a quiet room was read), and the microphone's own accuracy.</li>
+    <li>Why the spectrogram's frame cost moves by up to about 3% from frame to frame.</li>
     <li>The masked decapsulation's run-to-run cycle variation on the board (suspected cause not isolated), and any leakage measurement on silicon (the assessment is simulated).</li>
     <li>riscv-formal at full depth on the design with the Keccak unit, and the spectrogram requirement of 60% of the hop (not met).</li>
     <li>Memory protection, a debug interface and the official RISC-V compliance suite. <a href="index.html#next-real-product">What a real product would need</a>.</li>
@@ -139,6 +142,8 @@
     <li><b>RTL simulation:</b> the same program run on the Verilog in Verilator or Icarus. It is cycle-exact for the RTL, and the board's counts have equalled it wherever both were taken, up to differences in code placement.</li>
     <li><b>Formal proof:</b> a solver result on the RTL (riscv-formal and the repository's own proofs), run on GitHub.</li>
     <li><b>Tool estimate:</b> a Vivado timing, area or power report for one routed build; not a measurement on the board.</li>
+    <li><b>Published figure:</b> a number from another project's published results, given for comparison.</li>
+    <li><b>Document status:</b> a count read from the requirements specification.</li>
   </ul>
   <p class="src">The main page holds the full evidence behind each figure: <a href="index.html">main page</a>, <a href="performance.html">performance</a>.</p>
 </div></section>
