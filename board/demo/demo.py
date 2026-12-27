@@ -237,7 +237,7 @@ DEMOS = [
                "left in the branch predictor by an earlier program (seed 78 passes alone, fails after 76, 77).",
                "The fix is commit 0e0b32c (rtl/core/brv32p_core.v, branch_mispredict_ex not taken while the divider is busy); "
                "the directed test is tests/directed/btb_alias_div.S; the soak configurations include 'div' to aim at it. "
-               "49 of the 49 programs that failed before pass now; 386,425 programs overnight, none left unexplained (doc/board_soak.md)."],
+               "49 of the 49 programs that failed before pass now; 431,759 programs overnight, none left unexplained (doc/board_soak.md)."],
         sim=None,
         board=[py(_clean_bug4, "clean the demo work directory"),
                load("soak_bug4"), pause("SW14 up? then press Enter"),

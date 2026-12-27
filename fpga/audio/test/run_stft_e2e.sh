@@ -19,7 +19,7 @@ FILES=("$ROOT"/rtl/core/*.v "$ROOT"/rtl/cache/*.v "$ROOT"/rtl/bus/*.v "$ROOT"/rt
 if [ "${SIM:-iverilog}" = verilator ]; then
   # about 100 times faster than Icarus (the shared-PC rule: a Verilator build is a heavy job, take a slot)
   "${VERILATOR:-verilator}" --binary --timing -Wno-fatal -Wno-lint -Wno-style --top-module tb_stft_top -DHEX="\"$HEX\"" -DWAKE=4000 \
-    -I"$ROOT/rtl/pkg" -I"$ROOT/rtl/core" -O3 --x-assign fast --x-initial fast -j 2 --Mdir "$B/vobj" -o vtb "${FILES[@]}" > "$B/verilator.log" 2>&1 \
+    -I"$ROOT/rtl/pkg" -I"$ROOT/rtl/core" -O3 --x-assign fast --x-initial fast --unroll-count 1024 --unroll-stmts 200000 -j 2 --Mdir "$B/vobj" -o vtb "${FILES[@]}" > "$B/verilator.log" 2>&1 \
     || { tail -n 20 "$B/verilator.log"; exit 1; }
   SIMRUN=("$B/vobj/vtb")
 else
