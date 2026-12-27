@@ -1,0 +1,12 @@
+{
+ "what": "Xbrvdsp, microphone, quiet room",
+ "switch_word": "0x1",
+ "seconds": 600,
+ "frames": 183145,
+ "seq_gaps": 0,
+ "dropped_flag_frames": 0,
+ "cycles_min": 130467,
+ "cycles_mean": 131704,
+ "cycles_max": 134712,
+ "clip_max": 0
+}

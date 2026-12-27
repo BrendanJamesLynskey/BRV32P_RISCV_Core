@@ -63,6 +63,13 @@ every run).
 | `audio_fir_board_2026-12-14.log` | The FIR audio demo on the board (REQ-SEC-2), read from the UART from before the load: the PWM self-test (448.0 and 576.0 clocks, as expected), then 41 report lines a second apart: 39,062 samples a window, 1,279.8 core clocks a sample, no FIFO overflow, the two kernels identical on every sample, the PWM following the samples, a low pulse on `AUD_PWM` per period. SW1 and SW2 were up as found (bypass, amp on); no one listened. | `AUDIO=1` board build of main 211079c with this hook-up (WNS +2.506 ns, WHS +0.026 ns, 0.323 W, tool estimates), sha256 prefix in the log. |
 | `audio_fir_board_v2_2026-12-14.log` | The same with the program's report window held as data, so the board image and the simulated image are the same code: plain kernel 287.0 cycles a call, Xbrvdsp 82.0 and 84.0, equal to the simulation (`doc/audio_demo.md`). 16 lines. The second line starts with one byte received during the load. | The same routed build with that program swapped in. |
 
+## 27 Dec 2026: the STFT demo on current main
+
+`2026-12-27/`: the harness build (bitstream sha256 `a9f7727781937bd2...`, main 6ac20aa, JTAG into SRAM). `stft_board_run.log` and the
+four `.json` files are the stream readings (cycles per frame, dropped flag, sequence gaps; the microphone variant's line is in the log), `mic_10min.json` a 10 minute reading of the stream (the raw stream is not kept);
+`harness_shared.log` the shared harness tests; `*.png` and `*.frame.json` the frame grabs and their checks. Figures and limits:
+`doc/stft_demo.md`.
+
 ## What these files do not show
 
 * The run logs do not carry the bitstream's hash or the commit, so the build column is from the notes written at the

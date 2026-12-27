@@ -1,0 +1,25 @@
+{
+ "variant": "dsp_tone_1k",
+ "switches_commanded": "0x13",
+ "effective_inputs": "19",
+ "frames": 2461,
+ "seconds": 8.12,
+ "frames_per_s": 303.1,
+ "seq_gaps": 0,
+ "dropped_flag_frames": 0,
+ "cycles_min": 130974,
+ "cycles_mean": 131987,
+ "cycles_max": 133767,
+ "load_pct": [
+  80
+ ],
+ "peak_hz_min": 999,
+ "peak_hz_max": 1001,
+ "flags": [
+  [
+   "xbrvdsp",
+   "tone"
+  ]
+ ],
+ "clip_max": 0
+}

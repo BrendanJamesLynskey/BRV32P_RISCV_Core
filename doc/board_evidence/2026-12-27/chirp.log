@@ -1,0 +1,27 @@
+# 2026-12-27 22:53:14 fresh load (same bitstream) so that the DROPPED counter starts at zero; physical switches SW0-SW2 are up (read back as 0x00007 by the harness), so the board starts in Xbrvdsp + chirp; no override set
+INFO: [Labtools 27-3164] End of startup status: HIGH
+DONE=1 (1 = configured)
+== chirp grab 1
+PASS  frame: offset_x=0, offset_y=-1, grey_x=207.4, grey_y=148.0
+PASS  chirp: columns_with_signal=511, fraction_non_decreasing=1.0, bin_range=[29, 78]
+FRAME CHECK PASS
+== chirp grab 2
+PASS  frame: offset_x=0, offset_y=-1, grey_x=207.6, grey_y=148.0
+FAIL  chirp: columns_with_signal=511, fraction_non_decreasing=1.0, bin_range=[12, 32]
+FRAME CHECK FAIL
+== chirp grab 3
+PASS  frame: offset_x=0, offset_y=-1, grey_x=207.4, grey_y=148.0
+FAIL  chirp: columns_with_signal=512, fraction_non_decreasing=1.0, bin_range=[5, 13]
+FRAME CHECK FAIL
+== chirp grab 4
+PASS  frame: offset_x=0, offset_y=-1, grey_x=208.6, grey_y=148.0
+FAIL  chirp: columns_with_signal=512, fraction_non_decreasing=1.0, bin_range=[3, 8]
+FRAME CHECK FAIL
+== chirp grab 5
+PASS  frame: offset_x=0, offset_y=-1, grey_x=208.9, grey_y=148.0
+PASS  chirp: columns_with_signal=512, fraction_non_decreasing=1.0, bin_range=[3, 105]
+FRAME CHECK PASS
+== chirp grab 6
+PASS  frame: offset_x=0, offset_y=-1, grey_x=207.2, grey_y=148.0
+PASS  chirp: columns_with_signal=511, fraction_non_decreasing=1.0, bin_range=[17, 47]
+FRAME CHECK PASS

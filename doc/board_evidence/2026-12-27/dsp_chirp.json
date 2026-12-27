@@ -1,0 +1,26 @@
+{
+ "variant": "dsp_chirp",
+ "switches_commanded": "0x7",
+ "effective_inputs": "7",
+ "frames": 2460,
+ "seconds": 8.11,
+ "frames_per_s": 303.4,
+ "seq_gaps": 0,
+ "dropped_flag_frames": 0,
+ "cycles_min": 131186,
+ "cycles_mean": 132099,
+ "cycles_max": 134002,
+ "load_pct": [
+  80
+ ],
+ "peak_hz_min": 179,
+ "peak_hz_max": 7972,
+ "flags": [
+  [
+   "xbrvdsp",
+   "tone",
+   "chirp"
+  ]
+ ],
+ "clip_max": 0
+}
