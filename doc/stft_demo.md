@@ -6,8 +6,10 @@ microphone into samples; the core runs a windowed FFT every 3.3 ms, in plain RV3
 same frames to a laptop over the USB serial port. A constant-Q view (musical, 12 bins per octave) shares everything.
 
 **Status labels used below.** *Specified* = written before any of it was simulated or measured (section 1, 30 Nov
-2026). *Simulated* = checked in Icarus on the board's top level with the real firmware. *Not on the board* = nothing in
-this document has been run on the Nexys A7 yet; the main session loads it.
+2026). *Simulated* = checked in Icarus or Verilator on the board's top level with the real firmware (RTL simulation).
+*Board* = read on the Nexys A7-100T, with the date and the build named beside it (section 9: 30 Nov and 1 Dec 2026).
+*Tool estimate* = a Vivado report. A figure without one of these labels beside it is a description, not a result.
+Where a result is not yet measured the text says so.
 
 ## 1. Requirements (specified before it was built)
 
@@ -165,11 +167,11 @@ marks every semitone, long ticks at the A's, labelled A2 to A7.
 | Whole chain | `fpga/audio/test/run_stft_e2e.sh` | the board's top level with the firmware: PDM bits (or the on-chip tone) -> CIC -> ring -> core -> stream. Every stream frame equals the model's bytes at a sample offset the checker finds; the picture is dumped and checked by `stft_frame_check.py` |
 | Audio instrument | `python3 board/audio_bench.py selftest` | the UMC22 analyser on synthetic signals (offline) |
 
-## 7. On the board (for the session that loads it)
+## 7. Running it on the board
 
 1. Bitstream: `build/stft/nexys_a7.bit` (built with `STFT=1`, the firmware inside; a new firmware can be swapped into
    the routed build with `board/swap_program.tcl`). Program the FPGA over JTAG as for the other board images (`doc/board_bringup.md`).
-2. Connect a VGA monitor, or the VGA-to-HDMI converter. Switches: SW15 down, SW14 down (not ours), SW0..SW11 as above.
+2. Connect a VGA monitor, or the VGA-to-HDMI converter. Switches: SW15 down, SW14 down (the soak loader's switch), SW0..SW11 as above.
    Start with all down: plain build, microphone, STFT, gain x1. The banner (SW15 up) still works.
 3. Whistle, speak, or put SW1 up for a tone (SW2 up for the chirp, SW5:3 picks the frequency). Raise SW0 for Xbrvdsp: CPU
    falls, cycles per frame fall, the picture does not change.
@@ -274,6 +276,46 @@ the frame-to-frame change. The CQT view has not been read on the board; the Xbrv
 | Chirp (SW0, SW1, SW2 up) | 122,699 | 75 % | 305 | 2.4 ms | 0 |
 
 The simulated Xbrvdsp frame is 120,894 cycles (73.8 %). On the board the Xbrvdsp build keeps real time with no dropped frame, where the plain build (102 % on the board) falls behind and drops frames. The frame cost varies with the input by up to about 1.7 % (121,475 to 123,543); the cause is not isolated. **R5 is still not met**: the board shows 74 to 75 % against the 60 % required. The chirp sweeps about 2 to 6 kHz across the 1.7 s window (the grab's peak readout is 5,873 Hz at bin 77); it is the headline picture on the site. R4 (no dropped frames) holds in these three frames, which is not an indefinite run; R3's latency of 2.4 ms is read in two of them.
+
+### Re-run on current main (26 Dec 2026): simulations and a Vivado build
+
+Main at `942cd87` (26 Dec 2026), after the DSP multiplier was pipelined (2 Dec) and the Keccak unit was added (14 Dec).
+Verilator 5.020 for the core and the whole chain, Icarus 12 not used; the simulations are labelled *RTL simulation*, the
+Vivado figures *tool estimate*.
+
+| Check | Result (26 Dec 2026) |
+|---|---|
+| Models against numpy (`test_stft_model.py`) | PASS, the same levels as 30 Nov: 1.47 dB at 16 counts on the 1 kHz tone, 0.5 dB at 32 counts, tone frequency within 3 Hz |
+| Core against the integer model (`run_stft.sh`), both builds, STFT and CQT inputs | **PASS**: every display byte, bit for bit; 16,501,945 cycles |
+| Spike lockstep, the same program | **MATCH 11,182,409 instructions** (the same count as on 30 Nov: the program did not change) |
+| Whole chain (`run_stft_e2e.sh`, after the script was given the Verilator unrolling flags `sim.sh` already used, which the 5.020 build needs for the cache reset loops) | A, microphone path 1 kHz, plain: 14 of 14 stream frames equal the model's bytes, peak 991.8 Hz, picture check PASS. B, on-chip 3 kHz, Xbrvdsp: 14 of 14 bit-exact, picture check PASS. C, CQT view, 500 Hz, Xbrvdsp: 14 of 14 bit-exact, peak 493.9 Hz, picture check PASS |
+| R4, no dropped frames, Xbrvdsp, on-chip tone | **116 consecutive stream frames, sequence numbers with no gap, the dropped flag clear in every one** (the testbench's own timeout ended a 400-frame request after 116 frames, 0.38 s of simulated time); cycles per frame 131,134 to 133,435, mean 131,987. This is a short run, not "indefinitely": R4 is shown for 116 frames in simulation and for three frame grabs on the board |
+
+**Cycles per frame on current main (R5; marks around the frame in the core test):**
+
+| | Plain RV32IMC | Xbrvdsp | Speed-up |
+|---|---|---|---|
+| gain | 6,435 | 6,432 | 1.00x |
+| window + bit-reversed copy | 17,676 | 12,142 | 1.46x |
+| 512-point FFT | 132,460 | 101,822 | 1.30x |
+| magnitudes, levels, peak | 10,592 | 10,342 | 1.02x |
+| **frame** | **167,269** | **130,844** | **1.28x** |
+| share of the 163,840-cycle hop | **102.1 %** | **79.9 %** | |
+| CQT frame (655,360-cycle hop) | 810,665 (123.7 %) | 612,837 (93.5 %) | 1.32x |
+
+**R5 is still not met, and the Xbrvdsp frame is 8 % slower than the 30 Nov simulation (120,894, 73.8 %).** The firmware did not
+change (the Spike instruction count is the same, 11,182,409). The cause is the commit of 2 Dec 2026 that pipelined the multiply-accumulate (`d02c0b0`, `doc/dsp_extension.md`: each `acc.rdh` now waits two cycles behind its `dmac`). The same firmware on the RTL at the parent of that commit gives 167,780 plain and 120,894 Xbrvdsp (the 30 Nov figures, reproduced exactly), and on that commit itself 167,780 plain and 131,134 Xbrvdsp (80.0 %): the 512-point FFT goes from 92,608 to 101,824 cycles and the window and copy from 11,138 to 12,162, while the plain build, which does not use `dmac`, does not move. Later core changes bring the Xbrvdsp frame from 131,134 to 130,844 (RTL simulation, Verilator 5.020, `SIM_RTL_ROOT` pointing at each commit's tree). The board figures above (121,475 to 123,543 cycles) are from the
+1 Dec bitstream, which predates the core changes since, so they do not describe the current core; the board has not yet been read on
+a build of current main in this document (@BOARDNOTE@). The simulated frame still fits in one hop, so no frame is dropped.
+
+**Vivado, one bitstream on current main** (`scripts/vivado_board.tcl ... STFT=1`, Vivado 2025.2, xc7a100t, 26 Dec 2026; reports in
+`doc/data/stft_vivado_2026-12-26/`; bitstream sha256 `2005449760af97c8...`): core clock (50 MHz) setup WNS **+1.510 ns**, hold WNS
++0.018 ns, pixel clock (74.25 MHz) setup WNS **+3.256 ns**, hold +0.080 ns, no failing endpoint (45,527 endpoints); **20,631 LUTs (32.5 %)**,
+13,660 flip-flops, **52 of 135 block-RAM tiles (38.5 %)** (50 RAMB36, 4 RAMB18), 18 DSP48; total on-chip power 0.483 W, junction 46.3 C at 40 C
+ambient in still air. R11 (at most 70 of 135 tiles) and R12 (WNS >= 0 on both clocks) are met. **The Keccak unit is in this build:** `keccak_unit`
+is instantiated in the core with no switch to leave it out, so the spectrogram build carries it (the firmware never issues its
+instructions). The 30 Nov build had 14,087 LUTs and 51 tiles; the 6,544 extra LUTs include the Keccak unit (3,696 LUTs measured on 14 Dec) and
+the core changes since 30 Nov (the B extension, Zcb and Zicond among them); the split between them was not measured.
 
 ### The VGA problem
 
