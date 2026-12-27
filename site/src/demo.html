@@ -4,7 +4,7 @@ description: One page for showing BRV32P: the live spectrogram on the board, ML-
 og_title: BRV32P demo: what runs and what is measured
 og_description: A RISC-V core with a live spectrogram and ML-KEM on an FPGA board, every figure labelled board, simulation, proof or tool estimate, with the unmeasured items listed.
 brand: <b><a class="home" href="index.html" aria-label="BRV32P main page">BRV32P</a></b>
-nav: <a href="index.html" class="back">Main page</a><a href="performance.html">Performance</a><a href="#core" class="key">The core</a><a href="#stft">Spectrogram</a><a href="#mlkem">ML-KEM</a><a href="#verified">Verification</a><a href="#notyet" class="key">Not measured yet</a><a href="#labels">Labels</a>
+nav: <a href="index.html" class="back">Main page</a><a href="performance.html">Performance</a><a href="#core" class="key">The core</a><a href="#stft">Spectrogram</a><a href="#mlkem">ML-KEM</a><a href="#verified">Verification</a><a href="#sdot4">sdot4 (unmerged)</a><a href="#notyet" class="key">Not measured yet</a><a href="#labels">Labels</a>
 scripts: app.js
 -->
 <main id="main">
@@ -84,6 +84,21 @@ scripts: app.js
       <tr><th scope="row">Instruction tests against Spike</th><td>{{fact:isa}} ISA and directed tests; random streams in lockstep</td><td>RTL simulation</td><td><a href="{{repo}}/blob/main/doc/zcb_zicond.md">doc/zcb_zicond.md</a></td></tr>
       <tr><th scope="row">Requirements</th><td>78 met, 3 partly met, 0 not met, 7 pending, of 88</td><td>Document status</td><td>requirements specification revision 1.22; each row names its evidence file. <a href="docs/BRV32P-RS.pdf">Requirements specification (PDF)</a></td></tr>
     </tbody></table></div>
+</div></section>
+
+<section id="sdot4"><div class="wrap">
+  <h2>An int8 dot-product instruction is 6.7 times faster than plain RV32IMC on a dense layer, in simulation</h2>
+  <p class="lead"><b>RTL simulation on an unmerged branch</b> (PR #154, d681829), not on main or the board. The branch adds an int8 dot-product instruction, <code>sdot4</code>, to the Xbrvdsp extension: four int8 products summed into a 32-bit accumulator in one instruction.</p>
+  <div class="tw" tabindex="0" role="region" aria-label="sdot4 dense-layer cycle counts with labels, scrolls sideways"><table>
+    <caption class="sr">A 2,048-multiply-accumulate dense layer: cycles for each kernel, with label and source</caption>
+    <thead><tr><th scope="col">Kernel (2,048 MACs, 32 outputs)</th><th scope="col">Cycles</th><th scope="col">Without D-cache stall</th><th scope="col">Label</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Plain RV32IMC, int8, C loop</th><td>17,240</td><td>16,850</td><td>RTL simulation, PR #154</td></tr>
+      <tr><th scope="row"><code>dmac</code>, int16, best loop (<code>lw.a</code> and hardware loop)</th><td>6,924</td><td>3,492</td><td>RTL simulation, PR #154</td></tr>
+      <tr><th scope="row"><code>sdot4</code>, int8, <code>lw.a</code> and hardware loop</th><td>2,589</td><td>2,199</td><td>RTL simulation, PR #154</td></tr>
+    </tbody></table></div>
+  <p>That is 6.7 times fewer cycles than plain RV32IMC and 2.7 times fewer than the best <code>dmac</code> loop; without the data-cache stall, which is larger for the int16 kernel's bigger data, the gain over <code>dmac</code> is 1.6 times. Every kernel's 32 outputs equal the plain loop's. The per-output bias, shift and clamp step is not in any kernel. Source: the branch's simulation report (<code>reports/23_sdot4_sim_report.md</code>).</p>
+  <p><b>Not done yet:</b> no synthesis, no timing result and no board run, and the branch is not merged.</p>
 </div></section>
 
 <section id="notyet" class="keysec"><div class="wrap">
