@@ -306,7 +306,7 @@ Vivado figures *tool estimate*.
 **R5 is still not met, and the Xbrvdsp frame is 8 % slower than the 30 Nov simulation (120,894, 73.8 %).** The firmware did not
 change (the Spike instruction count is the same, 11,182,409). The cause is the commit of 2 Dec 2026 that pipelined the multiply-accumulate (`d02c0b0`, `doc/dsp_extension.md`: each `acc.rdh` now waits two cycles behind its `dmac`). The same firmware on the RTL at the parent of that commit gives 167,780 plain and 120,894 Xbrvdsp (the 30 Nov figures, reproduced exactly), and on that commit itself 167,780 plain and 131,134 Xbrvdsp (80.0 %): the 512-point FFT goes from 92,608 to 101,824 cycles and the window and copy from 11,138 to 12,162, while the plain build, which does not use `dmac`, does not move. Later core changes bring the Xbrvdsp frame from 131,134 to 130,844 (RTL simulation, Verilator 5.020, `SIM_RTL_ROOT` pointing at each commit's tree). The board figures above (121,475 to 123,543 cycles) are from the
 1 Dec bitstream, which predates the core changes since, so they do not describe the current core; the board has not yet been read on
-a build of current main in this document (@BOARDNOTE@). The simulated frame still fits in one hop, so no frame is dropped.
+a build of current main in this document (a build of main with the test harness, for setting the switches over the UART, is ready: below, and the board reading is planned for the evening of 27 Dec 2026, after which this section is updated). The simulated frame still fits in one hop, so no frame is dropped.
 
 **Vivado, one bitstream on current main** (`scripts/vivado_board.tcl ... STFT=1`, Vivado 2025.2, xc7a100t, 26 Dec 2026; reports in
 `doc/data/stft_vivado_2026-12-26/`; bitstream sha256 `2005449760af97c8...`): core clock (50 MHz) setup WNS **+1.510 ns**, hold WNS
@@ -316,6 +316,11 @@ ambient in still air. R11 (at most 70 of 135 tiles) and R12 (WNS >= 0 on both cl
 is instantiated in the core with no switch to leave it out, so the spectrogram build carries it (the firmware never issues its
 instructions). The 30 Nov build had 14,087 LUTs and 51 tiles; the 6,544 extra LUTs include the Keccak unit (3,696 LUTs measured on 14 Dec) and
 the core changes since 30 Nov (the B extension, Zcb and Zicond among them); the split between them was not measured.
+
+**Vivado, the same build with the test harness (`HARNESS_EN=1`, 27 Dec 2026, main 6ac20aa; reports in `doc/data/stft_vivado_2026-12-26/harness/`; tool estimate):**
+core clock setup WNS **+2.392 ns**, hold +0.017 ns; pixel clock setup +3.556 ns, hold +0.119 ns; no failing endpoint; 22,060 LUTs (34.8 %), 52 of 135
+block-RAM tiles, 18 DSP48; bitstream sha256 `a9f7727781937bd2...`. The harness lets `tests/harness/stft_board_run.py` set SW0, SW1, SW2, SW5:3 and SW9 over
+the UART (SW15 down) and read the stream's cycles per frame, dropped flag and sequence numbers for each variant; the picture needs the capture chain.
 
 ### The VGA problem
 
