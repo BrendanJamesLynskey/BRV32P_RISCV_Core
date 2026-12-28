@@ -36,8 +36,9 @@ def read_stream(stft_port, seconds):
     t0 = time.time()
     while time.time() < end:
         buf += ser.read(8192)
+    dt = time.time() - t0      # the read only: decoding ten minutes of stream takes seconds and would lower the frame rate
     ser.close()
-    return list(SF.frames(bytes(buf))), time.time() - t0
+    return list(SF.frames(bytes(buf))), dt
 
 
 def main():

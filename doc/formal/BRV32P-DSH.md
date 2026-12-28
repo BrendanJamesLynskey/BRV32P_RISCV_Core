@@ -62,7 +62,7 @@ the memory system and sky blue the peripherals (offsets from `0x2000_0000`; the 
   against a laptop over the UART (`doc/kem_demo.md`).
 - **Secure boot:** the boot ROM hashes the image with Zknh, a write-once fuse block compares, a gate stops fetch; a
   genuine image boots and a one-bit-flipped image is refused on the board (`doc/secure_boot.md`).
-- **Real-time audio DSP:** a 512-point STFT at 305 frames/s with no dropped frame on the board (`doc/stft_demo.md`), and
+- **Real-time audio DSP:** a 512-point STFT at a nominal 305 frames/s with no dropped frame in 10 minutes on the board, plain or with Xbrvdsp (`doc/stft_demo.md`), and
   a 32-tap FIR from the microphone to the audio jack on the board, both kernels per sample, 287 and 82 to 84 cycles a call (`doc/audio_demo.md`).
 - **Error-correcting codes and CRCs:** `gfmul4` and carry-less multiply (Reed–Solomon syndromes 14.5×, CRC-32 4.2×,
   simulation, `README.md`).
@@ -418,9 +418,9 @@ the configuration put through the chip flow; the 8 KB default has not been:
 | ML-KEM-512 KeyGen | 1,289,817 cycles (25.8 ms), Xbrvdsp build, seed 1, cold start; equal to simulation | Board | `doc/kem_demo.md` |
 | ML-KEM-512 Encaps | 1,311,253 cycles (26.2 ms); equal to simulation | Board | `doc/kem_demo.md` |
 | ML-KEM-512 Decaps | 1,397,493 cycles (27.9 ms); equal to simulation | Board | `doc/kem_demo.md` |
-| STFT, Xbrvdsp build | 512-point frame, 1 kHz tone: mean 70,439 cycles (69,264 to 72,443), 43.0% of the time available, 305 frames/s, 0 dropped in 10 minutes (28 Dec 2026) | Board | `doc/stft_demo.md` |
+| STFT, Xbrvdsp build | 512-point frame, 1 kHz tone: mean 70,439 cycles (69,264 to 72,443), 43.0% of the time available, nominal 305 frames/s, 0 dropped in 10 minutes (28 Dec 2026) | Board | `doc/stft_demo.md` |
 | STFT, plain build | The same: mean 88,204 cycles (86,773 to 90,359), 53.8%, 0 dropped in 10 minutes (28 Dec 2026) | Board | `doc/stft_demo.md` |
-| Constant-Q view, 60 bins, 76.3 frames/s | Xbrvdsp: mean 622,829 cycles, 95.0% of the time available, 0 dropped; plain: 821,240 cycles, 125.3%, frames dropped (28 Dec 2026) | Board | `doc/stft_demo.md` |
+| Constant-Q view, 60 bins, nominal 76.3 frames/s | Xbrvdsp: mean 622,829 cycles, 95.0% of the time available, 0 dropped; plain: 821,240 cycles, 125.3%, frames dropped (28 Dec 2026) | Board | `doc/stft_demo.md` |
 | Secure-boot ROM | 0xc32b (49,963) cycles for the genuine and the tampered image | Board | `doc/secure_boot.md` |
 
 The board's ML-KEM image uses the plain-C Keccak with 64-bit lanes (`fpga/kem/build.sh`), so its counts match the CPI
@@ -710,9 +710,9 @@ The board build and loading procedure are in `doc/board_bringup.md`; the ten-min
 | 1.7 | 2026-12-10 | Brendan Lynskey | ML-KEM figures with the Keccak permutation in scheduled assembly (RS 1.13): Decaps 597,809 cycles (761,315 before), the whole-operation rows of the benchmark table and chart re-measured with the 8 KB I-cache, the Keccak-unit estimate rescaled to 1.9×. |
 | 1.8 | 2026-12-10 | Brendan Lynskey | Masked Decaps and leakage rows: masked Keccak and the masked re-encryption, their cycles and simulated TVLA results (RS 1.14). |
 | 1.9 | 2026-12-11 | Brendan Lynskey | ML-KEM figures after the word-wise sampling, compression and encoding loops (RS 1.16): Decaps 425,600 cycles (597,809 before), the whole-operation rows of the benchmark table and chart re-measured, REQ-PERF-3 Met, the Keccak-unit estimate rescaled to 2.5×. |
-| 1.10 | 2026-12-11 | Brendan Lynskey | Masked Decaps and leakage rows: `J(z || c)` and the key choice masked, the sponges' byte conversions in assembly; cycles and simulated TVLA results (RS 1.17). |
+| 1.10 | 2026-12-11 | Brendan Lynskey | Masked Decaps and leakage rows: `J(z ‖ c)` and the key choice masked, the sponges' byte conversions in assembly; cycles and simulated TVLA results (RS 1.17). |
 | 1.11 | 2026-12-11 | Brendan Lynskey | Verification rows: `pc_fwd` proved unbounded; the full-depth riscv-formal run 48812704778 passes all 115 checks (RS 1.18) |
 | 1.12 | 2026-12-14 | Brendan Lynskey | Masked Decaps row: 4,414,267 cycles (reference C) and 3,831,869 (Xbrvdsp), 5.87 and 8.93 times the unmasked, after the masked sampling moved to one assembly routine per polynomial (RS 1.19; RTL simulation) |
 | 1.13 | 2026-12-14 | Brendan Lynskey | The Keccak instruction (RS 1.20): product summary, ML-KEM rows with the instruction (Decaps 164,293 cycles, 4.55× over the reference), the PERF row, the improvement list; coverage bins 454 |
 | 1.14 | 2026-12-14 | Brendan Lynskey | ML-KEM board row: the fastest build on the board (KeyGen 7.49, Encaps 7.63, Decaps 8.54 ms at 50 MHz, equal to RTL simulation; was 25.8, 26.2, 27.9 ms with the 64-bit Keccak); the masked Decaps on the board; the reference C on the board for one key; the FIR audio path on the board (RS 1.21, brief 17). |
-| 1.15 | 2026-12-28 | Brendan Lynskey | STFT board rows: the build with the real-input FFT (28 Dec 2026), E7 Met (43.0% against 60%); the constant-Q view on the board in both builds, E13 opened (95.0% against its 80% budget) |
+| 1.15 | 2026-12-28 | Brendan Lynskey | STFT board rows: the build with the real-input FFT (28 Dec 2026), E7 Met (43.0% against 60%); the constant-Q view on the board in both builds, E13 opened (95.0% against its 80% budget); a table row of this list repaired (`J(z ‖ c)`) |

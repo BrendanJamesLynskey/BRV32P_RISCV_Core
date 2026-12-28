@@ -282,7 +282,7 @@ the frame-to-frame change. The CQT view has not been read on the board; the Xbrv
 | Tone 251 Hz (SW0, SW1 up) | 123,543 | 74 % | 305 | 2.4 ms | 0 |
 | Chirp (SW0, SW1, SW2 up) | 122,699 | 75 % | 305 | 2.4 ms | 0 |
 
-The simulated Xbrvdsp frame is 120,894 cycles (73.8 %). On the board the Xbrvdsp build keeps real time with no dropped frame, where the plain build (102 % on the board) falls behind and drops frames. The frame cost varies with the input by up to about 1.7 % (121,475 to 123,543); the cause is not isolated. **R5 is still not met**: the board shows 74 to 75 % against the 60 % required. The chirp sweeps about 2 to 6 kHz across the 1.7 s window (the grab's peak readout is 5,873 Hz at bin 77); it is the headline picture on the site. R4 (no dropped frames) holds in these three frames, which is not an indefinite run; R3's latency of 2.4 ms is read in two of them.
+The simulated Xbrvdsp frame is 120,894 cycles (73.8 %). On the board this Xbrvdsp build kept real time with no dropped frame, where the plain build of 30 Nov (102 % on the board) fell behind and dropped frames. The frame cost varies with the input by up to about 1.7 % (121,475 to 123,543); the cause is not isolated. **R5 was still not met**: the board showed 74 to 75 % against the 60 % required. The chirp sweeps about 2 to 6 kHz across the 1.7 s window (the grab's peak readout is 5,873 Hz at bin 77); it is the headline picture on the site. R4 (no dropped frames) holds in these three frames, which is not an indefinite run; R3's latency of 2.4 ms is read in two of them.
 
 ### Re-run on current main (26 Dec 2026): simulations and a Vivado build
 
@@ -344,8 +344,8 @@ frames are skipped. All figures are *board measurement*; logs, JSON and frame gr
 | Xbrvdsp, chirp | 2,460 | 131,186, 132,099, 134,002 | 80.6 % | 0 | 0 |
 | Xbrvdsp, constant-Q view, 500 Hz tone (655,360-cycle hop) | 762 | 622,935, 623,290, 623,671 | 95.1 % | 0 | 0 |
 
-**R5 (60 % or less) is not met on the current core: 80.6 % on the board.** R4 (no dropped frames) holds for the Xbrvdsp build over
-a 10 minute run (`mic_10min.json`: 183,145 frames) and the shorter runs, not indefinitely; the plain build drops frames. The firmware's own readout of the load is 80 %.
+**R5 (60 % or less) was not met with this firmware: 80.6 % on the board.** R4 (no dropped frames) holds for the Xbrvdsp build over
+a 10 minute run (`mic_10min.json`: 183,145 frames) and the shorter runs, not indefinitely; the plain build dropped frames. The firmware's own readout of the load is 80 %.
 
 Frame grabs through the VGA capture chain (`board/stft_frame_check.py`): the 1 kHz tone passes all checks on both builds (the
 first Xbrvdsp grab after switching builds was a black frame; two further grabs passed). The chirp check passed on 3 of 6 grabs
@@ -424,9 +424,12 @@ logs and JSON are in `doc/board_evidence/2026-12-28/`.
 - **R4 (no dropped frames) holds for the Xbrvdsp build over a 10 minute run** (183,143 frames) and the shorter runs. It asks for "indefinitely", which no run can show.
 - **The plain build also keeps up in the STFT view**, at 53.8 % of the hop, with no dropped frame in 10 minutes. The Xbrvdsp build
   takes 1.25 times fewer cycles there, which leaves 57 % of the hop free for other work in place of 46 %.
-- **In the constant-Q view only the Xbrvdsp build keeps up.** The plain build needs 125.3 % of the hop: it delivered 60.5 frames a second in
-  place of 76.3 and flagged a drop on 202 of 606 frames. This is the first board reading of the plain constant-Q view.
+- **In the constant-Q view only the Xbrvdsp build keeps up.** The plain build needs 125.3 % of the hop: it delivered about 60 frames a second in
+  place of the nominal 76.3 and flagged a drop on 202 of 606 frames. This is the first board reading of the plain constant-Q view.
 - **R13 is not met:** the Xbrvdsp constant-Q frame takes 95.0 % of its hop against the 80 % asked for.
+- **Frame rate:** the nominal rate is 39,062.5 / 128 = 305.2 frames a second, set by the sample clock. The 10 minute runs delivered 183,145 frames in a
+  600 second read, which agrees. The `frames_per_s` field of the logs of 27 and 28 Dec (about 304) is low because the script divided by a time that
+  included decoding the stream after the read; the script now times the read alone.
 - The board agrees with the whole-chain simulation of the same firmware (1 kHz tone): mean 70,439 against 70,457 cycles (Xbrvdsp) and
   88,204 against 88,218 (plain).
 - The latency (R3) was not read on the board on this build: the readout is on the VGA picture, and no capture device was connected. The simulated readout is 1.4 ms.
