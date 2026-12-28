@@ -23,6 +23,8 @@ VARIANTS = {
     "dsp_mic":         (0x01, 8),
     "dsp_chirp":       (0x07, 8),
     "dsp_cqt_tone500": (0x03 | (1 << 3) | 0x200, 10),
+    "plain_cqt_tone500": (0x02 | (1 << 3) | 0x200, 10),
+    "plain_mic":       (0x00, 8),
 }
 
 
@@ -34,8 +36,9 @@ def read_stream(stft_port, seconds):
     t0 = time.time()
     while time.time() < end:
         buf += ser.read(8192)
+    dt = time.time() - t0      # the read only: decoding ten minutes of stream takes seconds and would lower the frame rate
     ser.close()
-    return list(SF.frames(bytes(buf))), time.time() - t0
+    return list(SF.frames(bytes(buf))), dt
 
 
 def main():
@@ -44,6 +47,7 @@ def main():
     ap.add_argument("--stft-port", default=os.environ.get("BRV32P_STFT_PORT", "/dev/ttyUSB1"))
     ap.add_argument("--out", required=True)
     ap.add_argument("--only", default=",".join(VARIANTS))
+    ap.add_argument("--seconds", type=int, default=0, help="read this long instead of the variant's own time (the long no-drop run)")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     bad = 0
@@ -61,7 +65,7 @@ def main():
         finally:
             port.close()
         time.sleep(1.0)
-        fr, dt = read_stream(a.stft_port, secs)
+        fr, dt = read_stream(a.stft_port, a.seconds or secs)
         body = fr[2:]
         if len(body) < 10:
             print(f"{name}: only {len(fr)} frames"); bad += 1; continue

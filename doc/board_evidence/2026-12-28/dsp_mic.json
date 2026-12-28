@@ -1,0 +1,25 @@
+{
+ "variant": "dsp_mic",
+ "switches_commanded": "0x1",
+ "effective_inputs": "1",
+ "frames": 2461,
+ "seconds": 8.1,
+ "frames_per_s": 303.9,
+ "seq_gaps": 0,
+ "dropped_flag_frames": 0,
+ "cycles_min": 69448,
+ "cycles_mean": 70459,
+ "cycles_max": 72312,
+ "load_pct": [
+  42,
+  43
+ ],
+ "peak_hz_min": 190,
+ "peak_hz_max": 457,
+ "flags": [
+  [
+   "xbrvdsp"
+  ]
+ ],
+ "clip_max": 0
+}

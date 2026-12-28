@@ -118,7 +118,8 @@ the physical-switch prompts.
 | D3 shows `NAK(bad CRC)` once | Deliberate retry path of the framed protocol | Nothing; it resends |
 | Soak mismatch on a `amo` seed in a long run | A Spike timing artefact, one of 12 explained in [board_soak.md](board_soak.md) | Replay it (`board/soak/replay.sh`), see the explanation; a mismatch on any other configuration is a finding |
 | Monitor shows no picture, or a pure black frame loses lock | A frame of exactly black gives the converter nothing to lock to; the plot floor is 0x111 (one step in each channel) for that reason | Make sound or raise SW1 (tone) so the waterfall is not empty; SW13 shows eight colour bars to test the video path alone |
-| STFT shows `DROPPED` and CPU 102% on the plain build | By design: the plain FFT does not fit one frame time | Raise SW0 for the Xbrvdsp build |
+| STFT shows `DROPPED` and CPU 125% on the plain build with SW9 up | The plain constant-Q view does not fit one frame time | Raise SW0 for the Xbrvdsp build |
+| STFT shows `DROPPED` and CPU 102% on the plain build with SW9 down | A bitstream with the firmware from before 28 Dec 2026 (a 512-point complex FFT) | Rebuild `stft` from current main; the plain build then takes 54% of the frame time |
 | Dashboard PROGRAM line blank | Seen in the committed capture; the cause (the name window at 0x2000_0400 not yet written, or a capture before the first write) is not established | Wait for the next benchmark (2.4 s); say so if it stays blank |
 | The BUG demo shows 3 matches on the first run | The wrong bitstream (the fixed one) was loaded | Check `board/demo/demo.py --show BUG`: the first file must be `soak_bug4_prefix_1ddd85a.bit` |
 | Everything fails at once | Board power (supply J13 off, JP3 not WALL) | Check the power switch and the supply; reload |

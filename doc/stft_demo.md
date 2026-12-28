@@ -7,7 +7,7 @@ same frames to a laptop over the USB serial port. A constant-Q view (musical, 12
 
 **Status labels used below.** *Specified* = written before any of it was simulated or measured (section 1, 30 Nov
 2026). *Simulated* = checked in Icarus or Verilator on the board's top level with the real firmware (RTL simulation).
-*Board* = read on the Nexys A7-100T, with the date and the build named beside it (section 9: 30 Nov and 1 Dec 2026).
+*Board* = read on the Nexys A7-100T, with the date and the build named beside it (section 9: 30 Nov, 1 Dec, 27 Dec and 28 Dec 2026).
 *Tool estimate* = a Vivado report. A figure without one of these labels beside it is a description, not a result.
 Where a result is not yet measured the text says so.
 
@@ -18,10 +18,10 @@ Fixed by the existing hardware: the core clock is 50 MHz; the microphone clock i
 | ID | Requirement | How it is checked |
 |---|---|---|
 | R1 | Sample rate 50 MHz / 20 / 64 = **39,062.5 Hz**, exactly (the mic clock is 2.5 MHz) | `tone_src`/CIC models match the RTL bit for bit; `cic_decim` unchanged from D2 |
-| R2 | STFT: **N = 512**, **hop = 128**, periodic Hann window, complex radix-2 FFT in Q15, 9 stages each halving. Bin spacing **76.294 Hz**; 128 bins shown, 0 to 9.766 kHz; window 13.1 ms; frame period 3.277 ms = **305.2 frames/s** | model and firmware constants; the stream's frame count per simulated second |
+| R2 | STFT: **N = 512**, **hop = 128**, periodic Hann window, complex radix-2 FFT in Q15, 9 stages each halving *(changed 28 Dec 2026: a real-input FFT, that is a 256-point complex radix-2 FFT in Q15, 8 stages each halving, and a split step; the same 512-point spectrum at the same scale)*. Bin spacing **76.294 Hz**; 128 bins shown, 0 to 9.766 kHz; window 13.1 ms; frame period 3.277 ms = **305.2 frames/s** | model and firmware constants; the stream's frame count per simulated second |
 | R3 | **Latency, newest sample to a committed column: <= 5 ms with Xbrvdsp** (the frame's work plus the wait for the next sample pair). Add the display scan (<= one picture, 16.7 ms) and the sound-to-screen total is **<= 25 ms**. The window is centred 6.5 ms before its newest sample (this is the analysis delay, not latency) | the firmware's own readout (cycles from the newest sample's arrival to the commit); the board loopback in `doc` section 8 |
 | R4 | **No dropped frames** at 305 frames/s in the Xbrvdsp build, indefinitely (the ring holds 1024 samples = 26 ms; a frame must be started within that) | the DROPPED counter stays 0 in the long simulation; on the board by reading it |
-| R5 | **Cycle budget** per frame = 128 x 1280 = **163,840 cycles**. Xbrvdsp: **<= 60 %** of it (<= 98,304 cycles). Plain: *no target*; the plain figure is reported as measured, and if it is above 100 % the display shows dropped frames, which is the point of the extension | `mcycle` around the frame in the firmware and the marks in `run_stft.sh` |
+| R5 | **Cycle budget** per frame = 128 x 1280 = **163,840 cycles**. Xbrvdsp: **<= 60 %** of it (<= 98,304 cycles). Plain: *no target*; the plain figure is reported as measured, and if it is above 100 % the display shows dropped frames | `mcycle` around the frame in the firmware and the marks in `run_stft.sh` |
 | R6 | **Display (1280x720 at 60 Hz):** a scrolling spectrogram (waterfall), frequency vertical (bin 0 at the bottom, 4 px per bin), 512 columns of 2 px, newest at the right, oldest at the left; **inferno colour map** (perceptual, dark floor, no neon); axis labels in kHz (0 to 8) with tick marks every kHz; a time axis; a colour bar; a marker at the peak bin; text readouts: **peak frequency (Hz) and bin, level, build (PLAIN or XBRVDSP), cycles per frame, CPU load %, frames per second, latency, dropped frames, clip count, source (MIC, TONE, CHIRP)** | the picture dumped from the simulation and checked by `board/stft_frame_check.py` (axes, text, ticks, colour bar, peak line); on the board by the same script on a capture-card frame |
 | R7 | **Accuracy against numpy** (float FFT of the same windowed frame, same 1/N scale): on tones, two tones and a chirp, every bin whose reference magnitude is >= 16 counts (>= 54 dB below a full-scale tone's bin) has its level within **1.0 dB** *(amended 30 Nov after the first measurement, which gave 1.47 dB at 16 counts: >= 32 counts (48 dB below) within **0.75 dB**, >= 16 counts within **1.5 dB**)*; the peak frequency of a tone within **5 Hz** (parabolic interpolation on the levels; 1 bin = 76.3 Hz). The firmware (both builds) equals an integer Python model **bit for bit**; the two builds equal each other | `fpga/audio/model/stft_model.py`, `fpga/audio/fw/run_stft.sh` (core, Icarus, Spike lockstep when available) |
 | R8 | **Quantisation and gain:** the level byte is 16 log2(m) in 1/16-octave steps (0.376 dB), scaled to 0..255 over ~72 dB; an input gain of x1..x128 by switch, saturating; a **clip counter** counts samples within 0.2 dB of full scale | model; `test_stft_audio.py` (clip counter) |
@@ -32,12 +32,11 @@ Fixed by the existing hardware: the core clock is 50 MHz; the microphone clock i
 | R13 | **CQT view** (SW9): **12 bins per octave, 5 octaves, A2 (110 Hz) to G#7 (3322 Hz), 60 bins**, Q = 16.8, **update every 512 samples = 76.3 per second**; a Brown-Puckette sparse kernel (kernel entries below 0.54 % of the peak dropped) applied to one 512-point FFT per octave, the lower octaves decimated by 2 from the one above (an 11-tap Q15 FIR) so that one kernel serves all; the kernel products by `dmac`; note names on the axis; the same cycle-and-load readout. Budget per frame 512 x 1280 = **655,360 cycles**; Xbrvdsp **<= 80 %**; plain as measured | `fpga/audio/model/cqt_model.py` |
 | R14 | **CQT accuracy** against an independent float reference (the same kernels summed directly in the time domain on float, decimated signals, no FFT, no sparsity, no fixed point): on tones and a chord, every bin within **40 dB** of the frame's peak within **1.5 dB**; the peak bin is the right one and its frequency within **1.5 %** *(amended after the first measurement, 1.7 % at 1 kHz: within **2 %**; a bin is 5.9 % wide)*; the firmware equals the integer model bit for bit | `cqt_model.reference`, `run_stft.sh` |
 | R15 | **Viewer:** `board/stft_viewer.py` shows both views live from the USB port with the same readouts, no monitor needed | simulation stream replayed through it |
-| R16 | **Mutants that must fail:** bit-reversal off; window missing; Q15 overflow (no halving; and the saturating gain without its saturation) | `MUT=... run_stft.sh` exits non-zero |
+| R16 | **Mutants that must fail:** bit-reversal off; window missing; Q15 overflow (no halving; and the saturating gain without its saturation); *(added 28 Dec 2026)* split step missing; split step with the sine's sign wrong | `MUT=... run_stft.sh` exits non-zero |
 
 **Not claimed.** The microphone's own accuracy (an ADMP421 has its own response and noise); the speaker-to-mic acoustic
 path; any number measured on the board beyond those in the board results below; that the plain build is "too slow" (it is only so if the measured
-load says so); a real-input FFT optimisation (the imaginary part is zero, so a 256-point complex FFT could do the work:
-both builds forgo this, and the ratio between them does not depend on it); sub-1 dB accuracy on bins within 54 dB of the
+load says so, and since the real-input FFT of 28 Dec 2026 it does not in the STFT view: section 9); sub-1 dB accuracy on bins within 54 dB of the
 floor, where the quantisation of a Q15 FFT dominates; CQT bins below 110 Hz; HDMI (the Nexys A7 has no HDMI output: see
 section 6).
 
@@ -110,17 +109,25 @@ the mean with the next).
 ## 3. The firmware and the two builds
 
 `stft_frame()` does, per hop of 128 samples: read 64 pairs from the ring (the window slides in a 1024-sample buffer), gain
-(saturating shift), **window + bit-reversed copy**, **512-point FFT**, **magnitudes**. The kernels are the repo's own
-(`tests/bench/dsp.c`, generalised from 64 points):
+(saturating shift), **window, pack and bit-reversed copy**, **256-point complex FFT**, **split step**, **magnitudes**. The kernels are
+the repo's own (`tests/bench/dsp.c`, generalised from 64 points).
+
+**The real-input FFT (since 28 Dec 2026).** The samples are real, so the even ones are taken as the real parts and the odd ones as the
+imaginary parts of 256 complex points. Their FFT Z holds the spectra of both halves mixed together; the split step separates
+them: with w = exp(-2 pi j k / 512), `2 X[k] = (1 - jw)/2 · Z[k] + (1 + jw)/2 · conj(Z[256 - k])`, for the 128 bins shown (Z scaled by 1/256, X by 1/512). Each
+bin's sum is exact in 32 bits and is rounded once. Both builds and the integer model use this algorithm. The bitstreams read on the
+board up to 27 Dec 2026 carry the earlier firmware, a 512-point complex FFT with a zero imaginary part; the one read on 28 Dec 2026 carries this one.
+
 
 | Step | Plain RV32IMC | Xbrvdsp |
 |---|---|---|
-| window + reorder | bit-reversal table, `mul` | both operands through address generators in bit-reversed mode (`lh.a`), `mac` + `acc.rdh` |
+| window, pack, reorder | bit-reversal table, `mul` | a pair of samples and a pair of window values per load, through address generators in bit-reversed mode (`lw.a`), `mac` + `acc.rdh`, `pk16` |
 | butterfly | `mul`, shifts, saturate | `dmac` against packed twiddles, `pk16`, `radd16`/`rsub16` |
+| split step | shared C: four `mul` per bin | same |
 | magnitude, level, bytes | shared C: alpha-max-beta-min (246/256, 102/256), `16 log2 m` by a 32-entry table, peak by a parabola on the levels | same |
 
 The Xbrvdsp build needs the AGU's buffers aligned to their size (the window table and the sample buffer are aligned to 1024
-bytes; the FFT array to 2048). The level is `16 log2(m)`; the byte is `((L - 16) x 85) >> 6`, clamped, so a
+bytes; the constant-Q view's FFT array to 2048). The level is `16 log2(m)`; the byte is `((L - 16) x 85) >> 6`, clamped, so a
 full-scale tone's bin (8192) is 255 and the floor (m = 2) is 0.
 
 **Load** is measured by `mcycle`: from the moment 64 new pairs are available to the commit. The firmware shows the average
@@ -162,7 +169,7 @@ marks every semitone, long ticks at the A's, labelled A2 to A7.
 |---|---|---|
 | Models against numpy | `python3 fpga/audio/test/test_stft_model.py` | STFT levels and peak frequency against a float FFT; the CQT against an independent float reference (section 8) |
 | Core against the model | `fpga/audio/fw/run_stft.sh` | the firmware on the RTL core (Icarus), both builds, on tones, a two-tone, a chirp and a clipped input: every display byte equals the model's; the CQT likewise on 10 frames; Spike lockstep when Spike and the Xbrvdsp library are available |
-| Mutants | `MUT=NOBITREV|NOWINDOW|NOSAT|OVERFLOW fpga/audio/fw/run_stft.sh` | each must fail the core test |
+| Mutants | `MUT=NOBITREV|NOWINDOW|NOSAT|OVERFLOW|NOSPLIT|SPLITSIGN fpga/audio/fw/run_stft.sh` | each must fail the core test |
 | Block benches | `fpga/audio/test/run_stft_cocotb.sh` | colour map against matplotlib's inferno; the column buffer (600 commits wrap the RAM, the scroll, a single-bit Gray pointer), text RAM, the stream frame on the wire (a commit during a frame does not disturb it; a second request while busy is counted); the NCO + sigma-delta against its model bit for bit; ring, clip counter, click marker |
 | Whole chain | `fpga/audio/test/run_stft_e2e.sh` | the board's top level with the firmware: PDM bits (or the on-chip tone) -> CIC -> ring -> core -> stream. Every stream frame equals the model's bytes at a sample offset the checker finds; the picture is dumped and checked by `stft_frame_check.py` |
 | Audio instrument | `python3 board/audio_bench.py selftest` | the UMC22 analyser on synthetic signals (offline) |
@@ -174,7 +181,7 @@ marks every semitone, long ticks at the A's, labelled A2 to A7.
 2. Connect a VGA monitor, or the VGA-to-HDMI converter. Switches: SW15 down, SW14 down (the soak loader's switch), SW0..SW11 as above.
    Start with all down: plain build, microphone, STFT, gain x1. The banner (SW15 up) still works.
 3. Whistle, speak, or put SW1 up for a tone (SW2 up for the chirp, SW5:3 picks the frequency). Raise SW0 for Xbrvdsp: CPU
-   falls, cycles per frame fall, the picture does not change.
+   falls, cycles per frame fall, the picture does not change. (Bitstreams with the firmware from before 28 Dec 2026 also drop frames in the plain build.)
 4. USB: `board/stft_viewer.py --list`, then `board/stft_viewer.py --port /dev/ttyUSBx` (the FT2232's second channel, 1 Mbaud).
 5. Frame check with the capture chain: `board/stft_frame_check.py --grab out.png --tone-hz 1000` (SW1 up, SW5:3 = 2); first
    `--calibrate` against a saved frame to see the capture chain's colours.
@@ -275,7 +282,7 @@ the frame-to-frame change. The CQT view has not been read on the board; the Xbrv
 | Tone 251 Hz (SW0, SW1 up) | 123,543 | 74 % | 305 | 2.4 ms | 0 |
 | Chirp (SW0, SW1, SW2 up) | 122,699 | 75 % | 305 | 2.4 ms | 0 |
 
-The simulated Xbrvdsp frame is 120,894 cycles (73.8 %). On the board the Xbrvdsp build keeps real time with no dropped frame, where the plain build (102 % on the board) falls behind and drops frames. The frame cost varies with the input by up to about 1.7 % (121,475 to 123,543); the cause is not isolated. **R5 is still not met**: the board shows 74 to 75 % against the 60 % required. The chirp sweeps about 2 to 6 kHz across the 1.7 s window (the grab's peak readout is 5,873 Hz at bin 77); it is the headline picture on the site. R4 (no dropped frames) holds in these three frames, which is not an indefinite run; R3's latency of 2.4 ms is read in two of them.
+The simulated Xbrvdsp frame is 120,894 cycles (73.8 %). On the board this Xbrvdsp build kept real time with no dropped frame, where the plain build of 30 Nov (102 % on the board) fell behind and dropped frames. The frame cost varies with the input by up to about 1.7 % (121,475 to 123,543); the cause is not isolated. **R5 was still not met**: the board showed 74 to 75 % against the 60 % required. The chirp sweeps about 2 to 6 kHz across the 1.7 s window (the grab's peak readout is 5,873 Hz at bin 77); it is the headline picture on the site. R4 (no dropped frames) holds in these three frames, which is not an indefinite run; R3's latency of 2.4 ms is read in two of them.
 
 ### Re-run on current main (26 Dec 2026): simulations and a Vivado build
 
@@ -322,7 +329,7 @@ core clock setup WNS **+2.392 ns**, hold +0.017 ns; pixel clock setup +3.556 ns,
 block-RAM tiles, 18 DSP48; bitstream sha256 `a9f7727781937bd2...`. The harness lets `tests/harness/stft_board_run.py` set SW0, SW1, SW2, SW5:3 and SW9 over
 the UART (SW15 down) and read the stream's cycles per frame, dropped flag and sequence numbers for each variant; the picture needs the capture chain.
 
-### Board readings of current main (27 Dec 2026, harness build)
+### Board readings of 27 Dec 2026 (main 6ac20aa, harness build, the 512-point complex FFT)
 
 Bitstream `a9f7727781937bd2...` (main 6ac20aa, `HARNESS_EN=1`), loaded into configuration SRAM over JTAG; nothing written to flash.
 Switches set over the UART; the USB stream read by `tests/harness/stft_board_run.py`, 8 to 10 seconds per variant, after two
@@ -337,8 +344,8 @@ frames are skipped. All figures are *board measurement*; logs, JSON and frame gr
 | Xbrvdsp, chirp | 2,460 | 131,186, 132,099, 134,002 | 80.6 % | 0 | 0 |
 | Xbrvdsp, constant-Q view, 500 Hz tone (655,360-cycle hop) | 762 | 622,935, 623,290, 623,671 | 95.1 % | 0 | 0 |
 
-**R5 (60 % or less) is not met on the current core: 80.6 % on the board.** R4 (no dropped frames) holds for the Xbrvdsp build over
-a 10 minute run (`mic_10min.json`: 183,145 frames) and the shorter runs, not indefinitely; the plain build drops frames. The firmware's own readout of the load is 80 %.
+**R5 (60 % or less) was not met with this firmware: 80.6 % on the board.** R4 (no dropped frames) holds for the Xbrvdsp build over
+a 10 minute run (`mic_10min.json`: 183,145 frames) and the shorter runs, not indefinitely; the plain build dropped frames. The firmware's own readout of the load is 80 %.
 
 Frame grabs through the VGA capture chain (`board/stft_frame_check.py`): the 1 kHz tone passes all checks on both builds (the
 first Xbrvdsp grab after switching builds was a black frame; two further grabs passed). The chirp check passed on 3 of 6 grabs
@@ -348,6 +355,90 @@ eye (`cqt_tone500.png`: peak 508 Hz, 623,402 cycles, 95 %). The on-screen DROPPE
 after the plain-build runs show the plain build's drops.
 
 The microphone with a sound source (speech or a whistle) has not been checked on this build.
+
+### The real-input FFT (28 Dec 2026): RTL simulation
+
+The firmware of this section replaces the 512-point complex FFT with a 256-point one and a split step (section 3), in both builds.
+The RTL is that of main `d06b991`, unchanged. Every figure here is *RTL simulation* (Verilator 5.020) or the integer model; the
+board readings above are of the earlier firmware, and those of this firmware are in the next section.
+
+**Cycles per frame (marks around the frame in the core test, warm caches, mean over six inputs):**
+
+| | Plain, before | Plain, now | Xbrvdsp, before | Xbrvdsp, now |
+|---|---|---|---|---|
+| gain | 6,435 | 6,437 | 6,432 | 6,434 |
+| window, (pack,) bit-reversed copy | 17,676 | 11,018 | 12,142 | 8,203 |
+| FFT | 132,460 | 55,954 | 101,822 | 40,351 |
+| split step | | 5,022 | | 5,456 |
+| magnitudes, levels, peak | 10,592 | 9,371 | 10,342 | 9,394 |
+| frame | 167,269 | **87,909** | 130,844 | **69,947** |
+| share of the 163,840-cycle hop | 102.1 % | **53.7 %** | 79.9 % | **42.7 %** |
+| constant-Q frame (655,360-cycle hop; code unchanged) | 810,665 (123.7 %) | 810,525 (123.7 %) | 612,837 (93.5 %) | 612,200 (93.4 %) |
+
+"Before" is the firmware of `d06b991` run on the same simulator on the same day; it reproduces the 26 Dec table exactly.
+
+- **R5 (60 % or less for the Xbrvdsp build) is met in simulation, 42.7 %**, and on the board (next section).
+- **The plain build now keeps real time in the STFT view too**, at 53.7 % of the hop in simulation. The Xbrvdsp build is 1.26 times
+  faster (1.39 times in the FFT itself). In the constant-Q view the plain build still needs 123.7 % of its hop, so only the Xbrvdsp build keeps up there.
+- The FFT has 1,024 butterflies in place of 2,304 (2.25 times fewer) and takes 2.37 and 2.52 times fewer cycles: a butterfly costs 54.6
+  cycles in place of 57.5 (plain) and 39.4 in place of 44.2 (Xbrvdsp). The array is half the size (1 KB); the data-cache
+  misses were not counted.
+- The split step is the same C in both builds. A version with `dmac` against packed constants was slower (5,760 cycles on one tone), so it was dropped.
+
+| Check (28 Dec 2026) | Result |
+|---|---|
+| Models against numpy, the R7 limits unchanged | PASS: worst level error on bins of 16 counts or more 1.02 dB (1 kHz tone; 1.47 dB before), 0.39 dB (3.25 kHz), 0.83 dB (two tones), 0.82 dB (chirp; 0.50 dB before), limit 1.5 dB; on bins of 32 counts or more 0.51 dB, limit 0.75 dB; peak frequency within 3 Hz over the tone sweep, limit 5 Hz. The constant-Q figures (R14) are unchanged |
+| Core against the integer model (`run_stft.sh`), both builds, 6 STFT inputs and 2 constant-Q inputs of 5 frames | PASS, every display byte and peak; 15,506,649 cycles |
+| Spike lockstep, the same program | MATCH 10,600,199 instructions |
+| Mutants (R16): NOBITREV, NOWINDOW, NOSAT, OVERFLOW, and the new NOSPLIT and SPLITSIGN | all six FAIL the core test |
+| Whole chain (`run_stft_e2e.sh`) | A, microphone path 1 kHz, plain: 14 of 14 stream frames equal the model's bytes. B, on-chip 3 kHz, Xbrvdsp: 15 of 15. C, constant-Q, 500 Hz, Xbrvdsp: 14 of 14. Picture check PASS in all three |
+| R4, dropped frames, one second simulated, on-chip 1 kHz tone, whole firmware on the board's top level | Plain: 299 stream frames, no sequence gap, dropped flag clear in all; cycles per frame 86,847 to 90,357, mean 88,218. Xbrvdsp: 300 frames, the same; 69,372 to 72,362, mean 70,457. One second is a short run, not "indefinitely" |
+| R3, latency (at most 5 ms) | the firmware's own readout after 64 frames, Xbrvdsp, 1 kHz tone: 1.4 ms, CPU 42 %, 305 frames a second, dropped 0 |
+| Block benches (`run_stft_cocotb.sh`, Icarus; the RTL did not change) | 13 of 13 pass |
+
+The whole-chain checker needed a correction: a 3 kHz tone nearly repeats every 13.02 samples, and with the new arithmetic the first
+frame of B matches the model at two sample offsets, 102 and 128. The checker took the first and then found no later frame. It now
+takes the offset from which the second frame follows as well; every frame must still match, byte for byte.
+
+### Board readings of the real-input FFT (28 Dec 2026, harness build)
+
+Bitstream sha256 `6e1d9054154df80d...` (`scripts/vivado_board.tcl ... STFT=1 HARNESS_EN=1`, Vivado 2025.2, commit af5ec4c: the RTL of main
+d06b991 with the firmware of section 3), loaded into configuration SRAM over JTAG; nothing written to flash. Read as on 27 Dec: switches set over the UART, the USB
+stream read by `tests/harness/stft_board_run.py` after two frames are skipped. All figures in the table are *board measurement*;
+logs and JSON are in `doc/board_evidence/2026-12-28/`.
+
+| Variant | Frames read | Cycles per frame: min, mean, max | Mean share of the hop | Frames flagged dropped | Sequence gaps |
+|---|---|---|---|---|---|
+| Plain, 1 kHz tone | 2,461 | 86,773, 88,204, 90,359 | 53.8 % | 0 | 0 |
+| Plain, microphone (quiet room) | 2,461 | 87,022, 88,218, 90,379 | 53.8 % | 0 | 0 |
+| Plain, microphone (quiet room), 10 minutes | 183,143 | 86,722, 88,216, 90,518 | 53.8 % | 0 | 0 |
+| Xbrvdsp, 1 kHz tone | 2,461 | 69,264, 70,439, 72,443 | 43.0 % | 0 | 0 |
+| Xbrvdsp, chirp | 2,461 | 69,303, 70,730, 74,267 | 43.2 % | 0 | 0 |
+| Xbrvdsp, microphone (quiet room) | 2,461 | 69,448, 70,459, 72,312 | 43.0 % | 0 | 0 |
+| Xbrvdsp, microphone (quiet room), 10 minutes | 183,143 | 69,254, 70,460, 72,568 | 43.0 % | 0 | 0 |
+| Plain, constant-Q view, 500 Hz tone (655,360-cycle hop) | 606 | 820,882, 821,240, 821,508 | 125.3 % | 202 | 0 |
+| Xbrvdsp, constant-Q view, 500 Hz tone (655,360-cycle hop) | 761 | 622,482, 622,829, 623,153 | 95.0 % | 0 | 0 |
+
+- **R5 (60 % or less for the Xbrvdsp build) is met on the board: 43.0 %** with the tone, 43.2 % with the chirp; the longest single frame read took
+  74,267 cycles, 45.3 %.
+- **R4 (no dropped frames) holds for the Xbrvdsp build over a 10 minute run** (183,143 frames) and the shorter runs. It asks for "indefinitely", which no run can show.
+- **The plain build also keeps up in the STFT view**, at 53.8 % of the hop, with no dropped frame in 10 minutes. The Xbrvdsp build
+  takes 1.25 times fewer cycles there, which leaves 57 % of the hop free for other work in place of 46 %.
+- **In the constant-Q view only the Xbrvdsp build keeps up.** The plain build needs 125.3 % of the hop: it delivered about 60 frames a second in
+  place of the nominal 76.3 and flagged a drop on 202 of 606 frames. This is the first board reading of the plain constant-Q view.
+- **R13 is not met:** the Xbrvdsp constant-Q frame takes 95.0 % of its hop against the 80 % asked for.
+- **Frame rate:** the nominal rate is 39,062.5 / 128 = 305.2 frames a second, set by the sample clock. The 10 minute runs delivered 183,145 frames in a
+  600 second read, which agrees. The `frames_per_s` field of the logs of 27 and 28 Dec (about 304) is low because the script divided by a time that
+  included decoding the stream after the read; the script now times the read alone.
+- The board agrees with the whole-chain simulation of the same firmware (1 kHz tone): mean 70,439 against 70,457 cycles (Xbrvdsp) and
+  88,204 against 88,218 (plain).
+- The latency (R3) was not read on the board on this build: the readout is on the VGA picture, and no capture device was connected. The simulated readout is 1.4 ms.
+
+Vivado, this build (reports in `doc/data/stft_vivado_2026-12-28/harness/`; *tool estimate*): core clock setup WNS **+2.392 ns**, hold +0.017 ns;
+pixel clock setup +3.556 ns, hold +0.119 ns; no failing endpoint; 22,060 LUTs (34.8 %), 52 of 135 block-RAM tiles, 18 DSP48; 0.448 W. The figures
+equal those of the 27 Dec harness build, as they should: the RTL is the same and only the program in the SRAM differs. R11 and R12 are met.
+
+The picture was not checked on the board on this build (no capture device), and the microphone with a sound source has not been checked.
 
 ### The VGA problem
 

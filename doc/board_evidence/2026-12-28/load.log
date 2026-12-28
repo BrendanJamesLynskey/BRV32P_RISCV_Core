@@ -1,0 +1,4 @@
+# 2026-12-28 04:03:18 stft_harness_rfft_af5ec4c.bit, sha256 6e1d9054154df80de6fbbaeb0bb5b90d35bd0111200439369c192f6d2f8fc35c, JTAG into configuration SRAM: board/program_sram.tcl
+INFO: [Labtoolstcl 44-466] Opening hw_target localhost:3121/xilinx_tcf/Digilent/210292AE3B73A
+INFO: [Labtools 27-3164] End of startup status: HIGH
+DONE=1 (1 = configured)

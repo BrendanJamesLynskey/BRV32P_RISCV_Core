@@ -3,7 +3,8 @@
 # integer model (the program does, bit for bit), print the cycles per phase for the plain and Xbrvdsp kernels.
 # Spike lockstep when SPIKE and the Xbrvdsp library are available (LOCKSTEP=0 to skip).
 #   fpga/audio/fw/run_stft.sh            normal run
-#   MUT=NOBITREV fpga/audio/fw/run_stft.sh   a mutant (NOBITREV, NOWINDOW, NOSAT, OVERFLOW): must FAIL
+#   MUT=NOBITREV fpga/audio/fw/run_stft.sh   a mutant (NOBITREV, NOWINDOW, NOSAT, OVERFLOW, NOSPLIT, SPLITSIGN): must FAIL
+#   SIM_DIR=<dir> fpga/audio/fw/run_stft.sh  reuse a simulator that an earlier run built in <dir> (the RTL must be unchanged)
 # Writes fpga/audio/fw/build_stft[_<mut>]/.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -26,8 +27,9 @@ python3 "$ROOT/tests/isa/elf2hex.py" "$B/stft_test.bin" "$B/stft_test.hex"
 tohost=$("${CROSS}nm" "$B/stft_test.elf" | awk '$3 == "tohost" { print $1 }')
 
 . "$ROOT/tests/bench/sim.sh"
-sim_build "$B/sim" 16384
-result=$(cd "$B" && $(sim_cmd "$B/sim") +hex="$B/stft_test.hex" +tohost="$tohost" +trace="$B/stft_test.trace" \
+[ -n "${SIM_DIR:-}" ] || sim_build "$B/sim" 16384
+SIM_DIR="${SIM_DIR:-$B/sim}"
+result=$(cd "$B" && $(sim_cmd "$SIM_DIR") +hex="$B/stft_test.hex" +tohost="$tohost" +trace="$B/stft_test.trace" \
            +marks="$B/marks.txt" +timeout=${TIMEOUT:-60000000} | grep '^RESULT' || echo "RESULT ERROR (simulator)")
 echo "$result"
 case "$result" in "RESULT PASS"*) ;; *) exit 1 ;; esac

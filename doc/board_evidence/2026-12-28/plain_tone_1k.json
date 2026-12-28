@@ -1,0 +1,24 @@
+{
+ "variant": "plain_tone_1k",
+ "switches_commanded": "0x12",
+ "effective_inputs": "18",
+ "frames": 2461,
+ "seconds": 8.11,
+ "frames_per_s": 303.3,
+ "seq_gaps": 0,
+ "dropped_flag_frames": 0,
+ "cycles_min": 86773,
+ "cycles_mean": 88204,
+ "cycles_max": 90359,
+ "load_pct": [
+  53
+ ],
+ "peak_hz_min": 999,
+ "peak_hz_max": 1001,
+ "flags": [
+  [
+   "tone"
+  ]
+ ],
+ "clip_max": 0
+}

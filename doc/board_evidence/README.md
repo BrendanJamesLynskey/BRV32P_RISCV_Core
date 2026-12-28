@@ -70,6 +70,13 @@ four `.json` files are the stream readings (cycles per frame, dropped flag, sequ
 `harness_shared.log` the shared harness tests; `*.png` and `*.frame.json` the frame grabs and their checks. Figures and limits:
 `doc/stft_demo.md`.
 
+## 28 Dec 2026: the STFT demo with the real-input FFT
+
+`2026-12-28/`: the harness build (bitstream sha256 `6e1d9054154df80d...`, commit af5ec4c, JTAG into SRAM, `load.log`). `stft_board_run.log` and
+the `.json` files are the stream readings, 8 to 10 seconds per variant (cycles per frame, dropped flag, sequence gaps), both builds in both views;
+`dsp_mic_10min.json` and `plain_mic_10min.json` with their logs are 10 minute readings (the raw stream is not kept);
+`harness_shared.log` the shared harness tests. No picture was taken. Figures and limits: `doc/stft_demo.md`.
+
 ## What these files do not show
 
 * The run logs do not carry the bitstream's hash or the commit, so the build column is from the notes written at the

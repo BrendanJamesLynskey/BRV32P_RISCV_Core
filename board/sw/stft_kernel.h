@@ -3,14 +3,20 @@
  *
  * Input: N = 512 raw int16 samples (the newest at the end), a gain shift. Steps (doc/stft_demo.md):
  *   1. gain: saturating left shift
- *   2. window and bit-reversed copy: y[i] = (x[brev(i)] * hann[brev(i)] + 2^14) >> 15, imaginary part 0
- *      (plain: a bit-reversal table; Xbrvdsp: both loads through address generators in bit-reversed mode,
- *       the product by mac and acc.rdh)
- *   3. a 512-point complex radix-2 FFT in Q15, each stage halving (tests/bench/dsp.c's kernels, generalised)
+ *   2. window, pack and bit-reversed copy: the samples are real, so 256 complex points hold them, point m =
+ *      (x[2m], x[2m+1]), each times the window: (x * hann + 2^14) >> 15
+ *      (plain: a bit-reversal table; Xbrvdsp: a pair per load through address generators in bit-reversed mode,
+ *       the products by mac and acc.rdh)
+ *   3. a 256-point complex radix-2 FFT in Q15, each stage halving (tests/bench/dsp.c's kernels, generalised; the
+ *      constant-Q view, cqt.h, calls the same kernels with 512 points)
  *      (plain: fft_plain; Xbrvdsp: dmac for the twiddle product, radd16/rsub16 for the butterfly outputs)
- *   4. magnitude (alpha-max-beta-min), level 16*log2(m), display byte, peak bin and frequency (shared code)
+ *   4. the split step: bins 0..127 of the 512-point spectrum from bins k and 256 - k of the packed one, one rounding
+ *      (shared code, four products per bin: four dmac per bin against packed constants took longer, 5,760 cycles against
+ *      5,456, because their 2 KB table does not stay in the 2 KB data cache)
+ *   5. magnitude (alpha-max-beta-min), level 16*log2(m), display byte, peak bin and frequency (shared code)
  * The two builds give the same bytes. fpga/audio/model/stft_model.py is the integer model of all of it.
- * Mutants for the tests (-DMUT_NOBITREV, -DMUT_NOWINDOW, -DMUT_NOSAT, -DMUT_OVERFLOW) must make the tests fail.
+ * Mutants for the tests (-DMUT_NOBITREV, -DMUT_NOWINDOW, -DMUT_NOSAT, -DMUT_OVERFLOW, -DMUT_NOSPLIT, -DMUT_SPLITSIGN)
+ * must make the tests fail.
  */
 #ifndef STFT_KERNEL_H
 #define STFT_KERNEL_H
@@ -34,6 +40,7 @@ static inline uint32_t rd_cycle_k(void) { uint32_t v; __asm__ volatile ("csrr %0
 #define AR_SET(n, p)  __asm__ volatile (".insn r CUSTOM_1, 0, 0, x" #n ", %0, x0" :: "r" (p) : "memory")
 #define AR_CFG(n, s)  __asm__ volatile (".insn r CUSTOM_1, 0, 1, x" #n ", %0, x0" :: "r" (s))
 #define AR_MODE(n, m) __asm__ volatile (".insn r CUSTOM_1, 0, 3, x" #n ", %0, x0" :: "r" (m))
+#define LW_A(r, n)    __asm__ volatile (".insn i CUSTOM_1, 2, %0, x0, " #n : "=r" (r) :: "memory")
 #define LH_A(r, n)    __asm__ volatile (".insn i CUSTOM_1, 1, %0, x0, " #n : "=r" (r) :: "memory")
 static inline void acc_set(int32_t a) { __asm__ volatile (".insn r CUSTOM_0, 0, 4, x0, %0, x0" :: "r" (a)); }
 static inline void mac(int32_t a, int32_t b) { __asm__ volatile (".insn r CUSTOM_0, 0, 0, x0, %0, %1" :: "r" (a), "r" (b)); }
@@ -59,51 +66,55 @@ __attribute__((noipa)) void stft_gain(int16_t *x, const int16_t *raw, int g)
   }
 }
 
-/* 2. window and bit-reversed copy. x: 512 int16, aligned to 1024 bytes (the Xbrvdsp loads need it) */
+/* 2. window, pack and bit-reversed copy. x: 512 int16, aligned to 1024 bytes (the Xbrvdsp loads need it); y: 256 points.
+ * stft_brev is the 512-entry table: its first half holds 2 x (the 8-bit reversal of i), the index of the pair's first sample */
 __attribute__((noipa)) void stft_win_plain(uint32_t *y, const int16_t *x)
 {
-  for (int i = 0; i < N; i++) {
+  for (int i = 0; i < N / 2; i++) {
 #ifdef MUT_NOBITREV
-    int j = i;
+    int j = 2 * i;
 #else
     int j = stft_brev[i];
 #endif
 #ifdef MUT_NOWINDOW
-    y[i] = (uint32_t)(uint16_t)x[j];
+    y[i] = cpack(x[j], x[j + 1]);
 #else
-    y[i] = (uint32_t)(uint16_t)((x[j] * stft_hann[j] + (1 << 14)) >> 15);
+    y[i] = cpack((x[j] * stft_hann[j] + (1 << 14)) >> 15, (x[j + 1] * stft_hann[j + 1] + (1 << 14)) >> 15);
 #endif
   }
 }
 
 __attribute__((noipa)) void stft_win_dsp(uint32_t *y, const int16_t *x)
 {
-  AR_SET(0, x);  AR_CFG(0, N / 2 * 2);          /* stride: half the buffer, in bytes (halfwords) */
+  AR_SET(0, x);  AR_CFG(0, N / 2 * 2);          /* stride: half the buffer, in bytes (pairs of halfwords) */
   AR_SET(1, stft_hann);  AR_CFG(1, N / 2 * 2);
 #ifndef MUT_NOBITREV
   AR_MODE(0, 1);  AR_MODE(1, 1);
 #else
-  AR_CFG(0, 2);  AR_CFG(1, 2);
+  AR_CFG(0, 4);  AR_CFG(1, 4);
 #endif
-  for (int i = 0; i < N; i++) {
+  for (int i = 0; i < N / 2; i++) {
     int32_t a, w;
-    LH_A(a, 0);
-    LH_A(w, 1);
+    LW_A(a, 0);
+    LW_A(w, 1);
 #ifdef MUT_NOWINDOW
-    y[i] = (uint32_t)a & 0xFFFF;
+    y[i] = (uint32_t)a;
 #else
     acc_set(0);
     mac(a, w);
-    y[i] = (uint32_t)acc_rdh15() & 0xFFFF;
+    int32_t re = acc_rdh15();
+    acc_set(0);
+    mac(a >> 16, w >> 16);
+    y[i] = pk16(acc_rdh15(), re);
 #endif
   }
   AR_MODE(0, 0);  AR_MODE(1, 0);
 }
 
-/* 3. the FFT: log2(N) stages, each output halved */
+/* 3. the FFT: log2(n) stages, each output halved; n = 512 or 256 (the twiddle tables are for 512) */
 __attribute__((noipa)) void fft_plain(uint32_t *y, int n)
 {
-  for (int len = 2, step = n / 2; len <= n; len <<= 1, step >>= 1) {
+  for (int len = 2, step = N / 2; len <= n; len <<= 1, step >>= 1) {
     int half = len >> 1;
     for (int s = 0; s < n; s += len)
       for (int j = 0; j < half; j++) {
@@ -126,7 +137,7 @@ __attribute__((noipa)) void fft_plain(uint32_t *y, int n)
 
 __attribute__((noipa)) void fft_dsp(uint32_t *y, int n)
 {
-  for (int len = 2, step = n / 2; len <= n; len <<= 1, step >>= 1) {
+  for (int len = 2, step = N / 2; len <= n; len <<= 1, step >>= 1) {
     int half = len >> 1;
     for (int s = 0; s < n; s += len)
       for (int j = 0; j < half; j++) {
@@ -143,7 +154,32 @@ __attribute__((noipa)) void fft_dsp(uint32_t *y, int n)
   }
 }
 
-/* 4. magnitude, level, display byte (shared by both builds) */
+/* 4. the split step, in place: z = the 256-point spectrum of the packed samples -> z[0..127] = bins 0..127 of the 512-point
+ * spectrum. 2 X[k] = A Z[k] + B conj(Z[256 - k]) with A = (1 - j w) / 2, B = (1 + j w) / 2, w = exp(-2 pi j k / 512).
+ * c and s are cos and sin of 2 pi k / 512, halved, in Q15. The windowed input keeps |Z| under 0.71 of full scale, so the
+ * sums stay inside 32 bits. z[129..255] is read, not written. */
+static inline uint32_t split_bin0(uint32_t z0) { return (uint32_t)(((int16_t)z0 + (int16_t)(z0 >> 16) + 1) >> 1) & 0xFFFF; }
+
+__attribute__((noipa)) void stft_split(uint32_t *z)
+{
+#ifndef MUT_NOSPLIT
+  z[0] = split_bin0(z[0]);
+  for (int k = 1; k < STFT_NBINS; k++) {
+    uint32_t zk = z[k], zn = z[N / 2 - k], cs = stft_cs[k];
+    int32_t kr = (int16_t)zk, ki = (int16_t)(zk >> 16), nr = (int16_t)zn, ni = (int16_t)(zn >> 16);
+    int32_t c = (int16_t)cs, s = (int16_t)(cs >> 16);
+#ifdef MUT_SPLITSIGN
+    s = -s;
+#endif
+    int32_t d = nr - kr, a = ki + ni;
+    int32_t re = ((kr + nr) << 14) + s * d + c * a;
+    int32_t im = ((ki - ni) << 14) - s * a + c * d;
+    z[k] = cpack(sat16_((re + 0x8000) >> 16), sat16_((im + 0x8000) >> 16));
+  }
+#endif
+}
+
+/* 5. magnitude, level, display byte (shared by both builds) */
 static inline int32_t tdiv_(int32_t a, int32_t b) { return a / b; }   /* C truncates toward zero, as the model's tdiv */
 
 static inline uint32_t mag_(int32_t re, int32_t im)
@@ -191,8 +227,8 @@ __attribute__((noipa)) void stft_mag(const uint32_t *y, uint8_t *d, stft_peak_t 
   pk->peak_hz = (int)(((uint32_t)(k * 256 + dl) * 39063u) >> 17);
 }
 
-/* One frame. ph[0..3]: cycles for gain, window+copy, FFT, magnitudes. */
-static uint32_t stft_y[N] __attribute__((aligned(2048)));
+/* One frame. ph[0..3]: cycles for gain, window+copy, FFT and split, magnitudes. */
+static uint32_t stft_y[N / 2] __attribute__((aligned(1024)));
 static int16_t  stft_x[N] __attribute__((aligned(1024)));
 
 __attribute__((noipa)) void stft_frame(const int16_t *raw, int g, int dsp, uint8_t *d, stft_peak_t *pk, uint32_t *ph)
@@ -205,7 +241,9 @@ __attribute__((noipa)) void stft_frame(const int16_t *raw, int g, int dsp, uint8
   if (dsp) stft_win_dsp(stft_y, stft_x); else stft_win_plain(stft_y, stft_x);
   uint32_t t2 = rd_cycle_k();
   PHMARK(12);
-  if (dsp) fft_dsp(stft_y, N); else fft_plain(stft_y, N);
+  if (dsp) fft_dsp(stft_y, N / 2); else fft_plain(stft_y, N / 2);
+  PHMARK(15);
+  stft_split(stft_y);
   uint32_t t3 = rd_cycle_k();
   PHMARK(13);
   stft_mag(stft_y, d, pk);

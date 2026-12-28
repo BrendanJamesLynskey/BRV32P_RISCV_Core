@@ -1,9 +1,11 @@
 """Integer model of the STFT firmware (board/sw/stft_kernel.h), and the numpy reference it is judged against.
 
-Frame: N = 512 samples (Q15, int16), Hann window, complex radix-2 FFT in Q15 (imaginary part zero), every stage
-halves its outputs (so the result is X/N), magnitude by alpha-max-beta-min, level L = 16*log2(m) by a table,
-display byte d = clamp((L - 16) * 85 >> 6, 0, 255).  fft_q15 is the algorithm of tests/bench/gen_data.py
-(and of dsp.c); everything here is integer and must equal the firmware bit for bit.
+Frame: N = 512 samples (Q15, int16), Hann window, a real-input FFT in Q15: the even samples as the real parts and the
+odd samples as the imaginary parts of 256 complex points, a 256-point complex radix-2 FFT in which every stage halves
+its outputs, and a split step that makes bins 0..127 of the 512-point spectrum (scaled X/N) with one rounding; then the
+magnitude by alpha-max-beta-min, level L = 16*log2(m) by a table, display byte d = clamp((L - 16) * 85 >> 6, 0, 255).
+fft_q15 is the algorithm of tests/bench/gen_data.py (and of dsp.c), at 256 points here and at 512 in the constant-Q
+view (cqt_model.py); everything here is integer and must equal the firmware bit for bit.
 """
 import math
 import numpy as np
@@ -43,15 +45,11 @@ def apply_gain(s, g):
     return sat16(s << g)
 
 
-def window_copy(x, win=None, brev=None, windowed=True, bitrev=True):
-    """Hann-window x[0:N] (Q15) and place it, bit-reversed, as the FFT's input (real part)."""
-    win = win or hann_q15()
-    brev = brev or bitrev_table()
+def window_pack(x, windowed=True, bitrev=True):
+    """Hann-window x[0:N] (Q15) and place it, bit-reversed, as the 256-point FFT's input: point m = (x[2m], x[2m + 1])."""
+    win, brev = hann_q15(), bitrev_table(N // 2)
     xw = [((x[i] * win[i] + 0x4000) >> 15) if windowed else x[i] for i in range(N)]
-    y = [0] * N
-    for i in range(N):
-        y[i] = (xw[brev[i]], 0) if bitrev else (xw[i], 0)
-    return y
+    return [(xw[2 * m], xw[2 * m + 1]) for m in (brev if bitrev else range(N // 2))]
 
 
 def fft_q15(y, tw=None, halve=True):
@@ -72,6 +70,27 @@ def fft_q15(y, tw=None, halve=True):
                 y[start + j] = ((ar + tr) >> sh, (ai + ti) >> sh)
                 y[start + j + half] = ((ar - tr) >> sh, (ai - ti) >> sh)
         length <<= 1
+    return y
+
+
+def split_coeffs(k):
+    """The split step's Q15 constants for bin k: (cos(t) / 2, sin(t) / 2), t = 2 pi k / N."""
+    t = 2 * math.pi * k / N
+    return round(16384 * math.cos(t)), round(16384 * math.sin(t))
+
+
+def split_real(z):
+    """z = Z[0:256], the scaled FFT of the packed samples -> bins 0..NBINS-1 of X/N, X the FFT of the N real samples.
+    2 X[k]/N = A Z[k] + B conj(Z[256 - k]), A = (1 - j w)/2, B = (1 + j w)/2, w = exp(-j t): summed exactly (it fits in
+    32 bits for a windowed input), then one shift by 16 with rounding. Bin 0 is (Re Z[0] + Im Z[0]) / 2."""
+    h = N // 2
+    y = [((z[0][0] + z[0][1] + 1) >> 1, 0)]
+    for k in range(1, NBINS):
+        c, s = split_coeffs(k)
+        (kr, ki), (nr, ni) = z[k], z[h - k]
+        re = (16384 - s) * kr + c * ki + (16384 + s) * nr + c * ni
+        im = (16384 - s) * ki - c * kr - (16384 + s) * ni + c * nr
+        y.append((sat16((re + 0x8000) >> 16), sat16((im + 0x8000) >> 16)))
     return y
 
 
@@ -113,9 +132,9 @@ def peak_hz(L, mags, lo=2):
 
 
 def frame(samples, gain=0, **kw):
-    """samples: N raw int16. Returns dict(d=[128 bytes], L, mags, peak_bin, peak_hz, y)."""
+    """samples: N raw int16. Returns dict(d=[128 bytes], L, mags, peak_bin, peak_hz, y = the NBINS complex bins)."""
     x = [apply_gain(s, gain) for s in samples]
-    y = fft_q15(window_copy(x, **{k: v for k, v in kw.items() if k in ("windowed", "bitrev")}))
+    y = split_real(fft_q15(window_pack(x, **kw), twiddles(N // 2)))
     mags = [magnitude(*y[k]) for k in range(NBINS)]
     L = [level(m) for m in mags]
     d = [display_byte(v) for v in L]
