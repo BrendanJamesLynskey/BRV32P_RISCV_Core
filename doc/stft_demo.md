@@ -7,7 +7,7 @@ same frames to a laptop over the USB serial port. A constant-Q view (musical, 12
 
 **Status labels used below.** *Specified* = written before any of it was simulated or measured (section 1, 30 Nov
 2026). *Simulated* = checked in Icarus or Verilator on the board's top level with the real firmware (RTL simulation).
-*Board* = read on the Nexys A7-100T, with the date and the build named beside it (section 9: 30 Nov and 1 Dec 2026).
+*Board* = read on the Nexys A7-100T, with the date and the build named beside it (section 9: 30 Nov, 1 Dec, 27 Dec and 28 Dec 2026).
 *Tool estimate* = a Vivado report. A figure without one of these labels beside it is a description, not a result.
 Where a result is not yet measured the text says so.
 
@@ -116,7 +116,7 @@ the repo's own (`tests/bench/dsp.c`, generalised from 64 points).
 imaginary parts of 256 complex points. Their FFT Z holds the spectra of both halves mixed together; the split step separates
 them: with w = exp(-2 pi j k / 512), `2 X[k] = (1 - jw)/2 · Z[k] + (1 + jw)/2 · conj(Z[256 - k])`, for the 128 bins shown (Z scaled by 1/256, X by 1/512). Each
 bin's sum is exact in 32 bits and is rounded once. Both builds and the integer model use this algorithm. The bitstreams read on the
-board up to 27 Dec 2026 carry the earlier firmware, a 512-point complex FFT with a zero imaginary part.
+board up to 27 Dec 2026 carry the earlier firmware, a 512-point complex FFT with a zero imaginary part; the one read on 28 Dec 2026 carries this one.
 
 
 | Step | Plain RV32IMC | Xbrvdsp |
@@ -329,7 +329,7 @@ core clock setup WNS **+2.392 ns**, hold +0.017 ns; pixel clock setup +3.556 ns,
 block-RAM tiles, 18 DSP48; bitstream sha256 `a9f7727781937bd2...`. The harness lets `tests/harness/stft_board_run.py` set SW0, SW1, SW2, SW5:3 and SW9 over
 the UART (SW15 down) and read the stream's cycles per frame, dropped flag and sequence numbers for each variant; the picture needs the capture chain.
 
-### Board readings of current main (27 Dec 2026, harness build)
+### Board readings of 27 Dec 2026 (main 6ac20aa, harness build, the 512-point complex FFT)
 
 Bitstream `a9f7727781937bd2...` (main 6ac20aa, `HARNESS_EN=1`), loaded into configuration SRAM over JTAG; nothing written to flash.
 Switches set over the UART; the USB stream read by `tests/harness/stft_board_run.py`, 8 to 10 seconds per variant, after two
@@ -356,11 +356,11 @@ after the plain-build runs show the plain build's drops.
 
 The microphone with a sound source (speech or a whistle) has not been checked on this build.
 
-### The real-input FFT (28 Dec 2026): RTL simulation, not yet on the board
+### The real-input FFT (28 Dec 2026): RTL simulation
 
 The firmware of this section replaces the 512-point complex FFT with a 256-point one and a split step (section 3), in both builds.
-The RTL is that of main `d06b991`, unchanged. Every figure here is *RTL simulation* (Verilator 5.020) or the integer model; **the
-board readings above are of the earlier firmware (27 Dec 2026, main 6ac20aa) and the new one has not been loaded on the board.**
+The RTL is that of main `d06b991`, unchanged. Every figure here is *RTL simulation* (Verilator 5.020) or the integer model; the
+board readings above are of the earlier firmware, and those of this firmware are in the next section.
 
 **Cycles per frame (marks around the frame in the core test, warm caches, mean over six inputs):**
 
@@ -377,8 +377,7 @@ board readings above are of the earlier firmware (27 Dec 2026, main 6ac20aa) and
 
 "Before" is the firmware of `d06b991` run on the same simulator on the same day; it reproduces the 26 Dec table exactly.
 
-- **R5 (60 % or less for the Xbrvdsp build) is met in simulation, 42.7 %, and not yet read on the board.** Until it is, the board
-  result stands: 80.6 %, not met.
+- **R5 (60 % or less for the Xbrvdsp build) is met in simulation, 42.7 %**, and on the board (next section).
 - **The plain build now keeps real time in the STFT view too**, at 53.7 % of the hop in simulation. The Xbrvdsp build is 1.26 times
   faster (1.39 times in the FFT itself). In the constant-Q view the plain build still needs 123.7 % of its hop, so only the Xbrvdsp build keeps up there.
 - The FFT has 1,024 butterflies in place of 2,304 (2.25 times fewer) and takes 2.37 and 2.52 times fewer cycles: a butterfly costs 54.6
@@ -400,6 +399,43 @@ board readings above are of the earlier firmware (27 Dec 2026, main 6ac20aa) and
 The whole-chain checker needed a correction: a 3 kHz tone nearly repeats every 13.02 samples, and with the new arithmetic the first
 frame of B matches the model at two sample offsets, 102 and 128. The checker took the first and then found no later frame. It now
 takes the offset from which the second frame follows as well; every frame must still match, byte for byte.
+
+### Board readings of the real-input FFT (28 Dec 2026, harness build)
+
+Bitstream sha256 `6e1d9054154df80d...` (`scripts/vivado_board.tcl ... STFT=1 HARNESS_EN=1`, Vivado 2025.2, commit af5ec4c: the RTL of main
+d06b991 with the firmware of section 3), loaded into configuration SRAM over JTAG; nothing written to flash. Read as on 27 Dec: switches set over the UART, the USB
+stream read by `tests/harness/stft_board_run.py` after two frames are skipped. All figures in the table are *board measurement*;
+logs and JSON are in `doc/board_evidence/2026-12-28/`.
+
+| Variant | Frames read | Cycles per frame: min, mean, max | Mean share of the hop | Frames flagged dropped | Sequence gaps |
+|---|---|---|---|---|---|
+| Plain, 1 kHz tone | 2,461 | 86,773, 88,204, 90,359 | 53.8 % | 0 | 0 |
+| Plain, microphone (quiet room) | 2,461 | 87,022, 88,218, 90,379 | 53.8 % | 0 | 0 |
+| Plain, microphone (quiet room), 10 minutes | 183,143 | 86,722, 88,216, 90,518 | 53.8 % | 0 | 0 |
+| Xbrvdsp, 1 kHz tone | 2,461 | 69,264, 70,439, 72,443 | 43.0 % | 0 | 0 |
+| Xbrvdsp, chirp | 2,461 | 69,303, 70,730, 74,267 | 43.2 % | 0 | 0 |
+| Xbrvdsp, microphone (quiet room) | 2,461 | 69,448, 70,459, 72,312 | 43.0 % | 0 | 0 |
+| Xbrvdsp, microphone (quiet room), 10 minutes | 183,143 | 69,254, 70,460, 72,568 | 43.0 % | 0 | 0 |
+| Plain, constant-Q view, 500 Hz tone (655,360-cycle hop) | 606 | 820,882, 821,240, 821,508 | 125.3 % | 202 | 0 |
+| Xbrvdsp, constant-Q view, 500 Hz tone (655,360-cycle hop) | 761 | 622,482, 622,829, 623,153 | 95.0 % | 0 | 0 |
+
+- **R5 (60 % or less for the Xbrvdsp build) is met on the board: 43.0 %** with the tone, 43.2 % with the chirp; the longest single frame read took
+  74,267 cycles, 45.3 %.
+- **R4 (no dropped frames) holds for the Xbrvdsp build over a 10 minute run** (183,143 frames) and the shorter runs. It asks for "indefinitely", which no run can show.
+- **The plain build also keeps up in the STFT view**, at 53.8 % of the hop, with no dropped frame in 10 minutes. The Xbrvdsp build
+  takes 1.25 times fewer cycles there, which leaves 57 % of the hop free for other work in place of 46 %.
+- **In the constant-Q view only the Xbrvdsp build keeps up.** The plain build needs 125.3 % of the hop: it delivered 60.5 frames a second in
+  place of 76.3 and flagged a drop on 202 of 606 frames. This is the first board reading of the plain constant-Q view.
+- **R13 is not met:** the Xbrvdsp constant-Q frame takes 95.0 % of its hop against the 80 % asked for.
+- The board agrees with the whole-chain simulation of the same firmware (1 kHz tone): mean 70,439 against 70,457 cycles (Xbrvdsp) and
+  88,204 against 88,218 (plain).
+- The latency (R3) was not read on the board on this build: the readout is on the VGA picture, and no capture device was connected. The simulated readout is 1.4 ms.
+
+Vivado, this build (reports in `doc/data/stft_vivado_2026-12-28/harness/`; *tool estimate*): core clock setup WNS **+2.392 ns**, hold +0.017 ns;
+pixel clock setup +3.556 ns, hold +0.119 ns; no failing endpoint; 22,060 LUTs (34.8 %), 52 of 135 block-RAM tiles, 18 DSP48; 0.448 W. The figures
+equal those of the 27 Dec harness build, as they should: the RTL is the same and only the program in the SRAM differs. R11 and R12 are met.
+
+The picture was not checked on the board on this build (no capture device), and the microphone with a sound source has not been checked.
 
 ### The VGA problem
 

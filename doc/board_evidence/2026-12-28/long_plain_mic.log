@@ -1,0 +1,3 @@
+# 2026-12-28 04:15:01 tests/harness/stft_board_run.py --only plain_mic --seconds 600
+{"variant": "plain_mic", "switches_commanded": "0x0", "effective_inputs": "0", "frames": 183143, "seconds": 602.63, "frames_per_s": 303.9, "seq_gaps": 0, "dropped_flag_frames": 0, "cycles_min": 86722, "cycles_mean": 88216, "cycles_max": 90518, "load_pct": [53], "peak_hz_min": 114, "peak_hz_max": 2365, "flags": [[]], "clip_max": 0}
+exit 0

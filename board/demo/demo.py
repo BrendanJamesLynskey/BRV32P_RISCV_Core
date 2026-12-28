@@ -272,7 +272,7 @@ DEMOS = [
         setup="VGA to the monitor or capture chain. SW14 and SW15 down; SW0 plain/Xbrvdsp, SW1 tone, SW2 chirp, SW9 CQT, SW13 colour bars "
               "(video-path check). Use SW1 up (tone) in a quiet room so the waterfall is not black. USB: the FT2232's second channel.",
         look="The waterfall and the readouts (cycles per frame, CPU load, dropped frames). SW0 up: the Xbrvdsp build, fewer cycles per frame. Display code St.",
-        expect="The viewer opens and draws frames (the frame checker reports a clean stream). Judged by eye; the plain build drops frames by design.",
+        expect="The viewer opens and draws frames (the frame checker reports a clean stream). Judged by eye; both builds keep up in the STFT view; in the constant-Q view (SW9) the plain build drops frames.",
         sim=[cmd(["fpga/audio/fw/run_stft.sh"], timeout=3600)],
         board=[load("stft"), pause("SW1 up for the tone (SW5:3 picks the frequency); then press Enter to open the viewer (close its window to finish)"),
                cmd([PY, "board/stft_viewer.py", "--port", STFT_PORT], timeout=3600, rc=None)],

@@ -1,0 +1,26 @@
+{
+ "variant": "dsp_cqt_tone500",
+ "switches_commanded": "0x20b",
+ "effective_inputs": "523",
+ "frames": 761,
+ "seconds": 10.02,
+ "frames_per_s": 75.9,
+ "seq_gaps": 0,
+ "dropped_flag_frames": 0,
+ "cycles_min": 622482,
+ "cycles_mean": 622829,
+ "cycles_max": 623153,
+ "load_pct": [
+  95
+ ],
+ "peak_hz_min": 507,
+ "peak_hz_max": 510,
+ "flags": [
+  [
+   "xbrvdsp",
+   "cqt",
+   "tone"
+  ]
+ ],
+ "clip_max": 0
+}

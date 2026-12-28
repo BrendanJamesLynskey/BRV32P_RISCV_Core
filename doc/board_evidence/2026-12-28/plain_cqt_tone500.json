@@ -1,0 +1,30 @@
+{
+ "variant": "plain_cqt_tone500",
+ "switches_commanded": "0x20a",
+ "effective_inputs": "522",
+ "frames": 606,
+ "seconds": 10.02,
+ "frames_per_s": 60.5,
+ "seq_gaps": 0,
+ "dropped_flag_frames": 202,
+ "cycles_min": 820882,
+ "cycles_mean": 821240,
+ "cycles_max": 821508,
+ "load_pct": [
+  125
+ ],
+ "peak_hz_min": 502,
+ "peak_hz_max": 512,
+ "flags": [
+  [
+   "cqt",
+   "tone"
+  ],
+  [
+   "cqt",
+   "tone",
+   "dropped"
+  ]
+ ],
+ "clip_max": 0
+}

@@ -1,0 +1,22 @@
+{
+ "variant": "plain_mic",
+ "switches_commanded": "0x0",
+ "effective_inputs": "0",
+ "frames": 2461,
+ "seconds": 8.1,
+ "frames_per_s": 303.9,
+ "seq_gaps": 0,
+ "dropped_flag_frames": 0,
+ "cycles_min": 87022,
+ "cycles_mean": 88218,
+ "cycles_max": 90379,
+ "load_pct": [
+  53
+ ],
+ "peak_hz_min": 114,
+ "peak_hz_max": 534,
+ "flags": [
+  []
+ ],
+ "clip_max": 0
+}
