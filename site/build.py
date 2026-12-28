@@ -27,6 +27,16 @@ def read(rel):
         return f.read()
 
 
+def cells(ln):
+    """The cells of one markdown table row. A | inside a code span, as in `J(z || c)`, does not end a cell."""
+    spans = []
+    def keep(m):
+        spans.append(m.group(0))
+        return f"\0{len(spans) - 1}\0"
+    held = re.sub(r"`[^`]*`", keep, ln.strip()).strip("|")
+    return [re.sub(r"\0(\d+)\0", lambda m: spans[int(m.group(1))], c).strip() for c in held.split("|")]
+
+
 def tables(text):
     """Every markdown table as (preceding heading, header cells, rows of cells)."""
     out, head, lines = [], "", text.split("\n")
@@ -36,11 +46,11 @@ def tables(text):
         if ln.startswith("#"):
             head = ln.lstrip("# ").strip()
         if ln.startswith("|") and i + 1 < len(lines) and re.match(r"^\|[\s:|-]+\|$", lines[i + 1]):
-            hdr = [c.strip() for c in ln.strip().strip("|").split("|")]
+            hdr = cells(ln)
             rows = []
             i += 2
             while i < len(lines) and lines[i].startswith("|"):
-                rows.append([c.strip() for c in lines[i].strip().strip("|").split("|")])
+                rows.append(cells(lines[i]))
                 i += 1
             out.append((head, hdr, rows))
             continue
@@ -361,6 +371,8 @@ def spec_html():
         if hdr == ["ID", "Requirement", "Acceptance criterion", "Status"]:
             groups.append((head, rows)); reqs += rows
         elif hdr == ["ID", "Verified by", "Result", "Evidence", "Board"]:
+            short = [r[0] for r in rows if len(r) != len(hdr)]
+            assert not short, f"specification.md: traceability rows without exactly {len(hdr)} cells: {short}"
             trace = {r[0]: r for r in rows}
     ids = [r[0] for r in reqs]
     # sub-criteria (REQ-ISA-3.1 ...) have their own traceability rows under their requirement's row
@@ -407,6 +419,7 @@ def spec_html():
     for r in reqs:
         t = trace[r[0]]
         path = t[3].strip("`")
+        assert path, f"specification.md: {r[0]} has no evidence path"
         assert os.path.exists(os.path.join(ROOT, path)), f"specification.md: evidence {path} does not exist"
         if t[2].startswith("Not covered"):
             ev["notcov"] += 1

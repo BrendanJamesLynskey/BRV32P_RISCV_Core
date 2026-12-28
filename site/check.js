@@ -40,10 +40,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     await page.addScriptTag({ content: fs.readFileSync(AXE, "utf8") });
     const ax = await page.evaluate(async () => (await axe.run(document, { resultTypes: ["violations"] })).violations.map((v) => ({ id: v.id, impact: v.impact, n: v.nodes.length, first: v.nodes[0].target.join(" ") })));
     ax.forEach((v) => { console.log(`  axe ${tag}: ${v.id} (${v.impact}) x${v.n} e.g. ${v.first}`); if (v.impact === "serious" || v.impact === "critical") bad(`${tag} axe ${v.id}`); });
+    // instant, not the page's smooth scrolling: on a page this long a smooth scroll is still moving when the click is sent
     const players = await page.$$(".ctl[role=group]");
     if (players.length < 6) bad(`${tag} expected at least 6 animation control groups, found ${players.length}`);
     for (const g of players) {
-      await g.evaluate((e) => e.scrollIntoView({ block: "center" })); await wait(200);
+      await g.evaluate((e) => e.scrollIntoView({ block: "center", behavior: "instant" })); await wait(200);
       const [play, , fwd, rst] = await g.$$("button");
       await play.click(); await wait(700);
       const label = await play.evaluate((e) => e.getAttribute("aria-label"));
@@ -57,7 +58,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     }
     for (const id of ["#hero-pipe", "#viewer", "#cpi-fig", "#fmax-fig", "#bp-fig", "#race-fig", "#cacheanim", "#cache-fig"]) {
       const el = await page.$(id); if (!el) { bad(tag + " missing " + id); continue; }
-      await el.evaluate((e) => e.scrollIntoView({ block: "center" })); await wait(250);
+      await el.evaluate((e) => e.scrollIntoView({ block: "center", behavior: "instant" })); await wait(250);
       const f = await el.$$("button");
       if (id === "#cpi-fig") { for (let i = 0; i < 3; i++) await f[2].click(); }
       if (id === "#fmax-fig") { for (let i = 0; i < 12; i++) await f[2].click(); }
@@ -175,7 +176,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     for (const id of await page.$$eval("[data-fig], #hist-pipe", (a) => a.map((e) => e.id))) {
       const r = await page.$eval("#" + id, (e) => ({ h: e.getBoundingClientRect().height, inner: e.querySelectorAll("svg,ol,table").length }));
       if (r.h < 100 || !r.inner) bad(`${tag} #${id} not drawn (${r.h}px, ${r.inner} svg/list)`);
-      const el = await page.$("#" + id); await el.evaluate((e) => e.scrollIntoView({ block: "start" })); await wait(200);
+      const el = await page.$("#" + id); await el.evaluate((e) => e.scrollIntoView({ block: "start", behavior: "instant" })); await wait(200);
       await el.screenshot({ path: `${SHOTS}/${tag}-${id}.png` });
     }
     if (await page.$("#tl")) {
