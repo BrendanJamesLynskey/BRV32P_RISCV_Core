@@ -1,0 +1,44 @@
+{
+ "what": "USB stream of the STFT demo with the microphone as source, a person whistling near the board",
+ "date": "2026-12-28",
+ "bitstream_sha256": "6e1d9054154df80d",
+ "commit": "af5ec4c",
+ "build": "Xbrvdsp",
+ "read_seconds": 240,
+ "frames": 73267,
+ "seq_gaps": 0,
+ "dropped_flag_frames": 0,
+ "cycles_min": 69336,
+ "cycles_mean": 70519,
+ "cycles_max": 74347,
+ "mean_share_of_hop_pct": 43.0,
+ "load_pct": [
+  42,
+  43
+ ],
+ "clip_max": 0,
+ "flags": [
+  [
+   "xbrvdsp"
+  ]
+ ],
+ "whistle": {
+  "window_s": [
+   15,
+   37
+  ],
+  "frames": 6714,
+  "cycles_min": 69550,
+  "cycles_mean": 70764,
+  "cycles_max": 73353,
+  "note_rule": "reported peak bin >= 12 (0.92 kHz) with level byte >= 100",
+  "note_frames": 2671,
+  "first_note_s": 16.1,
+  "last_note_s": 36.0,
+  "peak_hz_min": 1019,
+  "peak_hz_max": 2506,
+  "level_max_of_255": 179,
+  "note_frames_outside_window": 0
+ },
+ "note": "one whistle, not a calibrated microphone test; the raw stream is not kept in the repository"
+}

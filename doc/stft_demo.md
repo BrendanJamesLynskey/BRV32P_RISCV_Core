@@ -259,7 +259,7 @@ cycles in both builds); one interleaved twiddle table; skipping the gain pass wh
 hop even in the Xbrvdsp build, so it fits but with little to spare; the plain build at 123.8 % cannot show a CQT without dropping frames.
 
 **First board run (main session, 30 Nov, first bitstream):** firmware ran; the USB stream worked at 1 Mbaud (213 KB in 5 s); plain
-build and mic: 168,306 cycles per frame, CPU 102 %, peak 190 Hz from room noise, clip 0. The VGA picture did not lock the capture
+build and mic: 168,306 cycles per frame, CPU 102 %, peak 190 Hz in a quiet room (taken for room noise then; the last section of 28 Dec 2026 explains the figure), clip 0. The VGA picture did not lock the capture
 dongle; the cause was not found in simulation (below).
 
 **Two board readings of the cycles per frame, plain build, and how each was read.** They are different frames from different bitstreams
@@ -432,13 +432,37 @@ logs and JSON are in `doc/board_evidence/2026-12-28/`.
   included decoding the stream after the read; the script now times the read alone.
 - The board agrees with the whole-chain simulation of the same firmware (1 kHz tone): mean 70,439 against 70,457 cycles (Xbrvdsp) and
   88,204 against 88,218 (plain).
-- The latency (R3) was not read on the board on this build: the readout is on the VGA picture, and no capture device was connected. The simulated readout is 1.4 ms.
+- The latency (R3) is read from the VGA picture: next section.
 
 Vivado, this build (reports in `doc/data/stft_vivado_2026-12-28/harness/`; *tool estimate*): core clock setup WNS **+2.392 ns**, hold +0.017 ns;
 pixel clock setup +3.556 ns, hold +0.119 ns; no failing endpoint; 22,060 LUTs (34.8 %), 52 of 135 block-RAM tiles, 18 DSP48; 0.448 W. The figures
 equal those of the 27 Dec harness build, as they should: the RTL is the same and only the program in the SRAM differs. R11 and R12 are met.
 
-The picture was not checked on the board on this build (no capture device), and the microphone with a sound source has not been checked.
+### Picture, latency and the microphone with sound (28 Dec 2026, the same bitstream)
+
+Read later the same day (10:17 to 10:23), Xbrvdsp build, spectrogram view, with the capture chain connected. All figures are *board measurement*;
+files in `doc/board_evidence/2026-12-28/`.
+
+| What | Result |
+|---|---|
+| Picture, 1 kHz tone (R6) | one grab, passes every item of `board/stft_frame_check.py` (`tone1k_dsp.png`) |
+| Picture, chirp (R6) | 5 of 9 grabs pass (`chirp_1a` to `chirp_3c.frame.json`). The other four fail one item, the range of the sweep: the check asks for a line that spans more than 20 bins, and these grabs caught the slow start of the sweep, where the 1.7 s on the screen span 7 to 14 bins. Frame, text, ticks and colour bar pass in all nine, and the line rises in all nine |
+| Readout | `chirp_1b.png`: 71,374 cycles, CPU 43 %, 305 frames a second, latency 1.4 ms, dropped 0, clip 0. The cycles are those of one frame, inside the chirp's range in the table above |
+| **Latency (R3)** | **1.4 ms** in all ten grabs, read by eye from the picture; limit 5 ms |
+| Microphone, a person whistling near the board | 73,267 stream frames in a 240 second read, no sequence gap, none flagged dropped, clip count 0; cycles per frame 69,336, 70,519, 74,347 (min, mean, max), 43.0 % of the hop on average |
+
+- **R3 is met on the board as far as the firmware's readout goes.** It is the mean over 32 frames of the time from the arrival of a frame's newest sample to
+  the commit of its column. It leaves out the display scan (at most 16.7 ms) and the 6.5 ms to the centre of the window; the time from a sound
+  to the screen has not been measured.
+- **The microphone path follows a real sound.** The whistle lasts from about 16 s to 36 s of the recording, in glides and separate notes, and the reported peak
+  follows it between about 1.0 and 2.5 kHz (`mic_whistle.json`; the spectrogram `mic_whistle_spectrogram.png` is drawn on a PC from the stream's
+  bins and is not a photograph of the screen). This is one whistle, not a calibrated test: nothing here gives the microphone's frequency response,
+  sensitivity or noise.
+- **The 190 Hz peak read in a quiet room is not a tone in the room.** The input has a constant part, which fills bins 0 and 1 (the bright band at the
+  bottom of the whistle picture; bin 1 is about 6 dB below bin 0, as a Hann window makes of a constant). The peak search starts at bin 2, on the
+  skirt of that band, and its interpolation is limited to half a bin, so it reports 2.5 bins, 190 Hz.
+- The short mark at the left edge of `chirp_1b.png` is the newest columns: the read pointer is latched once per picture, so columns that arrive while the
+  picture is scanned out replace the oldest ones.
 
 ### The VGA problem
 

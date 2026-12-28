@@ -1,0 +1,49 @@
+{
+  "image": "<run>/chirp_1a.png",
+  "size": [
+    1280,
+    720
+  ],
+  "items": {
+    "frame": {
+      "pass": true,
+      "offset_x": 0,
+      "offset_y": -1,
+      "grey_x": 206.2,
+      "grey_y": 148.0
+    },
+    "text": {
+      "pass": true,
+      "header_bright_pixels": 15653,
+      "axis_label_bright_pixels": 1956
+    },
+    "ticks": {
+      "pass": true,
+      "found": 10,
+      "of": 10
+    },
+    "colour_bar": {
+      "pass": true,
+      "brightness_rises_upward": true,
+      "median_error": 19.5,
+      "p95_error": 38.0625,
+      "tol": 60
+    },
+    "chirp": {
+      "pass": false,
+      "columns_with_signal": 512,
+      "fraction_non_decreasing": 1.0,
+      "bin_range": [
+        4,
+        12
+      ]
+    }
+  },
+  "measured": {
+    "peak_bin": 12,
+    "peak_hz": 915.5,
+    "peak_over_median": 178.7,
+    "marker_bin": 12
+  },
+  "pass": false
+}
