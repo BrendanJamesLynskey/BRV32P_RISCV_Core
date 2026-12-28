@@ -6,7 +6,7 @@ from the repo.
 
 | File | What it is |
 |---|---|
-| `doc/specification.md` (in `doc/`) | the requirements and the traceability table; `build.py` renders the Specification section and the traceability table from it and fails if a requirement has no row or an evidence file does not exist. Written after the build, and labelled so |
+| `doc/specification.md` (in `doc/`) | the requirements and the traceability table; `build.py` renders the Specification section and the traceability table from it and fails if a requirement has no row or an evidence file does not exist. The requirements were consolidated in late November 2026, after much of the core was built, and are revised before each round of building |
 | `src/_layout.html` | the shared head, header and nav, theme script and footer; every page fills it from the `<!--page ... -->` block at its top (title, description, brand, nav, scripts, optional data file and traces) |
 | `src/index.html` | the main page, in this order: the aim and what is not there yet, what a business could gain (neither holds a result figure), then `#results` and the evidence sections; `{{fact:key}}` becomes a link to the doc the figure comes from |
 | `src/<name>.html` | sub-pages: each builds to `site/<name>.html` with the shared layout; `{{fact:...}}` and `{{repo}}` work there too. A sub-page that names a data file gets `<name>-data.js` (its data and any traces it names), `{{cite:a,b}}` links into its `{{sources}}` list, and the build fails on an unknown or unused source. The main page's nav must link each sub-page and each must link back |

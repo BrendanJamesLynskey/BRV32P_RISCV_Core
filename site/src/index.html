@@ -1,8 +1,8 @@
 <!--page
 title: BRV32P: towards processor hardware that agents build and engineers can trust
-description: The aim: one engineer, directing coding agents, takes a RISC-V core from a written specification to a real FPGA board, checks it against independent references, and extends it for post-quantum cryptography and signal processing. What works, what does not yet, and the evidence.
+description: The aim: one engineer, directing coding agents, takes a RISC-V core from a written specification to a real FPGA board, checks its standard instructions against independent references, and extends it for post-quantum cryptography and signal processing. What works, what does not yet, and the evidence.
 og_title: BRV32P: towards processor hardware that agents build and engineers can trust
-og_description: One engineer directing coding agents: specification first, checked against independent references, run on a real board, then extended for specialised work. An open RISC-V core, with its evidence and its gaps.
+og_description: One engineer directing coding agents: written requirements before each round of building, standard instructions checked against independent references, run on a real board, then extended for specialised work. An open RISC-V core, with its evidence and its gaps.
 brand: <b>BRV32P</b>
 nav: <a href="#gains" class="key">Business</a><a href="#results" class="key">Results</a><a href="#spec" class="key">Specification</a><a href="#checked" class="key">Verification</a><a href="#documents" class="key">Documents</a><a href="demo.html" class="key">Demo</a><a href="#pipeline">Pipeline</a><a href="#bugs">Bugs found</a><a href="#cycles">Cycles</a><a href="#predict">Prediction</a><a href="#caches">Caches</a><a href="#clock">Timing</a><a href="#asic">As a chip</a><a href="#extensions">Extensions</a><a href="#security">Security</a><a href="#harness">Test harness</a><a href="#built">How built</a><a href="#next">Next</a><a href="history.html">RISC history</a><a href="performance.html">Performance</a><a href="landscape.html">RISC-V today</a>
 scripts: data.js app.js
@@ -10,9 +10,9 @@ scripts: data.js app.js
 <main id="main">
 <section class="hero"><div class="wrap">
   <h1>BRV32P: towards processor hardware that agents build and <span class="hl">engineers can trust</span></h1>
-  <p class="lead intent"><b>The aim:</b> one engineer, directing coding agents, takes a RISC-V processor core from a written specification to a real board, then extends it for specialised work such as post-quantum cryptography and signal processing. The requirements come first, and the main checks compare the core with references the agents did not write.</p>
-  <p><b>Not there yet:</b> this is a personal project, not a finished product. The core has no memory protection, no debug interface and no official RISC-V compliance run, and some of its requirements are still open.</p>
-  <p class="ways"><a class="dl" href="#results">See the measured results</a> <a class="dl" href="demo.html">Open the demo page</a></p>
+  <p class="lead intent"><b>The aim:</b> one engineer, directing coding agents, takes a RISC-V core from a written specification to a real board, then extends it for specialised work such as post-quantum cryptography and signal processing. Each round of work starts from written requirements. The standard instructions are checked against references the agents did not write; the added ones against models written in this project, of which the ML-KEM one passes NIST's test vectors.</p>
+  <p><b>Not there yet:</b> this is a personal project, not a product. The core has no memory protection, no debug interface and no official RISC-V compliance run, and some of its requirements are still open.</p>
+  <p class="ways"><a class="dl" href="#gains">What a business could gain</a> <a class="dl" href="#results">Measured results</a> <a class="dl" href="demo.html">Demo page</a></p>
 </div></section>
 
 <section id="gains"><div class="wrap">
@@ -20,22 +20,22 @@ scripts: data.js app.js
   <div class="gains">
     <div>
       <h3>Teams that need a small core they can inspect and change</h3>
-      <p>With a closed core, a team lives with the vendor's choices. Here the source, the requirements and the checks are all open to read, so the aim is that a team can change one part, rerun the checks and see what broke.</p>
+      <p>With a closed core, a team lives with the vendor's choices. Here the source, the requirements and the checks are public under the Apache-2.0 licence, which lets a company use and change them. The aim is that a team can change one part, rerun the checks and see what broke.</p>
       <p><a href="#spec">The requirements and their evidence</a></p>
     </div>
     <div>
       <h3>Products that need post-quantum key exchange on a small device</h3>
-      <p>The new key-exchange standards are heavy work for a small processor. This core adds instructions for ML-KEM-512, so that a small device could run it in software without a separate crypto block. Resistance to power analysis has been tested only in simulation, and no outside laboratory has assessed it.</p>
+      <p>The new key-exchange standards are heavy work for a small processor. This core adds instructions for ML-KEM-512, and the key exchange runs on the board in software, without a separate crypto block. Resistance to power analysis has been tested only on a simulated power model, not measured on the board, and no outside laboratory has assessed it.</p>
       <p><a href="#security">What was measured for security</a></p>
     </div>
     <div>
       <h3>Signal processing close to a sensor</h3>
-      <p>Handling a signal where it is captured means less data to send on, and perhaps no second processor. On the board, the added signal-processing instructions let the core keep a live spectrogram up to speed where the plain core drops frames. It still uses more of the processor's time than its target allows.</p>
+      <p>A sensor product that turns a signal into a spectrum on the spot sends less data on, and may not need a second processor. On the board, the added signal-processing instructions let the core keep a live spectrogram up to speed where the plain core drops frames. It still uses more of the processor's time than its target allows.</p>
       <p><a href="#extensions-live-spectrogram-plain-against-xbrvdsp">The spectrogram, with and without the added instructions</a></p>
     </div>
     <div>
       <h3>Engineering teams that want agent-built hardware they can trust</h3>
-      <p>Agents produce hardware code quickly; the risk is a fault that nobody notices. Here an engineer sets the requirements and chooses the checks before the agents' work is accepted, and the bugs those checks caught are published. A team could apply the same discipline to its own designs.</p>
+      <p>Agents produce hardware code quickly; the risk is a fault that nobody notices. Here an engineer decides the requirements (agents may draft them), chooses the checks and judges the results. The bugs those checks caught are published, including one that only the board found. A team could apply the same discipline to its own designs.</p>
       <p><a href="#built">How the work was divided</a>, and <a href="#bugs">the bugs that were found</a></p>
     </div>
   </div>
@@ -642,7 +642,7 @@ scripts: data.js app.js
       <li><b>Verification closure to an industrial standard.</b> Code coverage closure with every exclusion reviewed, sign-off checklists, and runs on a commercial simulator as well as the open ones.</li>
       <li><b>Physical design for a chip.</b> Timing signed off at every process corner, memories as SRAM macros, clock gating, scan chains for manufacturing test, and ECC or parity on the memories where the application needs it.</li>
       <li><b>Security assurance.</b> A countermeasure list tested against faults and side channels on silicon, and certification (for example under Common Criteria or SESIP) by an accredited lab; the evidence here is self-assessed.</li>
-      <li><b>Maintenance.</b> Versioned releases, a reuse package (a FuseSoC core file), an issue tracker answered over years, and a licence and contribution policy (the project is moving to Apache-2.0).</li>
+      <li><b>Maintenance.</b> Versioned releases, a reuse package (a FuseSoC core file), an issue tracker answered over years, and a licence and contribution policy (the code is under Apache-2.0; a contribution policy is not written yet).</li>
     </ul>
   </details>
   <details class="dr" id="next-learn-more"><summary>Learn more</summary>
