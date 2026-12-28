@@ -75,7 +75,18 @@ four `.json` files are the stream readings (cycles per frame, dropped flag, sequ
 `2026-12-28/`: the harness build (bitstream sha256 `6e1d9054154df80d...`, commit af5ec4c, JTAG into SRAM, `load.log`). `stft_board_run.log` and
 the `.json` files are the stream readings, 8 to 10 seconds per variant (cycles per frame, dropped flag, sequence gaps), both builds in both views;
 `dsp_mic_10min.json` and `plain_mic_10min.json` with their logs are 10 minute readings (the raw stream is not kept);
-`harness_shared.log` the shared harness tests. No picture was taken. Figures and limits: `doc/stft_demo.md`.
+`harness_shared.log` the shared harness tests. Figures and limits: `doc/stft_demo.md`.
+
+Later the same day (10:17 to 10:23), the same bitstream, Xbrvdsp build, with the VGA capture chain connected:
+
+| File | What it shows |
+|---|---|
+| `chirp_1b.png` | A frame grab of the VGA output with the on-chip chirp: 71,374 cycles, CPU 43 %, 305 frames a second, latency 1.4 ms, dropped 0. Also on the demo page as `site/img/stft_xbrvdsp_chirp_2026-12-28.png`. |
+| `chirp_1a.frame.json` to `chirp_3c.frame.json` | `board/stft_frame_check.py --chirp` on nine chirp grabs: 5 pass; 4 fail the sweep-range item because the grab caught the slow start of the sweep. Only `chirp_1b.png` is kept as a picture. |
+| `tone1k_dsp.png`, `tone1k_dsp.frame.json` | The 1 kHz tone grab and its check, all items pass. |
+| `picture_dsp_chirp.json`, `picture_dsp_tone_1k.json` | 3 second stream readings taken just before the grabs. |
+| `mic_whistle.json` | Summary of a 240 second read of the stream with the microphone as source, a person whistling near the board from about 16 s to 36 s. The raw stream is not kept here. |
+| `mic_whistle_spectrogram.png` | The stream's own bins from 15 s to 37 s, 0 to 5 kHz, plotted on a PC in the display's colours (each pixel column is the loudest of 6 frames); not a picture of the screen. |
 
 ## What these files do not show
 
@@ -84,4 +95,5 @@ the `.json` files are the stream readings, 8 to 10 seconds per variant (cycles p
 * The STFT readings of 1 Dec are one frame each, read from the screen; the build's bitstream hash was not recorded.
 * The D7 runs of 1 Dec are the Xbrvdsp build only, six keys, one tampered byte each; the reference-C build ran on the board on
   14 Dec (one key).
+* The whistle of 28 Dec is one uncalibrated sound: it shows that the microphone path works, not the microphone's accuracy.
 * Power and electromagnetic leakage are not measured anywhere on the board (`doc/constant_time.md`).

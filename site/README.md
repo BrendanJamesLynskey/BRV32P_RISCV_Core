@@ -26,6 +26,7 @@ from the repo.
 | `bugs.py`, `bugs/`, `data/bug_*.json` | "Bugs the verification found": the same program on the core before and after each fix (the pre-fix RTL is taken from git history into a scratch tree), and the AXI write seen by a plain slave. Run by hand; the JSON is committed |
 | `data/linux_boot_excerpt.txt` | nine lines of the QEMU model's Linux boot log (the build host name is removed) |
 | `img/stft_xbrvdsp_chirp_2026-12-01.png`, `img/stft_capture_2026-11-30.png` | frame grabs of the STFT demo's VGA output on the board (Xbrvdsp chirp, 1 Dec: the headline picture; plain, 30 Nov: in a drawer), shown in the Extensions section |
+| `img/stft_xbrvdsp_chirp_2026-12-28.png`, `img/stft_mic_whistle_2026-12-28.png` | the demo page's two spectrogram pictures: a frame grab of the board's display (Xbrvdsp chirp, 28 Dec), and the board's USB stream of a whistle plotted on a PC (copies of files in `doc/board_evidence/2026-12-28/`) |
 | `og.png`, `tools/` | social card, and `tools/og.js` which renders `tools/og_card.html` to it; `favicon.svg` is the icon |
 
 Rebuild: `python3 site/build.py` (and `--traces` after `tests/isa/run_isa.sh`). Check:

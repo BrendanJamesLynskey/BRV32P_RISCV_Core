@@ -134,6 +134,8 @@ FACTS = {
     "stftdsppct": ("43.0%", "doc/stft_demo.md", "**R5 (60 % or less for the Xbrvdsp build) is met on the board: 43.0 %**"),
     "stftplain": ("88,204", "doc/stft_demo.md", "86,773, 88,204, 90,359 | 53.8 %"),
     "stftplainpct": ("53.8%", "doc/stft_demo.md", "**The plain build also keeps up in the STFT view**, at 53.8 % of the hop"),
+    "stftmic": ("70,519", "doc/stft_demo.md", "cycles per frame 69,336, 70,519, 74,347 (min, mean, max)"),
+    "stftlat": ("1.4 ms", "doc/stft_demo.md", "| **Latency (R3)** | **1.4 ms** in all ten grabs"),
     "cqtdsp": ("622,829", "doc/stft_demo.md", "622,482, 622,829, 623,153 | 95.0 %"),
     "cqtdsppct": ("95.0%", "doc/stft_demo.md", "the Xbrvdsp constant-Q frame takes 95.0 % of its hop against the 80 % asked for"),
     "cqtplain": ("821,240", "doc/stft_demo.md", "820,882, 821,240, 821,508 | 125.3 %"),

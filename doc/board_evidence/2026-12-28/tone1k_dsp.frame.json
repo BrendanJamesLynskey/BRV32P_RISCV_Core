@@ -1,0 +1,51 @@
+{
+  "image": "<run>/tone1k_dsp.png",
+  "size": [
+    1280,
+    720
+  ],
+  "items": {
+    "frame": {
+      "pass": true,
+      "offset_x": 0,
+      "offset_y": -1,
+      "grey_x": 206.2,
+      "grey_y": 148.0
+    },
+    "text": {
+      "pass": true,
+      "header_bright_pixels": 15609,
+      "axis_label_bright_pixels": 1956
+    },
+    "ticks": {
+      "pass": true,
+      "found": 10,
+      "of": 10
+    },
+    "colour_bar": {
+      "pass": true,
+      "brightness_rises_upward": true,
+      "median_error": 19.625,
+      "p95_error": 38.0,
+      "tol": 60
+    },
+    "peak_line": {
+      "pass": true,
+      "expected_bin": 13.11,
+      "measured_bin": 13,
+      "contrast": 182.5,
+      "fraction_of_newest_columns": 1.0
+    },
+    "marker": {
+      "pass": true,
+      "marker_bin": 13
+    }
+  },
+  "measured": {
+    "peak_bin": 13,
+    "peak_hz": 991.8,
+    "peak_over_median": 182.5,
+    "marker_bin": 13
+  },
+  "pass": true
+}
