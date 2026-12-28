@@ -1,15 +1,49 @@
 <!--page
-title: BRV32P: an RV32IMAC core, measured
-description: An RV32IMAC RISC-V SoC built from an original design in Verilog, checked in lockstep against Spike and with riscv-formal, with 431,759 random programs run on an FPGA board, ML-KEM-512 and secure boot measured on the board, and the evidence behind each number.
-og_title: BRV32P: an RV32IMAC core, measured
-og_description: A RISC-V core checked against Spike and riscv-formal, 431,759 random programs run on the board, ML-KEM-512 and secure boot measured on an Artix-7.
+title: BRV32P: towards processor hardware that agents build and engineers can trust
+description: The aim: one engineer, directing coding agents, takes a RISC-V core from a written specification to a real FPGA board, checks it against independent references, and extends it for post-quantum cryptography and signal processing. What works, what does not yet, and the evidence.
+og_title: BRV32P: towards processor hardware that agents build and engineers can trust
+og_description: One engineer directing coding agents: specification first, checked against independent references, run on a real board, then extended for specialised work. An open RISC-V core, with its evidence and its gaps.
 brand: <b>BRV32P</b>
-nav: <a href="#spec" class="key">Specification</a><a href="#checked" class="key">Verification</a><a href="#documents" class="key">Documents</a><a href="demo.html" class="key">Demo</a><a href="#pipeline">Pipeline</a><a href="#bugs">Bugs found</a><a href="#cycles">Cycles</a><a href="#predict">Prediction</a><a href="#caches">Caches</a><a href="#clock">Timing</a><a href="#asic">As a chip</a><a href="#extensions">Extensions</a><a href="#security">Security</a><a href="#harness">Test harness</a><a href="#built">How built</a><a href="#next">Next</a><a href="history.html">RISC history</a><a href="performance.html">Performance</a><a href="landscape.html">RISC-V today</a>
+nav: <a href="#gains" class="key">For a business</a><a href="#results" class="key">Results</a><a href="#spec" class="key">Specification</a><a href="#checked" class="key">Verification</a><a href="#documents" class="key">Documents</a><a href="demo.html" class="key">Demo</a><a href="#pipeline">Pipeline</a><a href="#bugs">Bugs found</a><a href="#cycles">Cycles</a><a href="#predict">Prediction</a><a href="#caches">Caches</a><a href="#clock">Timing</a><a href="#asic">As a chip</a><a href="#extensions">Extensions</a><a href="#security">Security</a><a href="#harness">Test harness</a><a href="#built">How built</a><a href="#next">Next</a><a href="history.html">RISC history</a><a href="performance.html">Performance</a><a href="landscape.html">RISC-V today</a>
 scripts: data.js app.js
 -->
 <main id="main">
 <section class="hero"><div class="wrap">
-  <h1>BRV32P: an RV32IMAC core, <span class="hl">measured</span></h1>
+  <h1>BRV32P: towards processor hardware that agents build and <span class="hl">engineers can trust</span></h1>
+  <p class="lead intent"><b>The aim:</b> one engineer, directing coding agents, takes a RISC-V processor core from a written specification to a real board, then extends it for specialised work such as post-quantum cryptography and signal processing. The requirements come first, and the main checks compare the core with references the agents did not write.</p>
+  <p><b>Not there yet:</b> this is a personal project, not a finished product. The core has no memory protection, no debug interface and no official RISC-V compliance run, and some of its requirements are still open.</p>
+  <p class="ways"><a class="dl" href="#results">See the measured results</a> <a class="dl" href="demo.html">Open the demo page</a></p>
+</div></section>
+
+<section id="gains"><div class="wrap">
+  <h2>What a business could gain</h2>
+  <div class="gains">
+    <div>
+      <h3>Teams that need a small core they can inspect and change</h3>
+      <p>With a closed core, a team lives with the vendor's choices. Here the source, the requirements and the checks are all open to read, so the aim is that a team can change one part, rerun the checks and see what broke.</p>
+      <p><a href="#spec">The requirements and their evidence</a></p>
+    </div>
+    <div>
+      <h3>Products that need post-quantum key exchange on a small device</h3>
+      <p>The new key-exchange standards are heavy work for a small processor. This core adds instructions for ML-KEM-512, so that a small device could run it in software without a separate crypto block. Resistance to power analysis has been tested only in simulation, and no outside laboratory has assessed it.</p>
+      <p><a href="#security">What was measured for security</a></p>
+    </div>
+    <div>
+      <h3>Signal processing close to a sensor</h3>
+      <p>Handling a signal where it is captured means less data to send on, and perhaps no second processor. On the board, the added signal-processing instructions let the core keep a live spectrogram up to speed where the plain core drops frames. It still uses more of the processor's time than its target allows.</p>
+      <p><a href="#extensions-live-spectrogram-plain-against-xbrvdsp">The spectrogram, with and without the added instructions</a></p>
+    </div>
+    <div>
+      <h3>Engineering teams that want agent-built hardware they can trust</h3>
+      <p>Agents produce hardware code quickly; the risk is a fault that nobody notices. Here an engineer sets the requirements and chooses the checks before the agents' work is accepted, and the bugs those checks caught are published. A team could apply the same discipline to its own designs.</p>
+      <p><a href="#built">How the work was divided</a>, and <a href="#bugs">the bugs that were found</a></p>
+    </div>
+  </div>
+  <p><b>It is not ready to put in a product.</b> Beyond the missing memory protection, debug interface and compliance run, there is more to do before a company could rely on it: <a href="#next-real-product">what it would take to use this core in a real product</a>.</p>
+</div></section>
+
+<section id="results"><div class="wrap">
+  <h2>The measured results so far</h2>
   <div class="question">
     <p><b>The question.</b> Can one engineer, directing agents, specify and verify a complete RISC-V core that runs real software at useful speed, and then extend it to run specialised workloads, such as post-quantum cryptography and signal processing, much faster?</p>
     <p><b>The answer so far, with the evidence below:</b></p>
@@ -29,7 +63,7 @@ scripts: data.js app.js
     <p><b>What the core implements</b>, as an ISA string: <code>RV32IMACB_<wbr>Zicond_<wbr>Zicsr_<wbr>Zifencei_<wbr>Zcb_<wbr>Zba_<wbr>Zbb_<wbr>Zbkb_<wbr>Zbkc_<wbr>Zbkx_<wbr>Zbs_<wbr>Zknd_<wbr>Zkne_<wbr>Zknh_<wbr>Zkr_<wbr>Zkt_<wbr>Xbrvdsp</code>, in Machine mode only. B is complete: Zba, Zbb and Zbs, on the datapath that already served Zbkb, the bit-manipulation subset that cryptography uses (Zbkb and Zbb share rotates, <code>andn</code>, <code>orn</code>, <code>xnor</code>, <code>rev8</code> and <code>zext.h</code>). The <code>misa</code> register reads <code>0x40801107</code>: 32-bit, with I, M, A, C and B set, X (bit 23, non-standard extensions present: Xbrvdsp) set and the P bit clear, so software that reads it sees exactly what is implemented (Zcb and Zicond have no <code>misa</code> bit; they are in the string).</p>
     <p><b>Xbrvdsp is a custom extension, not P.</b> It uses the custom-0 and custom-1 opcode spaces, which the RISC-V specification reserves for this purpose. Its arithmetic overlaps P's (multiply-accumulate, saturation, packed halves), and it adds address generators and a hardware loop that P does not have. The two are compared in <a href="#extensions-dsp-against-m-and-f">the DSP extension against standard RISC-V</a>.</p>
   </details>
-  <h2 class="res-h">What is shown, and what proves it</h2>
+  <h3>What is shown, and what proves it</h3>
   <ul class="results">
     <li><b>A core built from an original design, checked against an independent reference.</b> Every retired instruction of the {{fact:isa}} ISA tests is compared with Spike on every push, and {{fact:formal}} riscv-formal checks pass on the retire stream. <a href="#checked">Verification</a></li>
     <li><b>{{fact:soakprog}}, random, run on the FPGA board and each checked against Spike: no core mismatches.</b> The soak found a bug that only a board run could expose (<a href="#bug-4">bug 4</a>); it is fixed, a directed test now catches it, and all 49 former failures match. The 12 differences in the A-extension set are Spike's own reference behaviour. <a href="#checked-board-soak">Board soak</a></li>
