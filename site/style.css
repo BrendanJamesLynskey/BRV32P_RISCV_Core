@@ -337,6 +337,10 @@ th[aria-sort=ascending] .co-s,th[aria-sort=descending] .co-s{color:var(--fg)}
 }
 .uses{border:1px solid var(--line);border-left:6px solid var(--acc);border-radius:8px;padding:12px 14px;background:var(--bg2);margin:18px 0}
 
+/* a link to a section stops with its heading below the sticky header */
+section[id]{scroll-margin-top:40px}
+@media (max-width:760px){section[id]{scroll-margin-top:20px}}
+
 /* Main page: the aim first, then what a business could gain; the figures start in #results */
 .intent{color:var(--fg)}
 .ways{display:flex;flex-wrap:wrap;gap:4px 12px;margin:18px 0 0}
