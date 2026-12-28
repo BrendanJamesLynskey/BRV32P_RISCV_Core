@@ -3,6 +3,7 @@
 # driven by a sigma-delta tone (or the on-chip tone), the USB stream decoded and compared bit for bit with the integer model,
 # and the 720p picture checked by board/stft_frame_check.py. Run only while the machine's load is under 6.
 #   fpga/audio/test/run_stft_e2e.sh            scenarios: mic 1 kHz plain build; on-chip tone 3 kHz Xbrvdsp build
+#   SIM_VTB=<vtb> ...run_stft_e2e.sh           reuse a Verilator binary of this testbench (it reads stft.hex when it starts)
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$HERE/../../.." && pwd)"
 B="$HERE/build_e2e"; mkdir -p "$B"
@@ -16,7 +17,9 @@ open('$B/bits_1k.txt', 'w').write('\n'.join(str(b) for b in bits) + '\n')
 FILES=("$ROOT"/rtl/core/*.v "$ROOT"/rtl/cache/*.v "$ROOT"/rtl/bus/*.v "$ROOT"/rtl/periph/*.v "$ROOT/rtl/brv32p_soc.v"
   "$ROOT"/rtl/board/*.v "$ROOT"/fpga/audio/rtl/pdm_mic.v "$ROOT"/fpga/audio/rtl/cic_decim.v "$ROOT"/fpga/audio/rtl/audio_regs.v
   "$ROOT"/fpga/audio/rtl/audio_pwm.v "$ROOT"/fpga/audio/rtl/tone_src.v "$ROOT"/fpga/audio/rtl/tone_rom.v "$ROOT/tb/tb_stft_top.v")
-if [ "${SIM:-iverilog}" = verilator ]; then
+if [ -n "${SIM_VTB:-}" ]; then
+  SIMRUN=("$SIM_VTB")
+elif [ "${SIM:-iverilog}" = verilator ]; then
   # about 100 times faster than Icarus (the shared-PC rule: a Verilator build is a heavy job, take a slot)
   "${VERILATOR:-verilator}" --binary --timing -Wno-fatal -Wno-lint -Wno-style --top-module tb_stft_top -DHEX="\"$HEX\"" -DWAKE=4000 \
     -I"$ROOT/rtl/pkg" -I"$ROOT/rtl/core" -O3 --x-assign fast --x-initial fast --unroll-count 1024 --unroll-stmts 200000 -j 2 --Mdir "$B/vobj" -o vtb "${FILES[@]}" > "$B/verilator.log" 2>&1 \

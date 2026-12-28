@@ -3,7 +3,7 @@
  * Each case (tones, two tones, a chirp, loud and quiet inputs with a gain) runs through the plain kernel and the
  * Xbrvdsp kernel; the display bytes and the peak must equal the model's, bit for bit. Marks (bench.h):
  *   20 and 25 around each frame; with -DSTFT_MARKS the kernel adds 10 start, 11 after gain, 12 after window+copy,
- *   13 after the FFT, 14 after the magnitudes.
+ *   15 after the FFT, 13 after the split step, 14 after the magnitudes.
  * Marks 30 and 35 wrap each CQT frame. main returns 0 on pass, else 2*case+build+1 of the first STFT failure
  * (build 0 plain, 1 Xbrvdsp), or 100 + 2*frame+build of the first CQT failure.
  */

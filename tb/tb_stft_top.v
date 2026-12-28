@@ -134,5 +134,10 @@ module tb_stft_top;
     $display("TB DONE");
     $finish;
   end
-  initial begin #400000000 $display("TB TIMEOUT bytes=%0d", nbytes); $finish; end
+  integer tmo_ms;                            // +tmo_ms: the simulated time allowed (default 400 ms, about 116 frames)
+  initial begin
+    if (!$value$plusargs("tmo_ms=%d", tmo_ms)) tmo_ms = 400;
+    repeat (tmo_ms) #1000000;
+    $display("TB TIMEOUT bytes=%0d", nbytes); $finish;
+  end
 endmodule

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Writes board/sw/stft_tables.h: the Hann window, the twiddles (plain and packed), the bit-reversal table and the
-log table for board/sw/stft_kernel.h. Values come from fpga/audio/model/stft_model.py, so the firmware and the model
+"""Writes board/sw/stft_tables.h: the Hann window, the twiddles (plain and packed), the split step's constants,
+the bit-reversal table and the log table for board/sw/stft_kernel.h. Values come from fpga/audio/model/stft_model.py, so the firmware and the model
 share one source. Usage: python3 board/gen_stft_tables.py > board/sw/stft_tables.h"""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "fpga", "audio", "model"))
@@ -23,6 +23,8 @@ print(arr("int16_t", "stft_twi", [b for a, b in tw]))
 # packed: wa = (wr, -wi) low half wr, high half -wi ; wb = (wi, wr)
 print(arr("uint32_t", "stft_wa", [(w16(-b) << 16) | w16(a) for a, b in tw], 4, "0x{:08x}u"))
 print(arr("uint32_t", "stft_wb", [(w16(a) << 16) | w16(b) for a, b in tw], 4, "0x{:08x}u"))
+# the split step, bin k: cos (low half) and sin (high half) of 2 pi k / N, halved, in Q15
+print(arr("uint32_t", "stft_cs", [(w16(s) << 16) | w16(c) for c, s in map(M.split_coeffs, range(M.NBINS))], 4, "0x{:08x}u"))
 print(arr("uint16_t", "stft_brev", M.bitrev_table(), 16))
 print(arr("uint8_t", "stft_logtab", M.LOGTAB, 16))
 print("#endif")
