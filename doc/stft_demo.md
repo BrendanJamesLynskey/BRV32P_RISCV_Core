@@ -356,6 +356,51 @@ after the plain-build runs show the plain build's drops.
 
 The microphone with a sound source (speech or a whistle) has not been checked on this build.
 
+### The real-input FFT (28 Dec 2026): RTL simulation, not yet on the board
+
+The firmware of this section replaces the 512-point complex FFT with a 256-point one and a split step (section 3), in both builds.
+The RTL is that of main `d06b991`, unchanged. Every figure here is *RTL simulation* (Verilator 5.020) or the integer model; **the
+board readings above are of the earlier firmware (27 Dec 2026, main 6ac20aa) and the new one has not been loaded on the board.**
+
+**Cycles per frame (marks around the frame in the core test, warm caches, mean over six inputs):**
+
+| | Plain, before | Plain, now | Xbrvdsp, before | Xbrvdsp, now |
+|---|---|---|---|---|
+| gain | 6,435 | 6,437 | 6,432 | 6,434 |
+| window, (pack,) bit-reversed copy | 17,676 | 11,018 | 12,142 | 8,203 |
+| FFT | 132,460 | 55,954 | 101,822 | 40,351 |
+| split step | | 5,022 | | 5,456 |
+| magnitudes, levels, peak | 10,592 | 9,371 | 10,342 | 9,394 |
+| frame | 167,269 | **87,909** | 130,844 | **69,947** |
+| share of the 163,840-cycle hop | 102.1 % | **53.7 %** | 79.9 % | **42.7 %** |
+| constant-Q frame (655,360-cycle hop; code unchanged) | 810,665 (123.7 %) | 810,525 (123.7 %) | 612,837 (93.5 %) | 612,200 (93.4 %) |
+
+"Before" is the firmware of `d06b991` run on the same simulator on the same day; it reproduces the 26 Dec table exactly.
+
+- **R5 (60 % or less for the Xbrvdsp build) is met in simulation, 42.7 %, and not yet read on the board.** Until it is, the board
+  result stands: 80.6 %, not met.
+- **The plain build now keeps real time in the STFT view too**, at 53.7 % of the hop in simulation. The Xbrvdsp build is 1.26 times
+  faster (1.39 times in the FFT itself). In the constant-Q view the plain build still needs 123.7 % of its hop, so only the Xbrvdsp build keeps up there.
+- The FFT has 1,024 butterflies in place of 2,304 (2.25 times fewer) and takes 2.37 and 2.52 times fewer cycles: a butterfly costs 54.6
+  cycles in place of 57.5 (plain) and 39.4 in place of 44.2 (Xbrvdsp). The array is half the size (1 KB); the data-cache
+  misses were not counted.
+- The split step is the same C in both builds. A version with `dmac` against packed constants was slower (5,760 cycles on one tone), so it was dropped.
+
+| Check (28 Dec 2026) | Result |
+|---|---|
+| Models against numpy, the R7 limits unchanged | PASS: worst level error on bins of 16 counts or more 1.02 dB (1 kHz tone; 1.47 dB before), 0.39 dB (3.25 kHz), 0.83 dB (two tones), 0.82 dB (chirp; 0.50 dB before), limit 1.5 dB; on bins of 32 counts or more 0.51 dB, limit 0.75 dB; peak frequency within 3 Hz over the tone sweep, limit 5 Hz. The constant-Q figures (R14) are unchanged |
+| Core against the integer model (`run_stft.sh`), both builds, 6 STFT inputs and 2 constant-Q inputs of 5 frames | PASS, every display byte and peak; 15,506,649 cycles |
+| Spike lockstep, the same program | MATCH 10,600,199 instructions |
+| Mutants (R16): NOBITREV, NOWINDOW, NOSAT, OVERFLOW, and the new NOSPLIT and SPLITSIGN | all six FAIL the core test |
+| Whole chain (`run_stft_e2e.sh`) | A, microphone path 1 kHz, plain: 14 of 14 stream frames equal the model's bytes. B, on-chip 3 kHz, Xbrvdsp: 15 of 15. C, constant-Q, 500 Hz, Xbrvdsp: 14 of 14. Picture check PASS in all three |
+| R4, dropped frames, one second simulated, on-chip 1 kHz tone, whole firmware on the board's top level | Plain: 299 stream frames, no sequence gap, dropped flag clear in all; cycles per frame 86,847 to 90,357, mean 88,218. Xbrvdsp: 300 frames, the same; 69,372 to 72,362, mean 70,457. One second is a short run, not "indefinitely" |
+| R3, latency (at most 5 ms) | the firmware's own readout after 64 frames, Xbrvdsp, 1 kHz tone: 1.4 ms, CPU 42 %, 305 frames a second, dropped 0 |
+| Block benches (`run_stft_cocotb.sh`, Icarus; the RTL did not change) | 13 of 13 pass |
+
+The whole-chain checker needed a correction: a 3 kHz tone nearly repeats every 13.02 samples, and with the new arithmetic the first
+frame of B matches the model at two sample offsets, 102 and 128. The checker took the first and then found no later frame. It now
+takes the offset from which the second frame follows as well; every frame must still match, byte for byte.
+
 ### The VGA problem
 
 The dashboard (`vga_dash.v`) locks the capture dongle on the same chain and this picture did not. The simulation shows the sync

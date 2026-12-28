@@ -65,12 +65,16 @@ if a.cqt:
 def model_d(o):
     return M.frame(samples[o:o + 512], a.gain)["d"]
 
-# find the alignment of the first frame: an even sample offset where every one of the 128 bytes matches
+# find the alignment of the first frame: an even sample offset where every one of the 128 bytes matches. A tone nearly repeats
+# after a whole number of periods, so frame 0 can match at more than one offset; the stream has one, the offset where frame 1
+# matches too (every later frame must then follow from it, below)
 off = None
 d0 = fr[0][1]
 for o in range(0, len(samples) - 512, 2):
     if model_d(o) == d0:
-        off = o; break
+        if off is None: off = o
+        if len(fr) == 1 or any(model_d(o + st) == fr[1][1] for st in (128, 256, 384, 512) if o + st + 512 <= len(samples)):
+            off = o; break
 if off is None:
     print("E2E FAIL: frame 0 matches the model at no sample offset"); sys.exit(1)
 print(f"frame 0 = model samples {off}..{off + 511}")
