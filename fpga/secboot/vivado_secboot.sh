@@ -4,6 +4,7 @@
 # take a heavy slot first (_handoff/take_heavy_slot.sh) and run it under systemd-run --user --scope -p MemoryMax=8G.
 # Both variants use the same RTL and the same FUSE_HASH (the genuine application's digest); only the image differs.
 set -euo pipefail
+export PATH="${VIVADO_BIN:-/opt/Xilinx/2026.1/Vivado/bin}:$PATH"   # VIVADO_BIN: the bin directory of another Vivado
 HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"
 v="${1:?good|tampered}"
 "$HERE/build_board.sh" "$v"

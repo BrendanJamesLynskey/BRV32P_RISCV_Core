@@ -5,8 +5,9 @@
 # load afresh again and run the same with --tamper    (one ciphertext byte changed, implicit rejection)
 # so every run starts with a cold predictor and cold caches. Logs go to <out_dir>/<tag>_seed<N>[_tampered].log.
 #   fpga/kem/board_runs.sh <file.bit> <out_dir> <tag> <seed> [<seed> ...]
-# Needs the board on the cable of board/program_sram.tcl and Vivado on PATH; take _handoff/nexys_board.lock first.
+# Needs the board on the cable of board/program_sram.tcl and Vivado (2026.1, or VIVADO_BIN); take _handoff/nexys_board.lock first.
 set -uo pipefail
+export PATH="${VIVADO_BIN:-/opt/Xilinx/2026.1/Vivado/bin}:$PATH"   # VIVADO_BIN: the bin directory of another Vivado
 HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"
 bit="$1"; out="$2"; tag="$3"; shift 3
 mkdir -p "$out"

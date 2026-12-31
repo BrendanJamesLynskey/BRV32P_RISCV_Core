@@ -8,8 +8,9 @@
 # reports power for each, besides the vectorless estimate.
 #
 # Usage (from anywhere): tests/power/run_saif.sh [ref|ext ...]
-# Needs: riscv64-unknown-elf-gcc and Vivado's xvlog/xelab/xsim on the PATH.
+# Needs: riscv64-unknown-elf-gcc and Vivado's xvlog/xelab/xsim (2026.1, or VIVADO_BIN).
 set -euo pipefail
+export PATH="${VIVADO_BIN:-/opt/Xilinx/2026.1/Vivado/bin}:$PATH"   # VIVADO_BIN: the bin directory of another Vivado
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
