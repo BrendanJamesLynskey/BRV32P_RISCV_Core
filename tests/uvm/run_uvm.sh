@@ -14,11 +14,11 @@
 # tests/random), runs Spike on it for the reference (ref/spike_ref.py), then runs xsim. A run passes if its UVM summary
 # has no UVM_ERROR or UVM_FATAL, the scoreboard reports finished=1 and xsim exits 0.
 # Needs: riscv64-unknown-elf-gcc, Spike (SPIKE, default ~/.local/opt/spike/bin/spike; XBRVDSP_LIB for its extension),
-# Vivado 2025.2 (XSIM_BIN, default /opt/Xilinx/2025.2/Vivado/bin). Heavy job: take a slot first (CLAUDE.md rule 4).
+# Vivado 2026.1 (XSIM_BIN, default /opt/Xilinx/2026.1/Vivado/bin; the logs of earlier runs name their own version). Heavy job: take a slot first (CLAUDE.md rule 4).
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
-XSIM_BIN="${XSIM_BIN:-/opt/Xilinx/2025.2/Vivado/bin}"
+XSIM_BIN="${XSIM_BIN:-/opt/Xilinx/2026.1/Vivado/bin}"
 SPIKE="${SPIKE:-$HOME/.local/opt/spike/bin/spike}"
 CROSS="${CROSS:-riscv64-unknown-elf-}"
 SEEDS="1 2 3 4 5 6 7 8"

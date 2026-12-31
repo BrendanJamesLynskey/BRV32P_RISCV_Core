@@ -16,7 +16,7 @@ mkdir -p "$HERE/build"
 python3 board/uart_log.py "$secs" > "$HERE/build/$name.board.log" &
 log=$!
 sleep 1
-/opt/Xilinx/2025.2/Vivado/bin/vivado -mode batch -nojournal -nolog -source board/program_sram.tcl \
+"${VIVADO:-/opt/Xilinx/2026.1/Vivado/bin/vivado}" -mode batch -nojournal -nolog -source board/program_sram.tcl \
   -tclargs "$bit" | grep -E "^DONE=|^ERROR"
 wait "$log"
 tr -d '\r' < "$HERE/build/$name.board.log"
