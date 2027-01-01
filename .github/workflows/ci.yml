@@ -248,6 +248,10 @@ jobs:
           sudo apt-get install -y verilator
       - name: Lint
         run: scripts/lint.sh
+      - name: What the xsim-only UVM bench needs (declaration order, mutants that still apply)
+        run: |
+          python3 -m pip install pyslang==12.3.0
+          python3 scripts/check_xsim_inputs.py
 
   site:
     name: Site is up to date

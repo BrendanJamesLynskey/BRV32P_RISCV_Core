@@ -165,11 +165,24 @@ mismatch. Over the 56 runs:
 | Handler instructions retired and checked | 43,165 |
 | Mirrored coverage bins hit | 104 of 126 |
 
-**Rerun on 1 Jan 2027.** The table and the committed logs are the run of 30 Nov 2026. From 14 Dec 2026 (the Keccak instructions) to
-1 Jan 2027 the bench did not build: the core used three pipeline registers above their declaration, which xvlog rejects, and CI has no
-Vivado to notice. With the declarations moved (no logic change), the same regression on the current core passes 56 of 56 runs:
-72,086 instructions match Spike, 1,162 interrupts are checked (677 timer, 485 external, 56 nested) and 104 of 126 bins are hit. xsim
-2025.2 and 2026.1 give the same result table, line for line. The mutants below were not rerun.
+**Rerun on 1 Jan 2027, on the current core.** The table above and the logs in `tests/uvm/logs/` are the run of 30 Nov 2026. The rerun
+(xsim 2026.1; summaries in `tests/uvm/logs/2027-01-01/`) passes 56 of 56 runs: 72,086 instructions match Spike, 1,167 interrupts are
+checked (678 timer, 489 external, 63 nested), and 104 of 126 bins are hit. Three faults in the bench and one in the source order
+were put right for it; none was in the core's behaviour:
+
+- **It did not build** from 14 Dec 2026: the core used three pipeline registers above their declaration, which xvlog rejects. The
+  declarations moved; the logic did not change. The regression as it stood then passed 56 of 56, with the same result table, line for
+  line, in xsim 2025.2 and 2026.1.
+- **Mutant M9 survived.** Every `csrw mepc` in the programs was followed at once by `mret`, which takes the forwarded value, so the
+  stored `mepc` was never read. The nested handler now has an instruction between the two.
+- **The scoreboard dated a clear wrongly.** With that change two runs reported an external interrupt with no edge pending. The store that
+  clears the GPIO's pending bit had landed at cycle 3207, a new edge came at 3230, and the store retired at 3328, behind a slow fetch.
+  The scoreboard took the retirement as the clear and dropped the new edge. It now takes the clock the write lands in the GPIO, and
+  checks that every clear that retires also lands.
+- **Mutant M2** named a signal renamed on 4 Dec 2026, so it no longer applied.
+
+CI has no Vivado, so none of this showed there. `scripts/check_xsim_inputs.py` now runs in the lint job: it rejects a use above its
+declaration, and a mutant that no longer applies.
 
 The 22 empty bins are listed in `coverage_report.md`. Most are `jalr` (the generator emits few register jumps, and always right after
 the `la` that computes the target), a load whose base was loaded just before, and a few CSR-use pairs. They are the next
@@ -194,6 +207,9 @@ tests (4 tests x 2 programs) on it. A mutant counts as killed if any run fails. 
 | M9 | a write to mepc drops bit 1 (breaks returns to halfword-aligned code) | killed | SPIKE_PC(5853) SPIKE_EXTRA(1671) IRQ_MRET(73) IRQ_MEPC(44) SPIKE_RDVAL(40) SPIKE_STORE(1) |
 
 **8 of 9 mutants killed.** Seven are interrupt faults (M1 to M7), two are ordinary instruction faults (M8, M9) that V2's lockstep also catches. The survivor, M4 (an interrupt taken while a divide holds EX), is probably an equivalent mutant: the stalled instruction has not committed, so squashing it and running it again after the handler is architecturally invisible; that is an argument, not a proof. M3 survived the first time, with the V2 mix of blocks; with more CSR blocks in the interrupt programs (`--irq` weights) it is killed, a case of a mutant improving the stimulus. M7 as first written (the pending test only) survived because the external source was taken together with timer interrupts; the stronger mutant (the input ignored) is killed by the priority and lost-interrupt checks.
+
+**Rerun on 1 Jan 2027: 9 of 10 killed** (`tests/uvm/logs/2027-01-01/mutants.tsv`). M10 is new: the GPIO ignores the write that clears its
+pending bit. It is killed by `IRQ_SPURIOUS_EXT`, the check whose timing changed. M4 survives as before.
 
 ## 7. How it compares with V1 and V2
 
