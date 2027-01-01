@@ -62,6 +62,7 @@ class brv32p_scoreboard extends uvm_scoreboard;
   longint unsigned edge_q[$];
   longint unsigned untaken_q[$];     // pin edges the core has not yet taken an interrupt for (liveness)
   longint unsigned last_clear_cycle;
+  int        n_clear_retired, n_clear_landed;   // stores that clear the GPIO's pending bit: retired, and seen at the GPIO
   bit        gpio_en;
   longint unsigned gpio_en_cycle;
   int        timer_arms;
@@ -144,6 +145,14 @@ class brv32p_scoreboard extends uvm_scoreboard;
     case (ev.kind)
       irq_event::PIN_EDGE: begin edge_q.push_back(ev.cycle); untaken_q.push_back(ev.cycle); end
       irq_event::TAKE:     begin take_q.push_back(ev); if (ev.line == CAUSE_EXT) untaken_q.delete(); end
+      // The clear counts from the clock its write lands in the GPIO, not from the store's retirement: with a slow fetch behind
+      // it the store can retire a hundred clocks later, and an edge in between is a new request. The pin takes 2 clocks
+      // to the status bit; an edge within 1 clock of the clear is left as possibly pending.
+      irq_event::CLEAR:    begin
+        n_clear_landed++;
+        last_clear_cycle = ev.cycle;
+        for (int i = edge_q.size() - 1; i >= 0; i--) if (edge_q[i] + 4 <= ev.cycle) edge_q.delete(i);
+      end
     endcase
   endfunction
 
@@ -283,15 +292,14 @@ class brv32p_scoreboard extends uvm_scoreboard;
       bit [31:0] a = it.mem_addr + ctz4(it.mem_wmask);
       bit [31:0] v = it.mem_wdata >> (8 * ctz4(it.mem_wmask));
       if (a == 32'h2000_000C) begin gpio_en = v[0]; if (v[0]) gpio_en_cycle = it.cycle; end
-      if (a == 32'h2000_0010 && v[0]) begin
-        longint unsigned now = it.cycle;
-        last_clear_cycle = now;
-        for (int i = edge_q.size() - 1; i >= 0; i--) if (edge_q[i] + 12 <= now) edge_q.delete(i);
-      end
+      if (a == 32'h2000_0010 && v[0]) n_clear_retired++;
       if (a == 32'h2000_020C) begin timer_arms++; timer_armed = 1; timer_arm_cycle = it.cycle; end
       if (a == 32'h2000_0208) begin timer_period = v; timer_arm_cycle = it.cycle; end
       if (a == 32'h2000_0200 && !v[0]) timer_armed = 0;
     end
+    // the handler reads the status back after clearing it: by then every clear must have landed, once
+    if (it.mem_rmask != 0 && it.mem_addr == 32'h2000_0010 && n_clear_landed != n_clear_retired)
+      err("GPIO_CLEAR", $sformatf("%0d clears of the GPIO's pending bit retired, %0d landed", n_clear_retired, n_clear_landed), it);
     if (it.mem_wmask != 0) n_stores++;
     if (it.mem_rmask != 0) n_loads++;
     if (it.trap) n_trap++;

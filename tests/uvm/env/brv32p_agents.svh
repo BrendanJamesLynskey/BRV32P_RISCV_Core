@@ -117,6 +117,11 @@ class irq_monitor extends uvm_monitor;
         ev.line = (vif.cb.irq_code == 5'd11) ? CAUSE_EXT : CAUSE_TIMER;
         ap.write(ev);
       end
+      if (vif.rst_n && vif.cb.gpio_clear === 1'b1) begin
+        ev = irq_event::type_id::create("ev");
+        ev.kind = irq_event::CLEAR; ev.line = CAUSE_EXT; ev.cycle = cycle;
+        ap.write(ev);
+      end
     end
   endtask
 endclass

@@ -26,10 +26,11 @@ interface irq_if (input logic clk, input logic rst_n);
   logic        mie_mtie, mie_meie, mstatus_mie;  // the core's enables, watched only (coverage)
   logic        irq_take;                         // the core takes an interrupt this clock
   logic [4:0]  irq_code;                         // ... of this cause (11 external, 7 timer)
+  logic        gpio_clear;                       // a write of 1 to bit 0 of the GPIO's interrupt status lands this clock
   clocking cb @(posedge clk);
     default input #1step output #1;
     output ext_pin;
-    input  core_ext_irq, core_timer_irq, mie_mtie, mie_meie, mstatus_mie, irq_take, irq_code;
+    input  core_ext_irq, core_timer_irq, mie_mtie, mie_meie, mstatus_mie, irq_take, irq_code, gpio_clear;
   endclocking
 endinterface
 

@@ -219,11 +219,12 @@ DEMOS = [
         setup="SW15 up for the ` 8AU32P ` banner (SW15 down shows 600d / dead). Green LD16/LD17 = booted, red = refused. "
               "The UART is read from just before each load (the ROM prints at configuration); CPU_RESET reruns the ROM.",
         look="LEDs and display (no code: the centred banner in banner mode), and the UART: hash, the cycle count (0xc32b in both), BOOT or REFUSED.",
-        expect="Good: 'secboot: hash 411899a0 cycles 0000c32b BOOT', 'secboot app: running', DONE. Tampered: 'hash 94849c7a ... REFUSED'.",
+        expect="Good: 'secboot: hash 411899a0 cycles 0000c32b BOOT', 'secboot app: running', DONE. Tampered: 'hash 94849c7a ... REFUSED'. "
+               "Cycles: c32b on the saved bitstreams (core of 30 Nov 2026), c2a2 on a build of the core of 1 Jan 2027 (the same in simulation).",
         sim=[cmd(["board/sim_secboot.sh", "good"], timeout=900), cmd(["board/sim_secboot.sh", "tampered"], timeout=900)],
-        board=[load("secboot_good", uart=dict(secs=30, expect=[r"secboot: hash 411899a0 cycles 0000c32b BOOT", r"secboot app: running", r"DONE"])),
+        board=[load("secboot_good", uart=dict(secs=30, expect=[r"secboot: hash 411899a0 cycles 0000(c32b|c2a2) BOOT", r"secboot app: running", r"DONE"])),
                say("Now the same ROM and application with one bit of the image flipped (a second bitstream; the digest fuse is the same)."),
-               load("secboot_tampered", uart=dict(secs=30, expect=[r"secboot: hash 94849c7a cycles 0000c32b REFUSED"], forbid=[r"app: running"]))],
+               load("secboot_tampered", uart=dict(secs=30, expect=[r"secboot: hash 94849c7a cycles 0000(c32b|c2a2) REFUSED"], forbid=[r"app: running"]))],
     ),
     dict(
         id="BUG", title="Seeded bug: a check that can fail (found only on the board, fixed, replayed)",

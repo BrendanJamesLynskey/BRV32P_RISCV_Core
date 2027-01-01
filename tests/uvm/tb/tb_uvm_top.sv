@@ -64,6 +64,7 @@ module tb_uvm_top;
   assign irqi.mstatus_mie    = dut.u_core.u_csr.mstatus[3];
   assign irqi.irq_take       = dut.u_core.trap_enter && !dut.u_core.exc_mem;
   assign irqi.irq_code       = dut.u_core.irq_code;
+  assign irqi.gpio_clear     = dut.u_gpio.wr_en && dut.u_gpio.addr[4:2] == 3'd4 && dut.u_gpio.wdata[0];
 
   // AXI4-Lite rules on the memory port (slave 0 of the interconnect), the same ones V1 proves for the fabric:
   // a VALID stays up until its READY, a response comes only for a request that was accepted

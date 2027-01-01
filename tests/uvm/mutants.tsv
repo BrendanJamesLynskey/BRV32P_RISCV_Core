@@ -8,3 +8,4 @@ M6	rtl/core/csr.v	mstatus[7] <= 1'b1;	mstatus[7] <= 1'b0;	interrupt	mret leaves 
 M7	rtl/core/csr.v	mip[11] = ext_irq;	mip[11] = 1'b0;	interrupt	the external interrupt input is ignored (never taken)
 M8	rtl/core/alu.v	ALU_SLTU:   result = {31'b0, a < b};	ALU_SLTU:   result = {31'b0, $signed(a) < $signed(b)};	instruction	sltu compares signed
 M9	rtl/core/csr.v	CSR_MEPC:     mepc     <= {nv[31:1], 1'b0};   // IALIGN = 16 with the C extension	CSR_MEPC:     mepc     <= {nv[31:2], 2'b00};   // IALIGN = 16 with the C extension	instruction	a write to mepc drops bit 1 (breaks returns to halfword-aligned code)
+M10	rtl/periph/gpio.v	3'd4: irq_stat <= (irq_stat & ~wdata[WIDTH-1:0]) | (rising_edge & irq_en);	3'd4: irq_stat <= irq_stat | (rising_edge & irq_en);	interrupt	the GPIO ignores the write that clears its pending bit

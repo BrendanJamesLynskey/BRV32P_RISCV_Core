@@ -27,7 +27,7 @@ endclass
 // An interrupt line event the agent produced or the monitor saw
 class irq_event extends uvm_object;
   `uvm_object_utils(irq_event)
-  typedef enum { PIN_EDGE, TAKE } kind_e;
+  typedef enum { PIN_EDGE, TAKE, CLEAR } kind_e;   // CLEAR: the write that clears the GPIO's pending bit lands
   kind_e   kind;
   longint unsigned cycle;
   icause_e line;
