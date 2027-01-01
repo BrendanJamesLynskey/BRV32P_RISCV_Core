@@ -54,7 +54,7 @@ fail, the failure found on silicon, the fix, the directed test and the replay.
 - Board: Nexys A7-100T, power on (J13 / USB). Away from the desk: 5 V into J13 with JP3 = WALL, never 9 or 12 V.
 - JTAG/UART: the micro-USB to the laptop (J6). Only the cable with serial `210292AE3B73A` is ever opened by the loader; if it
   is absent the script stops and tells you. Check: `ls /dev/serial/by-id/` shows `...210292AE3B73-if01-port0`.
-- Host: Vivado 2025.2 (`/opt/Xilinx/2025.2/Vivado/bin/vivado`), Python 3 with pyserial (STFT viewer also numpy, matplotlib),
+- Host: Vivado (`$VIVADO`, else the one on `PATH`, else `/opt/Xilinx/2026.1/Vivado/bin/vivado`), Python 3 with pyserial (STFT viewer also numpy, matplotlib),
   Spike (`~/.local/opt/spike/bin/spike`) for the soak entries, `riscv64-unknown-elf-gcc` for the simulation routes.
 - Bitstreams in one directory: `export BRV32P_DEMO_BITS=<dir>` and confirm with `board/demo/demo.py --list` and `--show <id>`
   (it says FOUND or NOT FOUND). The bitstream files, and how to rebuild each, are in the table below.

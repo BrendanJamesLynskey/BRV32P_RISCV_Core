@@ -566,6 +566,9 @@ module brv32p_core #(
   // in EX, kc.perm runs its 24 rounds in MEM, holding the pipeline (kc_stall)
   wire        kc_ex = dsp_ex && raw_ex[14:12] == 3'b111;
   wire [31:0] kc_result;
+  reg  [`CTRL_W-1:0] ctrl_mem;    // EX/MEM registers, clocked below; declared here
+  reg                valid_mem;   // because Verilog wants a declaration before use
+  reg  [31:0]        raw_mem;
   wire        kc_perm_mem = valid_mem && raw_mem[6:0] == OP_CUSTOM0 && raw_mem[14:12] == 3'b111 &&
                             raw_mem[31:25] == 7'b0000011 && !ctrl_mem[`CTRL_ILLEGAL];
 
@@ -756,11 +759,6 @@ module brv32p_core #(
   reg [31:0]         pc_mem;
   reg [31:0]         ex_result_mem;
   reg [4:0]          rd_addr_mem;
-  reg [`CTRL_W-1:0]  ctrl_mem;
-
-
-  reg                valid_mem;
-  reg [31:0]         raw_mem;
   reg                misaligned_mem;
 
   always @(posedge clk or negedge rst_n) begin

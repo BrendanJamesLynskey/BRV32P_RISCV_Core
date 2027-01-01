@@ -18,8 +18,9 @@
 # TIMEOUT (cycles, default 20,000,000) ends the simulation early (a speed test).
 # REPS is the number of products (default 4, as run_saif.sh): the netlist
 # simulates far more slowly than the RTL, so a short run first is wise.
-# Needs: riscv64-unknown-elf-gcc and Vivado (vivado, xvlog, xelab, xsim) on the PATH.
+# Needs: riscv64-unknown-elf-gcc and Vivado (vivado, xvlog, xelab, xsim) (2026.1, or VIVADO_BIN).
 set -euo pipefail
+export PATH="${VIVADO_BIN:-/opt/Xilinx/2026.1/Vivado/bin}:$PATH"   # VIVADO_BIN: the bin directory of another Vivado
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"

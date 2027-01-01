@@ -285,7 +285,7 @@ DEMO_BY_ID = {d["id"]: d for d in DEMOS}
 # ---- running ---------------------------------------------------------------------------------------------------------
 
 def vivado():
-    return os.environ.get("VIVADO") or shutil.which("vivado") or "/opt/Xilinx/2025.2/Vivado/bin/vivado"
+    return os.environ.get("VIVADO") or shutil.which("vivado") or "/opt/Xilinx/2026.1/Vivado/bin/vivado"
 
 
 def load_argv(path):

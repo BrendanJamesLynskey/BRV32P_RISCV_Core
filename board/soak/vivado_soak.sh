@@ -4,6 +4,7 @@
 # systemd-run --user --scope -p MemoryMax=8G. The image is the loader ROM only; programs arrive over the UART.
 # Generics: RESET_PC at the ROM, SOAK_BREAK_RESET on (a serial BREAK resets the SoC), UART at 115200 (the host switches up).
 set -euo pipefail
+export PATH="${VIVADO_BIN:-/opt/Xilinx/2026.1/Vivado/bin}:$PATH"   # VIVADO_BIN: the bin directory of another Vivado
 HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"
 "$HERE/build_rom.sh"
 cd "$ROOT"

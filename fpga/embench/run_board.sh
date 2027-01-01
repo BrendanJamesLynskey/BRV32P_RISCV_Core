@@ -12,7 +12,7 @@
 # Vivado runs: take a heavy slot first.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"
-VIV="${VIVADO:-/opt/Xilinx/2025.2/Vivado/bin/vivado}"
+VIV="${VIVADO:-/opt/Xilinx/2026.1/Vivado/bin/vivado}"
 dcp="$1"; shift
 cd "$ROOT"
 [ -f "$dcp" ] || { echo "no $dcp" >&2; exit 2; }

@@ -165,6 +165,12 @@ mismatch. Over the 56 runs:
 | Handler instructions retired and checked | 43,165 |
 | Mirrored coverage bins hit | 104 of 126 |
 
+**Rerun on 1 Jan 2027.** The table and the committed logs are the run of 30 Nov 2026. From 14 Dec 2026 (the Keccak instructions) to
+1 Jan 2027 the bench did not build: the core used three pipeline registers above their declaration, which xvlog rejects, and CI has no
+Vivado to notice. With the declarations moved (no logic change), the same regression on the current core passes 56 of 56 runs:
+72,086 instructions match Spike, 1,162 interrupts are checked (677 timer, 485 external, 56 nested) and 104 of 126 bins are hit. xsim
+2025.2 and 2026.1 give the same result table, line for line. The mutants below were not rerun.
+
 The 22 empty bins are listed in `coverage_report.md`. Most are `jalr` (the generator emits few register jumps, and always right after
 the `la` that computes the target), a load whose base was loaded just before, and a few CSR-use pairs. They are the next
 constraints for the generator, not claims about the core. Coverage says that a situation was reached; the checks above say what
