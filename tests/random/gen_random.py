@@ -594,6 +594,7 @@ class Gen:
         self.e("la x31, irq_ctx")
         self.e("lw x30, 44(x31)")
         self.e("csrw mepc, x30")
+        self.e("nop")                               # mret reads the stored mepc here; right after csrw (rnd_trap) it takes the forwarded value
         o.append(".Lirq_ret:")
         self.e("mret")
         o.append(".Lirq_ext:")

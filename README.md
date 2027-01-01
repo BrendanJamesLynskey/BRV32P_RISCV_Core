@@ -222,6 +222,7 @@ BRV32P_RISCV_Core/
 ├── tools/spike_patches/              # Patch to Spike (a single hart keeps its LR reservation across the 5000-instruction quantum), build.sh, README
 ├── scripts/
 │   ├── lint.sh                       # Verilator -Wall lint
+│   ├── check_xsim_inputs.py          # slang: declaration order, and the UVM mutants still apply
 │   ├── pipeview.py                   # Pipeline trace: check, diagrams, JSON for animation
 │   └── lint_waivers.vlt              # The waived rules, each with its reason
 ├── .github/workflows/ci.yml          # CI on every push: ISA + lockstep + pipeline trace, testbenches, lint, random streams, RTOS
@@ -368,6 +369,7 @@ charges every lost cycle of the benchmarks to one cause (CPI = 1 + stalls per in
 
 ```bash
 scripts/lint.sh                          # Verilator -Wall; waivers and reasons in scripts/lint_waivers.vlt
+scripts/check_xsim_inputs.py             # what the xsim-only UVM bench needs, checked with slang (pip install pyslang==12.3.0)
 ```
 
 ### DSP benchmarks
